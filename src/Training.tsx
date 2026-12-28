@@ -1,4 +1,3 @@
-import { StatusLine } from './StatusCard.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
@@ -6,7 +5,7 @@ import {
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
-import { lastTest, testAdvice } from './advice.ts';
+import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
 import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
@@ -73,17 +72,25 @@ export function PastSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function Home() {
+/** Which day of the running plan comes next, and whether today was meant for rest. */
+export function nextUp(s: State, now: string) {
+  const block = s.blocks.find((b) => b.status === 'active');
+  const last = s.workouts.filter((w) => w.status === 'done' && (w.kind === 'training' || w.kind === 'free')).sort(newestFirst)[0];
+  const idx = block ? nextDay(block.days, block.pos, last?.date ?? null, now) : -1, recovery = recoveryUntil(s.workouts, now);
+  const today = s.workouts.filter((w) => w.date === now && w.status === 'done');
+  const note = today.some((w) => w.kind === 'training' || w.kind === 'free') ? 'Dzisiejszy trening masz już zrobiony. To następny dzień planu.'
+    : today.some((w) => w.kind === 'sparring') ? 'Dziś był sparing. Możesz dorzucić trening.' : recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : block?.days[idx]?.rest ? 'Dziś wolne według planu.' : '';
+  return { block, last, trainIdx: block ? nextTrainingDay(block.days, idx) : -1, note };
+}
+
+/** `preset` comes from the dashboard: a day of the plan or `test`. */
+export function StartScreen({ preset }: { preset?: string }) {
   const s = useStore();
   // The start is a short wizard: what, which day, where. Answered steps fold into one line.
-  const [what, setWhat] = useState<What | null>(null);
-  const [day, setDay] = useState<number | null>(null);
+  const [what, setWhat] = useState<What | null>(preset === 'test' ? 'test' : preset ? 'plan' : null);
+  const [day, setDay] = useState<number | null>(preset && preset !== 'test' ? Number(preset) : null);
   const [place, setPlace] = useState<string | null>(null);
-  const [past, setPast] = useState(false);
-  const block = s.blocks.find((b) => b.status === 'active');
-  const active = s.workouts.filter((w) => w.status === 'active').sort(newestFirst);
-  const last = s.workouts.filter((w) => w.status === 'done' && (w.kind === 'training' || w.kind === 'free')).sort(newestFirst)[0];
-  const now = today();
+  const now = today(), { block, last, trainIdx, note } = nextUp(s, now);
   const { locations, lastLocation } = s.settings;
   const where = place ?? (locations.length < 2 ? locations[0] ?? '' : null);
 
@@ -100,15 +107,6 @@ export function Home() {
     start({ kind, blockId: b?.id ?? null, blockName: b?.name ?? '', dayIndex: null, title, items: [], ...(kind === 'sparring' && { recoveryDays: 3, log: '' }) });
   };
 
-  const idx = block ? nextDay(block.days, block.pos, last?.date ?? null, now) : -1;
-  const next = block?.days[idx];
-  const recovery = recoveryUntil(s.workouts, now);
-  const sparred = s.workouts.some((w) => w.kind === 'sparring' && w.date === now && w.status === 'done');
-  const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
-  const resting = !!recovery || !!next?.rest;
-  const doneCount = block ? blockWorkouts(s.workouts, block).length : 0;
-  const trainIdx = block ? nextTrainingDay(block.days, idx) : -1;
-
   const chosen = what === 'plan' && day != null ? block?.days[day] : undefined;
   const step = !what || (what === 'plan' && !block) ? 'what' : what === 'plan' && !chosen ? 'day' : where == null ? 'where' : 'go';
   const setLocation = (l: string) => { save('settings', { ...s.settings, lastLocation: l, locations: [...new Set([...locations, l])] }); setPlace(l); };
@@ -118,30 +116,10 @@ export function Home() {
 
   return (
     <main>
-      <Header title="Trening"><button type="button" className="tag" onClick={() => go('ustawienia')}>Ustawienia</button></Header>
-      {active.map((w) => (
-        <button type="button" key={w.id} className="card resume" onClick={() => go(`trening/${w.id}`)}>
-          <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)} · {w.location}</small></span><b>Wróć ›</b>
-        </button>
-      ))}
-      <section className="card next">
-        {block ? (
-          <>
-            <button type="button" className="blockline" onClick={() => go(`raport/${block.id}`)}>
-              <span>{block.name}</span><span>{doneCount} / {block.length} ›</span>
-            </button>
-            <progress max={block.length} value={Math.min(doneCount, block.length)} aria-label="Postęp planu" />
-            {doneCount >= block.length && <button type="button" className="notice" onClick={() => go('plan')}><b>Plan ukończony ›</b><small>Zrób test maksów, a potem wybierz następny plan.</small></button>}
-            <StatusLine />
-          </>
-        ) : (
-          <button type="button" className="notice" onClick={() => go('plan')}><b>{s.blocks.length ? 'Wybierz aktywny plan ›' : 'Ułóż pierwszy plan ›'}</b><small>Bez niego możesz zrobić wolny trening albo test maksów.</small></button>
-        )}
-        {due.length > 0 && <button type="button" className="notice" onClick={() => go('maksy')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
-      </section>
+      <Header title="Nowy trening" back="" />
       <section className="card wizard">
         {step === 'what' ? (
-          <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, sparred ? 'Dziś był sparing. Możesz dorzucić trening.' : resting && (recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : 'Dziś wolne według planu.')].filter(Boolean).join(' ')}>
+          <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, note].filter(Boolean).join(' ')}>
             {block && trainIdx >= 0 && <Tile title={WHAT.plan} hint={`Następny: ${trainIdx + 1}. ${block.days[trainIdx].name || 'Trening'}`} main onClick={() => setWhat('plan')} />}
             <Tile title={WHAT.free} hint="Ćwiczenia wybierasz sam" onClick={() => setWhat('free')} />
             <Tile title={WHAT.test} hint="Próby na 1 powtórzenie" onClick={() => setWhat('test')} />
@@ -170,8 +148,6 @@ export function Home() {
           </>
         )}
       </section>
-      <button type="button" className="ghost wide" onClick={() => setPast(true)}>Dopisz trening z innego dnia</button>
-      {past && <PastSheet onClose={() => setPast(false)} />}
     </main>
   );
 }

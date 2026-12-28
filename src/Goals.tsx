@@ -16,15 +16,21 @@ const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 const perHand = (v: PerHand) => handsOf('B' in v).filter((h) => v[h]).map((h) => `${tag(h)}${fmt(v[h])}`).join(' · ');
 
-export function Goals() {
+/** All goals with their progress, the nearest deadline first. */
+export function useGoals() {
   const { s, now, plan, all, series } = useInsight();
-  const [picking, setPicking] = useState(false), [editing, setEditing] = useState<string | null>(null);
   const look = (ex: Exercise) => {
     const m = maxSeries(series, ex), pace = m && ownSlope(series, m, plan);
     return { m, f: m ? m.hands.flatMap((h) => forecast(m, h, plan, now, estimateMax(m, h, all, now), pace) ?? []) : [] };
   };
   const views = s.exercises.flatMap((ex) => { const { m, f } = look(ex); return goalView(ex, m, f) ?? []; })
     .sort((a, b) => Number(a.state === 'reached') - Number(b.state === 'reached') || (a.by ?? '9').localeCompare(b.by ?? '9') || b.part - a.part);
+  return { s, now, plan, look, views };
+}
+
+export function Goals() {
+  const { s, now, plan, look, views } = useGoals();
+  const [picking, setPicking] = useState(false), [editing, setEditing] = useState<string | null>(null);
   const done = s.exercises.flatMap((ex) => (ex.goalInfo?.done ?? []).map((d) => ({ ...d, name: ex.name }))).sort((a, b) => b.date.localeCompare(a.date));
   const open = views.filter((v) => v.state !== 'reached'), active = s.blocks.find((b) => b.status === 'active'), phase = plan.find((p) => p.id === active?.id), edited = s.exercises.find((e) => e.id === editing);
   const count = active ? blockWorkouts(s.workouts, active).length : 0;
