@@ -5,7 +5,7 @@ import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, sta
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, useWide } from './ui.tsx';
-import { ROLES, roleOf, overlap } from './analysis.ts';
+import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
 import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
@@ -142,23 +142,21 @@ export function BlockEditor({ id }: { id: string }) {
   };
   const edited = b.days.find((d) => d.id === editing?.day)?.items.find((i) => i.id === editing?.item);
 
+  const actions = (
+    <>
+      <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
+      <button type="button" className="ghost" onClick={copy}>Kopiuj</button>
+      <button type="button" className="danger" onClick={() => { if (confirm('Usunąć plan? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
+    </>
+  );
   return (
     <main className="planner broad">
-      <Header title={b.name || 'Plan'} back="plan" />
+      <Header title={b.name} label="Nazwa planu" onTitle={(name) => put({ name })} back="plan">{wide && actions}</Header>
+      {msg && <p role="status">{msg}</p>}
       <RatingCard block={b} />
       <section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section>
-      <div className="overview">
-        <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
-        <section className="card">
-          <Field label="Nazwa planu"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
-          <div className="actions">
-            <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
-            <button type="button" className="ghost" onClick={copy}>Kopiuj</button>
-            <button type="button" className="danger" onClick={() => { if (confirm('Usunąć plan? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
-          </div>
-          {msg && <p role="status">{msg}</p>}
-        </section>
-      </div>
+      <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
+      {!wide && <div className="actions">{actions}</div>}
       <MuscleMap block={b} exercises={s.exercises} />
       <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień</small>}</h2>
       {wide && <PlanTable block={b} exercises={s.exercises} act={act} />}
@@ -199,7 +197,7 @@ export function BlockEditor({ id }: { id: string }) {
       </div>
       <Analysis block={b} exercises={s.exercises} />
       {adding && (
-        <ExercisePicker near={(ex) => overlap(b, adding, ex, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
+        <ExercisePicker near={(ex) => around(b, adding, musclesOf(ex).main, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);
           const item: PlanItem = { protocol: firstProtocol(ex), restSec: isWeighted(ex) ? 180 : 90, optional: false, note: '', ...usual, id: uid(), exerciseId: ex.id };
           setDay(adding, (d) => ({ ...d, items: [...d.items, item] }));

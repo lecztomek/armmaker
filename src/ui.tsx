@@ -100,11 +100,11 @@ export function Chips<T extends string>({ options, value, onChange, label }: { o
     </div>
   );
 }
-export function Header({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
+export function Header({ title, back, children, onTitle, label }: { title: string; /** Makes the title editable in place. */ onTitle?: (t: string) => void; label?: string; back?: string; children?: ReactNode }) {
   return (
     <header className="top">
       {back != null && <button type="button" className="icon" aria-label="Wstecz" onClick={() => go(back)}>‹</button>}
-      <h1>{title}</h1>{children}
+      {onTitle ? <h1 className="edit"><input aria-label={label} placeholder={label} value={title} onChange={(e) => onTitle(e.target.value)} /><span aria-hidden="true">✎</span></h1> : <h1>{title}</h1>}{children}
     </header>
   );
 }

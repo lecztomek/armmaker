@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, methodsOf, muscleDays, musclesOf, overlap, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
+import { analyse, character, methodsOf, muscleDays, musclesOf, around, freshOf, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
 import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
@@ -94,8 +94,11 @@ test('muscles meet on days in a row, over the end of the cycle too', () => {
   assert.deepEqual(new Set(days([one]).flatMap((r) => r.next)), new Set([null]), 'a cycle of one day');
 });
 
-test('the picker says what an exercise would overlap with', () => {
-  const [one, two, rest] = block.days, engin = exercises.find((e) => e.id === 'engin')!, empty = { ...two, items: [] };
-  assert.equal(overlap({ ...block, days: [one, empty, rest] }, two.id, engin, exercises), 'dzień 1: pronatory 7');
-  assert.equal(overlap({ ...block, days: [one, rest, empty, { ...rest, id: 'r2' }] }, two.id, engin, exercises), '');
+test('the colour of a muscle on a day', () => {
+  const [one, two, rest] = block.days, pro = ['Pronatory'], empty = { ...two, items: [] };
+  assert.deepEqual(around({ ...block, days: [one, empty, rest] }, two.id, pro, exercises), { level: 'heavy', text: 'wczoraj 7' });
+  assert.deepEqual(around({ ...block, days: [rest, empty, one] }, two.id, pro, exercises), { level: 'heavy', text: 'jutro 7' });
+  assert.equal(around({ ...block, days: [one, rest, empty, { ...rest, id: 'r2' }] }, two.id, pro, exercises).level, 'fresh');
+  const r = muscleDays({ ...block, days: [one, one, rest, one, rest] }, exercises).find((x) => x.name === 'Pronatory')!;
+  assert.deepEqual([0, 1, 3].map((d) => freshOf(r, d)), ['heavy', 'heavy', 'fresh']);
 });

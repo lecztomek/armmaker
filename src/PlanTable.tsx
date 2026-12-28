@@ -1,7 +1,7 @@
 import { joinedNext, linkNext, supersetOf } from './superset.ts';
 import { useState, type DragEvent } from 'react';
 import type { Block, Day, Exercise, PlanItem, ProgressionKind, Role } from './types.ts';
-import { analyse, character, contribution, grows, methodOf, methodsOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
+import { analyse, character, contribution, grows, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
 import { addLabel, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, startLabel, usualPct, uid } from './logic.ts';
 import { KgLine } from './KgLine.tsx';
 import { NumInput } from './ui.tsx';
@@ -53,46 +53,31 @@ export function SessionBars({ block, day, exercises, active }: { block: Block; d
   };
   const sum = (list: ReturnType<typeof parts>, k: (typeof MUSCLES)[number]) => list.reduce((n, x) => n + (x.sets[k] ?? 0), 0);
   const mine = parts(day), weeks = analyse(block, exercises).weeks;
-  const top = Math.max(6, ...block.days.filter((d) => !d.rest).flatMap((d) => { const x = parts(d); return MUSCLES.map((k) => sum(x, k)); }));
   const list = MUSCLES.filter((k) => sum(mine, k) > 0).sort((x, y) => sum(mine, y) - sum(mine, x));
-  // The day before and after, so the overlap shows while the session is being built.
-  const n = block.days.length, at = block.days.findIndex((d) => d.id === day.id), days = n > 1 ? muscleDays(block, exercises) : [], prev = (at - 1 + n) % n, next = (at + 1) % n;
-  const near = days.filter((r) => !list.includes(r.name) && Math.max(r.sets[prev], r.sets[next]) >= 1).map((r) => r.name);
-  if (!list.length && !near.length) return <p className="muted">Dodaj ćwiczenie, a zobaczysz, które mięśnie pracują.</p>;
-  const title = (d: number) => (block.days[d].rest ? 'wolne' : `${d + 1}. ${block.days[d].name || 'Trening'}`);
-  const setsOn = (k: string, d: number) => days.find((r) => r.name === k)?.sets[d] ?? 0, link = (k: string, d: number) => days.find((r) => r.name === k)?.next[d] ?? null;
-  const meets = (k: string) => !!link(k, prev) || !!link(k, at);
-  const other = (k: string, d: number, word: string) => setsOn(k, d) > 0 && <><small>{word}</small><span className="track" title={`${k}, dzień ${d + 1}: ${fmt(setsOn(k, d))} serii`}><i className="otherday" style={{ width: `${(setsOn(k, d) / top) * 100}%` }} /><b>{fmt(setsOn(k, d))}</b></span></>;
-  const row = (k: (typeof MUSCLES)[number]) => {
-    const segs = mine.filter((x) => x.sets[k]), w = weeks[k], text = segs.map((x) => `${x.ex?.name}: ${one(x.sets[k]!)}`).join(', ');
-    return (
-      <div key={k} className="sbar">
-        <span>{k}{w.priority && ' ★'}
-          {(link(k, prev) === 'heavy' || link(k, at) === 'heavy') && <small className="hard">ciężko {link(k, prev) !== 'heavy' ? 'dziś i jutro' : link(k, at) !== 'heavy' ? 'wczoraj i dziś' : '3 dni z rzędu'}</small>}
-          {segs.length > 0 && w.level !== 'ok' && <small className={w.level}>tydzień: {LEVEL[w.level]}</small>}</span>
-        <div className="lines3">
-          {n > 1 && other(k, prev, 'wczoraj')}
-          {segs.length > 0 && <><small className="now">ta sesja</small><span className="track" role="img" aria-label={`${k}: ${text}`}>
-            {segs.map((x) => (
-              <i key={x.p.id} title={`${x.ex?.name}: ${one(x.sets[k]!)} serii na ${k.toLowerCase()}`} style={{ width: `${(x.sets[k]! / top) * 100}%` }}
-                className={`${styleOf(x.p)} ${x.sets[k] === Math.max(...Object.values(x.sets)) ? '' : 'side'} ${active && active !== x.p.id ? 'dim' : ''}`} />
-            ))}
-            <b>{one(sum(mine, k))}</b></span></>}
-          {n > 1 && other(k, next, 'jutro')}
-        </div>
-      </div>
-    );
-  };
-  const group = (name: string, keys: typeof list) => keys.length > 0 && <><h4>{name}</h4>{keys.map(row)}</>;
-  const both = list.filter(meets);
+  const n = block.days.length, at = block.days.findIndex((d) => d.id === day.id), days = muscleDays(block, exercises);
+  // An empty session: what is tired and what is fresh, to know what to put in.
+  if (!list.length) {
+    if (n < 2 || !days.length) return <p className="muted">Dodaj ćwiczenie, a zobaczysz, które mięśnie pracują.</p>;
+    const all = MUSCLES.map((k) => ({ k, ...around(block, day.id, [k], exercises) }));
+    return <div className="sbars">{([['fresh', 'Świeże, dobre na tę sesję'], ['light', 'Pracują dzień obok'], ['heavy', 'Dzień obok mają ciężko']] as const).map(([level, title]) => {
+      const some = all.filter((x) => x.level === level);
+      return some.length > 0 && <div key={level}><h4>{title}</h4><div className="pills">{some.map((x) => <span key={x.k} className={`pill ${level}`}>{x.k}{level !== 'fresh' && <small>{x.text}</small>}</span>)}</div></div>;
+    })}</div>;
+  }
+  const prev = (at - 1 + n) % n, next = (at + 1) % n;
   return (
-    <div className="sbars">
-      {n > 1 && <p className="around"><span>Wczoraj: <b>{title(prev)}</b></span><span>Jutro: <b>{title(next)}</b></span></p>}
-      {group('Nakładają się', both)}
-      {group(both.length ? 'Pozostałe w tej sesji' : 'W tej sesji', list.filter((k) => !both.includes(k)))}
-      {list.length ? ([['Tylko wczoraj', prev], ['Tylko jutro', next]] as const).map(([word, d]) => { const only = near.filter((k) => setsOn(k, d) >= 1); return only.length > 0 && <p key={word} className="only"><b>{word}:</b> {only.map((k) => `${k.toLowerCase()} ${fmt(setsOn(k, d))}`).join(', ')}</p>; })
-        : <>{group('Pracowały wczoraj', near.filter((k) => setsOn(k, prev) >= 1))}{group('Pracują jutro', near.filter((k) => setsOn(k, prev) < 1))}</>}
-    </div>
+    <div className="sbars"><table className="kinds">
+      <thead><tr><th>Serie na mięsień</th><th>Siła</th><th>Hiper&shy;trofia</th><th>Dzień obok</th></tr></thead>
+      <tbody>{list.map((k) => {
+        const r = days.find((x) => x.name === k), w = weeks[k], level = r && n > 1 ? freshOf(r, at) : 'fresh';
+        const when = [r?.next[prev] && `wczoraj ${fmt(r.sets[prev])}`, r?.next[at] && `jutro ${fmt(r.sets[next])}`].filter(Boolean).join(', ');
+        const cell = (strong: boolean) => {
+          const segs = mine.filter((x) => x.sets[k] && (styleOf(x.p) === 'strength') === strong), sets = segs.reduce((m, x) => m + x.sets[k]!, 0);
+          return <td><span className={`${sets ? level : ''} ${active && !segs.some((x) => x.p.id === active) ? 'dim' : ''}`} title={segs.map((x) => `${x.ex?.name}: ${one(x.sets[k]!)}`).join(', ')}>{sets ? one(sets) : ''}</span></td>;
+        };
+        return <tr key={k}><th>{k}{w.priority && ' ★'}{w.level !== 'ok' && <small>tydzień: {LEVEL[w.level]}</small>}</th>{cell(true)}{cell(false)}<td><span className={level}>{when || 'świeży'}</span></td></tr>;
+      })}</tbody>
+    </table></div>
   );
 }
 

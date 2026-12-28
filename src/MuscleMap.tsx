@@ -1,34 +1,35 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { Block, Exercise } from './types.ts';
-import { muscleDays, type Link } from './analysis.ts';
+import { freshOf, muscleDays, type MuscleDays } from './analysis.ts';
 import { fmt } from './logic.ts';
+import { Chips, useWide } from './ui.tsx';
 
-/** The more sets, the darker the cell. */
-const shade = (x: number, top: number): CSSProperties | undefined => (x ? { background: `color-mix(in srgb, var(--accent) ${Math.round(12 + 88 * Math.min(1, x / top))}%, var(--card))` } : undefined);
+/** What the three colours mean; the same in the map, the sessions and the exercise picker. */
+export const FreshLegend = () => <p className="fresh-legend"><span><i className="heavy" />ciężko dzień po dniu</span><span><i className="light" />pracuje też dzień obok</span><span><i className="fresh" />świeży</span></p>;
 
-/** Muscles against the days of the cycle: how hard each day is for each of them and where two days in a row meet. */
+type Kind = 'all' | 'strength' | 'mass';
+/** Muscles against the days of the cycle, coloured by whether they also work on the day next to it. */
 export function MuscleMap({ block, exercises }: { block: Block; exercises: Exercise[] }) {
+  // Two columns a day need a computer; a phone shows one kind at a time.
+  const wide = useWide(), [pick, setPick] = useState<Kind>('all');
   const rows = muscleDays(block, exercises), n = block.days.length;
   if (!rows.length) return null;
-  const top = Math.max(6, ...rows.flatMap((r) => r.sets));
-  /** Pairs of days with the muscles that meet there. */
-  const pairs = (kind: Link) => block.days.flatMap((_, i) => { const hit = rows.filter((r) => r.next[i] === kind).map((r) => `${r.name.toLowerCase()} ${fmt(r.sets[i])} i ${fmt(r.sets[(i + 1) % n])}`); return hit.length ? [{ i, text: hit.join(', ') }] : []; });
-  const list = (kind: Link, title: string) => { const p = pairs(kind); return p.length > 0 && <div className={`meet ${kind}`}><b><i className={`${kind}`} />{title}</b><ul>{p.map(({ i, text }) => <li key={i}>Dzień {i + 1} i {((i + 1) % n) + 1}{i === n - 1 && ' (następny cykl)'}: {text}</li>)}</ul></div>; };
+  const cell = (r: MuscleDays, i: number, kind: Kind) => {
+    const x = kind === 'all' ? r.sets[i] : kind === 'strength' ? r.strong[i] : Math.round((r.sets[i] - r.strong[i]) * 10) / 10;
+    return <td key={`${i}${kind}`} className={`${block.days[i].rest ? 'off' : ''} ${kind === 'strength' && wide ? 'first' : ''}`}><span className={x ? freshOf(r, i) : ''}>{x ? fmt(x) : ''}</span></td>;
+  };
+  const cols = (i: number) => (wide && !block.days[i].rest ? 2 : 1);
   return (
     <section className="card musclemap">
       <h2>Mięśnie dzień po dniu</h2>
+      <FreshLegend />
+      {!wide && <Chips label="Które serie" options={[['all', 'Razem'], ['strength', 'Siła'], ['mass', 'Hipertrofia']] as const} value={pick} onChange={setPick} />}
       <div className="mapbox"><table style={{ '--n': n } as CSSProperties}>
-        <thead><tr><th>Serie na mięsień</th>{block.days.map((d, i) => <th key={d.id} className={d.rest ? 'off' : ''}>{i + 1}<small>{d.rest ? 'wolne' : d.name}</small></th>)}</tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.name}><th>{r.name}</th>{r.sets.map((x, i) => {
-          const from = r.next[(i - 1 + n) % n], to = r.next[i], part = x / top;
-          return <td key={i} className={`${block.days[i].rest ? 'off' : ''} ${from ? `from-${from}` : ''} ${to ? `to-${to}` : ''}`}>
-            <span className={part > 0.65 ? 'dark' : ''} style={shade(x, top)}>{x ? fmt(x) : ''}</span></td>;
-        })}</tr>)}</tbody>
+        <thead><tr><th>Serie na mięsień</th>{block.days.map((d, i) => <th key={d.id} colSpan={cols(i)} className={d.rest ? 'off' : 'first'}>{i + 1}<small>{d.rest ? 'wolne' : d.name}</small></th>)}</tr>
+          {wide && <tr className="kindrow"><th />{block.days.map((d) => (d.rest ? <th key={d.id} /> : [<th key={d.id} className="first">siła</th>, <th key={`${d.id}m`}>hipertr.</th>]))}</tr>}</thead>
+        <tbody>{rows.map((r) => <tr key={r.name}><th>{r.name}</th>{block.days.map((_, i) => (cols(i) === 2 ? [cell(r, i, 'strength'), cell(r, i, 'mass')] : cell(r, i, wide ? 'all' : pick)))}</tr>)}</tbody>
       </table></div>
-      {list('heavy', 'Ciężko dzień po dniu')}
-      {list('light', 'Pracują dzień po dniu')}
-      {!pairs('heavy').length && !pairs('light').length && <p className="muted">Żaden mięsień nie pracuje mocno dwa dni z rzędu.</p>}
-      <small className="muted">Im ciemniej, tym więcej serii. Kreska łączy dni z rzędu, w których mięsień dostaje po co najmniej 2 serie. Bursztynowa: w obu dniach ma ciężkie ćwiczenie główne (od 3 serii). Mięsień poboczny liczy się za pół serii.</small>
+      <small className="muted">Liczba to serie, mięsień poboczny liczy się za pół. Siła: do 5 powtórzeń i krótkie trzymania, reszta to hipertrofia. Czerwony: w obu dniach ciężkie ćwiczenie główne od 3 serii. Żółty: w obu dniach co najmniej 2 serie. Ostatni dzień styka się z pierwszym.</small>
     </section>
   );
 }

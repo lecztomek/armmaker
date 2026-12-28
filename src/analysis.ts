@@ -34,7 +34,7 @@ export function musclesOf(ex: Pick<Exercise, 'id' | 'direction' | 'main' | 'seco
 }
 
 export type Style = 'strength' | 'mass' | 'endurance';
-export const STYLE_NAME: Record<Style, string> = { strength: 'siła', mass: 'masa', endurance: 'wytrzymałość' };
+export const STYLE_NAME: Record<Style, string> = { strength: 'siła', mass: 'hipertrofia', endurance: 'wytrzymałość' };
 /** Reps of one set, the middle of a range; for MAX the goal or a guess. */
 export function repsOf(i: PlanItem): number {
   const p = i.protocol;
@@ -118,24 +118,29 @@ const heavyOn = (d: Block['days'][number], exercises: Exercise[]) => new Set((d.
   .flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? musclesOf(e).main : []; }));
 /** heavy: hard work on both days; light: at least 2 sets on both. */
 export type Link = 'heavy' | 'light' | null;
-export interface MuscleDays { name: Muscle; /** Sets on each day of the cycle. */ sets: number[]; /** Overlap of a day with the next one; the last day meets the first. */ next: Link[] }
+export interface MuscleDays { name: Muscle; /** Sets on each day of the cycle. */ sets: number[]; /** Of them for strength; the rest builds muscle. */ strong: number[]; /** Days with heavy work for it. */ hard: boolean[]; /** Overlap of a day with the next one; the last day meets the first. */ next: Link[] }
 export function muscleDays(b: Block, exercises: Exercise[]): MuscleDays[] {
   const n = b.days.length, by = b.days.map((d) => volume(d.rest ? [] : d.items, exercises).muscles), heavy = b.days.map((d) => heavyOn(d, exercises));
   return MUSCLES.map((name): MuscleDays => {
     const sets = by.map((m) => Math.round((m[name] ? total(m[name]!) : 0) * 10) / 10);
-    return { name, sets, next: sets.map((x, i): Link => { const j = (i + 1) % n; return n < 2 ? null : heavy[i].has(name) && heavy[j].has(name) ? 'heavy' : x >= 2 && sets[j] >= 2 ? 'light' : null; }) };
+    return { name, sets, strong: by.map((m) => Math.round((m[name]?.strength ?? 0) * 10) / 10), hard: heavy.map((h) => h.has(name)), next: sets.map((x, i): Link => { const j = (i + 1) % n; return n < 2 ? null : heavy[i].has(name) && heavy[j].has(name) ? 'heavy' : x >= 2 && sets[j] >= 2 ? 'light' : null; }) };
   }).filter((r) => r.sets.some((x) => x > 0));
 }
 
-/** Main muscles of an exercise that already get at least 2 sets on the day before or after the given one. */
-export function overlap(b: Block, dayId: string, ex: Exercise, exercises: Exercise[]): string {
-  const n = b.days.length, at = b.days.findIndex((d) => d.id === dayId);
-  if (n < 2 || at < 0) return '';
-  const main = musclesOf(ex).main, rows = muscleDays(b, exercises).filter((r) => main.includes(r.name));
-  return [...new Set([(at - 1 + n) % n, (at + 1) % n])].flatMap((d) => {
-    const hit = rows.filter((r) => r.sets[d] >= 2).map((r) => `${r.name.toLowerCase()} ${fmt(r.sets[d])}`);
-    return hit.length ? [`dzień ${d + 1}: ${hit.join(', ')}`] : [];
-  }).join(' · ');
+/** The worse of the two overlaps of a day: with the one before and the one after. */
+export type Fresh = 'heavy' | 'light' | 'fresh';
+export function freshOf(r: MuscleDays, day: number): Fresh {
+  const around = [r.next[(day - 1 + r.next.length) % r.next.length], r.next[day]];
+  return around.includes('heavy') ? 'heavy' : around.includes('light') ? 'light' : 'fresh';
+}
+/** How tired muscles would be on a day by what the days next to it do, whatever the day itself holds. */
+export function around(b: Block, dayId: string, muscles: readonly string[], exercises: Exercise[]): { level: Fresh; text: string } {
+  const n = b.days.length, at = b.days.findIndex((d) => d.id === dayId), rows = muscleDays(b, exercises).filter((r) => muscles.includes(r.name));
+  const near = n < 2 || at < 0 ? [] : ([['wczoraj', (at - 1 + n) % n], ['jutro', (at + 1) % n]] as const).filter(([, d]) => rows.some((r) => r.sets[d] >= 2));
+  return {
+    level: near.some(([, d]) => rows.some((r) => r.hard[d])) ? 'heavy' : near.length ? 'light' : 'fresh',
+    text: near.map(([word, d]) => `${word} ${fmt(Math.max(...rows.map((r) => r.sets[d])))}`).join(', ') || 'świeży',
+  };
 }
 
 export type Level = 'none' | 'low' | 'ok' | 'high';

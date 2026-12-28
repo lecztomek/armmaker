@@ -194,7 +194,7 @@ const muscleLine = (e: Exercise) => {
   const { main, secondary } = musclesOf(e);
   return [main.join(', ') || e.direction, secondary.length && `pobocznie: ${secondary.join(', ').toLowerCase()}`].filter(Boolean).join(' · ');
 };
-export function ExercisePicker({ onPick, onClose, tests, near }: { /** What an exercise would overlap with in the plan. */ near?: (e: Exercise) => string; onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
+export function ExercisePicker({ onPick, onClose, tests, near }: { /** What an exercise would overlap with in the plan. */ near?: (e: Exercise) => { level: string; text: string }; onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
   const { exercises, workouts } = useStore(), fit = exercises.some((e) => !e.archived && isTestable(e, workouts));
   const [every, setEvery] = useState(!tests || !fit);
   const [q, setQ] = useState('');
@@ -205,7 +205,7 @@ export function ExercisePicker({ onPick, onClose, tests, near }: { /** What an e
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Thumb ex={e} /><span><b>{e.name}</b><small>{muscleLine(e)}</small>{near?.(e) && <small className="near-note">{near(e)}</small>}</span></button>} />
+      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Thumb ex={e} /><span><b>{e.name}</b><small>{muscleLine(e)}</small></span>{near && <span className={`pill ${near(e).level}`}>{near(e).text}</span>}</button>} />
       {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );

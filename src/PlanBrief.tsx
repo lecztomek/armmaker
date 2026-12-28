@@ -7,7 +7,7 @@ import { SplitBar } from './PlanTable.tsx';
 import { useRating } from './RatingCard.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
-const HEAD: Record<string, string> = { siłowo: 'głównie siła', 'na masę': 'głównie masa', 'lekko / wytrzymałość': 'głównie wytrzymałość', mieszanie: 'siła i masa razem' };
+const HEAD: Record<string, string> = { siłowo: 'głównie siła', 'na masę': 'głównie hipertrofia', 'lekko / wytrzymałość': 'głównie wytrzymałość', mieszanie: 'siła i masa razem' };
 
 /** What a plan is about, without reading it: directions, strength or mass, how much and on which days. */
 export function PlanBrief({ block, exercises, noScore }: { block: Block; exercises: Exercise[]; noScore?: boolean }) {
