@@ -4,7 +4,7 @@ import { muscleDays, type Link } from './analysis.ts';
 import { fmt } from './logic.ts';
 
 /** The more sets, the darker the cell. */
-export const shade = (x: number, top: number): CSSProperties | undefined => (x ? { background: `color-mix(in srgb, var(--accent) ${Math.round(12 + 88 * Math.min(1, x / top))}%, var(--card))` } : undefined);
+const shade = (x: number, top: number): CSSProperties | undefined => (x ? { background: `color-mix(in srgb, var(--accent) ${Math.round(12 + 88 * Math.min(1, x / top))}%, var(--card))` } : undefined);
 
 /** Muscles against the days of the cycle: how hard each day is for each of them and where two days in a row meet. */
 export function MuscleMap({ block, exercises }: { block: Block; exercises: Exercise[] }) {
