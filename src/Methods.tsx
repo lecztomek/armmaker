@@ -67,12 +67,12 @@ function MethodSheet({ m: first, taken, onSave, onRemove, onClose }: { m: Method
 /** The list of progressions to pick from: set once here, only picked elsewhere. */
 export function PresetsMenu() {
   const s = useStore(), [edit, setEdit] = useState<Preset | null>(null), list = presets();
-  const put = (next: Preset[]) => save('settings', { ...s.settings, progressions: next });
+  const put = (next: Preset[]) => save('settings', { ...s.settings, progressions: next, offered: DEFAULT_PRESETS.map((p) => p.id) });
   /** Whatever uses it keeps the rule as it is now, only without the link to the list. */
   const drop = (id: string) => {
     const keep = <T extends { progression?: Progression | null }>(x: T): T => (x.progression?.preset === id ? { ...x, progression: { ...current(x.progression), preset: undefined } } : x);
     for (const b of s.blocks) if (b.days.some((d) => d.items.some((x) => x.progression?.preset === id))) save('blocks', { ...b, days: b.days.map((d) => ({ ...d, items: d.items.map(keep) })) });
-    save('settings', { ...s.settings, ...(s.settings.methods ? { methods: s.settings.methods.map(keep) } : {}), progressions: list.filter((x) => x.id !== id) });
+    save('settings', { ...s.settings, ...(s.settings.methods ? { methods: s.settings.methods.map(keep) } : {}), progressions: list.filter((x) => x.id !== id), offered: DEFAULT_PRESETS.map((p) => p.id) });
   };
   return (
     <section className="card methods">

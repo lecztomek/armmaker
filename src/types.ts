@@ -26,15 +26,15 @@ export interface Exercise {
   goalInfo?: { by?: string | null; since?: string; start?: PerHand; done?: { date: string; kg: PerHand }[] };
 }
 
-/** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; sets: one more set each time up to `goal`, then more kg and the sets of the plan again; reps / time: more reps or seconds. */
-export type ProgressionKind = 'feel' | 'weight' | 'double' | 'sets' | 'reps' | 'time';
+/** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; sets: one more set each time up to `goal`, then more kg and the sets of the plan again; hold: `by` seconds longer each time up to `goal`, then more kg and the seconds of the plan again; reps / time: more reps or seconds. */
+export type ProgressionKind = 'feel' | 'weight' | 'double' | 'sets' | 'hold' | 'reps' | 'time';
 /** How the exercise went: reps left in reserve (3+, 1–2, none) or pain / lost position. */
 export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
 /**
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
+export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
 /** A named rule on the list to pick from. */
 export interface Preset { id: string; name: string; rule: Progression }
 
@@ -99,6 +99,6 @@ export interface Workout {
 }
 /** A kind of sets, e.g. 5, 8–12, Iso10 or Ch10, with everything a plan takes from it unless the exercise says otherwise. */
 export interface Method extends Omit<Protocol, 'sets'> { id: string; restSec: number; /** Weight for the first time, % of the max. */ pct: number | null; /** Missing: the usual one for this kind. */ progression?: Progression | null }
-export interface Settings { id: 'main'; locations: string[]; lastLocation: string; methods?: Method[]; progressions?: Preset[] }
+export interface Settings { id: 'main'; locations: string[]; lastLocation: string; methods?: Method[]; progressions?: Preset[]; /** Ready progressions that were on offer when the list was saved; later ones are added to it. */ offered?: string[] }
 /** `data` is a shrunken JPEG as a data URL. */
 export interface Photo { id: string; exerciseId: string; data: string }

@@ -45,7 +45,7 @@ const num = (v: unknown, min: number, max: number, fallback: number) => (typeof 
 const optNum = (v: unknown, max: number) => (typeof v === 'number' && v > 0 ? Math.min(max, v) : null);
 const muscles = (v: unknown): string[] => MUSCLES.filter((k) => Array.isArray(v) && v.includes(k));
 const ROLE: Role[] = ['progress', 'size', 'maintain', 'rehab'];
-const KINDS: ProgressionKind[] = ['sets', 'feel', 'weight', 'double', 'reps', 'time'];
+const KINDS: ProgressionKind[] = ['sets', 'hold', 'feel', 'weight', 'double', 'reps', 'time'];
 const TYPES: ProtocolType[] = ['reps', 'max', 'iso', 'over', 'free'];
 
 /** Links come from other people: rebuild every field instead of trusting the content. Null when unreadable. */
@@ -68,7 +68,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
       return [{
         id: uid(), exerciseId: ex.id, protocol, restSec: num(i.restSec, 0, 3600, 180), optional: i.optional === true, ...(i.key === true ? { key: true } : {}), ...(str(i.group, 40) ? { group: str(i.group, 40) } : {}), ...(ROLE.includes(i.role as Role) ? { role: i.role as Role } : {}), note: str(i.note, 3000),
         ...(optNum(obj(i.start).pct, 200) ? { start: { pct: optNum(obj(i.start).pct, 200) } } : {}),
-        ...(i.progression ? { progression: { on: g.on === true, ...(KINDS.includes(g.kind as ProgressionKind) ? { kind: g.kind as ProgressionKind } : {}), step: num(g.step, 0.05, 50, 0.5), ...(optNum(g.pct, 50) ? { pct: optNum(g.pct, 50) } : {}), ...(optNum(g.round, 50) ? { round: optNum(g.round, 50) } : {}), ...(g.spare === true ? { spare: true } : {}), sessions: Math.round(num(g.sessions, 1, 50, 1)), goal: optNum(g.goal, 1000) } } : {}),
+        ...(i.progression ? { progression: { on: g.on === true, ...(KINDS.includes(g.kind as ProgressionKind) ? { kind: g.kind as ProgressionKind } : {}), step: num(g.step, 0.05, 50, 0.5), ...(optNum(g.pct, 50) ? { pct: optNum(g.pct, 50) } : {}), ...(optNum(g.round, 50) ? { round: optNum(g.round, 50) } : {}), ...(optNum(g.by, 600) ? { by: optNum(g.by, 600) } : {}), ...(g.spare === true ? { spare: true } : {}), sessions: Math.round(num(g.sessions, 1, 50, 1)), goal: optNum(g.goal, 1000) } } : {}),
         ...(Array.isArray(i.warmup) ? { warmup: list(i.warmup, 10).map((w) => ({ pct: num(w.pct, 1, 200, 50), reps: num(w.reps, 1, 1000, 5) })) } : {}),
       }];
     };

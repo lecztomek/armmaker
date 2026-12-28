@@ -440,7 +440,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                     if (t.to === t.from) return <p key={t.hand}>{pre}zostań przy {fmt(t.from)} {t.unit} <small>({t.why ?? `udane sesje: ${t.ok} z ${t.need}`})</small></p>;
                     const kg = t.unit === 'kg', taken = (kg ? item.w[t.hand] : item.sets.find((x) => !x.done)?.r[t.hand]) === t.to, next = taken ? t.from : t.to;
                     return (
-                      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => (kg ? { ...i, w: { ...i.w, [t.hand]: next } } : { ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: next } })) }))}>
+                      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => (kg ? { ...i, w: { ...i.w, [t.hand]: next }, ...(t.secs ? { sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: taken ? t.secs!.from : t.secs!.to } })) } : {}) } : { ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: next } })) }))}>
                         <em>{pre}{fmt(t.from)} → <b>{fmt(t.to)} {t.unit}</b>{t.why && <small>{t.why}</small>}</em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
                       </button>
                     );

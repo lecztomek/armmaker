@@ -15,7 +15,7 @@ const EMPTY = { ready: false, error: '', exercises: [], blocks: [], workouts: []
 let state: State = { user: undefined, ...EMPTY };
 const listeners = new Set<() => void>();
 function update(patch: Partial<State>) {
-  if (patch.settings) { setMethods(patch.settings.methods); setPresets(patch.settings.progressions); }
+  if (patch.settings) { setMethods(patch.settings.methods); setPresets(patch.settings.progressions, patch.settings.offered); }
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 }

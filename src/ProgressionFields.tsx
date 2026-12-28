@@ -1,11 +1,11 @@
 import type { PlanItem, Progression, ProgressionKind } from './types.ts';
-import { addKg, DEFAULT_PCT, topSets, fmt, KIND_NAME, protocolLabel, setKind, stepOf } from './logic.ts';
+import { addKg, DEFAULT_PCT, secsBy, topSecs, topSets, fmt, KIND_NAME, protocolLabel, setKind, stepOf } from './logic.ts';
 import { Check, Chips, Field, NumInput } from './ui.tsx';
 
 /** Sets on which the rule is explained. */
-const sample = (g: Progression): PlanItem => ({ id: '', exerciseId: '', restSec: 0, optional: false, note: '', protocol: g.kind === 'time' ? { type: 'iso', sets: 3, reps: null, repsMax: null, secs: 10 } : { type: 'reps', sets: 3, reps: g.kind === 'double' ? 8 : 5, repsMax: g.kind === 'double' ? 12 : null, secs: null } });
+const sample = (g: Progression): PlanItem => ({ id: '', exerciseId: '', restSec: 0, optional: false, note: '', protocol: g.kind === 'time' || g.kind === 'hold' ? { type: 'iso', sets: 3, reps: null, repsMax: null, secs: 10 } : { type: 'reps', sets: 3, reps: g.kind === 'double' ? 8 : 5, repsMax: g.kind === 'double' ? 12 : null, secs: null } });
 const HINT: Record<ProgressionKind, string> = {
-  weight: 'Osiągasz powtórzenia (albo czas) we wszystkich seriach: następnym razem więcej kilogramów.', sets: 'Co udaną sesję jedna seria więcej. Po dojściu do celu serie wracają, a ciężar rośnie.', double: 'Najpierw dochodzisz do górnej liczby powtórzeń, dopiero potem rośnie ciężar.',
+  weight: 'Osiągasz powtórzenia (albo czas) we wszystkich seriach: następnym razem więcej kilogramów.', sets: 'Co udaną sesję jedna seria więcej. Po dojściu do celu serie wracają, a ciężar rośnie.', hold: 'Co udaną sesję trzymasz trochę dłużej. Po dojściu do celu czas wraca, a ciężar rośnie.', double: 'Najpierw dochodzisz do górnej liczby powtórzeń, dopiero potem rośnie ciężar.',
   feel: 'Po ćwiczeniu zaznaczasz, ile zostało zapasu, i od tego zależy ciężar.', reps: 'Ciężar stoi, rośnie liczba powtórzeń.', time: 'Ciężar stoi, trzymasz coraz dłużej.',
 };
 /** What a progression on the list does. */
@@ -26,6 +26,8 @@ export function ProgressionFields({ rule: g, onChange }: { rule: Progression; on
           {unit === 'kg' && g.pct ? <Field label="Zaokrąglaj do (kg)" hint="Tyle da się dołożyć na sprzęcie, np. stos co 5"><NumInput label="Zaokrąglaj do" value={stepOf(g, ex)} onChange={(n) => n && setG({ round: n })} /></Field> : null}
           {g.kind !== 'feel' && <Field label="Po ilu udanych sesjach"><NumInput label="Udane sesje" value={g.sessions} onChange={(n) => n && setG({ sessions: Math.max(1, Math.round(n)) })} /></Field>}
           {g.kind === 'sets' && <Field label="Do ilu serii"><NumInput label="Do ilu serii" value={topSets(g, p.sets)} onChange={(n) => n && setG({ goal: Math.min(20, Math.max(p.sets, Math.round(n))) })} /></Field>}
+          {g.kind === 'hold' && <Field label="Dokładaj czas po (s)"><NumInput label="Dokładaj sekund" value={secsBy(g)} onChange={(n) => n && setG({ by: Math.max(1, Math.round(n)) })} /></Field>}
+          {g.kind === 'hold' && <Field label="Do ilu sekund"><NumInput label="Do ilu sekund" value={topSecs(g, p.secs ?? 10)} onChange={(n) => n && setG({ goal: Math.min(600, Math.round(n)) })} /></Field>}
           {g.kind === 'weight' && <Field label="Serie MAX: od ilu powt."><NumInput label="Cel powtórzeń" value={g.goal} placeholder="np. 10" onChange={(n) => setG({ goal: int(n) || null })} /></Field>}
           {unit !== 'kg' && <Field label={`Najwyżej do (${unit})`}><NumInput label="Najwyżej do" value={g.goal} placeholder="bez limitu" onChange={(n) => setG({ goal: int(n) || null })} /></Field>}
         </div>
@@ -38,6 +40,9 @@ export function ProgressionFields({ rule: g, onChange }: { rule: Progression; on
           </> : g.kind === 'sets' ? <>
             {p.sets < topSets(g, p.sets) && <div><span>Zrobisz {goal}{often}</span><b>{protocolLabel({ ...p, sets: p.sets + 1 })}, {fmt(from)} kg</b></div>}
             <div><span>Zrobisz {protocolLabel({ ...p, sets: topSets(g, p.sets) })}{often}</span><b>{goal}, {to} kg</b></div><div><span>Nie zrobisz</span><b>to samo jeszcze raz</b></div>
+          </> : g.kind === 'hold' ? <>
+            <div><span>Zrobisz {p.sets}×{p.secs} s{often}</span><b>{p.sets}×{Math.min(topSecs(g, p.secs!), p.secs! + secsBy(g))} s, {fmt(from)} kg</b></div>
+            <div><span>Zrobisz {p.sets}×{topSecs(g, p.secs!)} s{often}</span><b>{p.sets}×{p.secs} s, {to} kg</b></div><div><span>Nie zrobisz</span><b>to samo jeszcze raz</b></div>
           </> : <>
             <div><span>Zrobisz {goal}{often}</span><b>{to} kg</b></div><div><span>Nie zrobisz</span><b>{fmt(from)} kg</b></div>
           </>}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
 import { makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
-import { DEFAULT_METHODS, DEFAULT_PRESETS, setMethods, setPresets } from '../src/methods.ts';
+import { DEFAULT_METHODS, DEFAULT_PRESETS, presets, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
 
@@ -171,4 +171,28 @@ test('a forecast takes the max from another place, although sets were done here'
   const m = maxAnywhere(ws, bench, [bench], 'Dom', now)!;
   assert.deepEqual([m.place, m.tested.B], ['Krk', 50]);
   assert.equal(maxAnywhere([...ws, maxWorkout(bench, '2026-11-01', 'Dom', { B: 45 })], bench, [bench], 'Dom', now)!.place, 'Dom');
+});
+
+test('holds get longer up to the goal, then the weight grows and the seconds start again', () => {
+  const iso = item('a', 5, { protocol: { type: 'iso', sets: 4, reps: null, repsMax: null, secs: 10 } }), plan = pickPreset(iso, 'hold', ex), log: Workout[] = [];
+  const train = (short = false) => {
+    const n = log.length, w = prefill({ id: `w${n}`, kind: 'training', blockId: 'b', blockName: '', dayIndex: 0, title: '', date: `2026-01-${String(n + 1).padStart(2, '0')}`, location: 'Dom', startedAt: n, finishedAt: n, status: 'done', items: [makeItem(plan, ex)] }, log, [ex]), i = w.items[0], t = suggest(log, w, i, ex)[0];
+    const kg = t?.unit === 'kg' ? t.to : i.w.B ?? 15, secs = t ? t.secs?.to ?? t.to : 10;
+    i.sets = i.sets.map((_, k) => ({ done: true, w: { B: kg }, r: { B: short && k === 3 ? secs - 1 : secs } }));
+    log.push(w);
+    return `${secs}s ${kg}`;
+  };
+  assert.deepEqual([train(), train(), train(true), train(), train(), train(), train()], ['10s 15', '12s 15', '14s 15', '14s 15', '15s 15', '10s 15.5', '12s 15.5']);
+  assert.equal(ruleText(plan.progression!, iso.protocol), 'do 15 s, potem +2,5%');
+  assert.equal(ifAllGoesWell(15, plan, plan.progression!, ex, 2, 4), 16, 'every fourth session');
+  assert.equal(pickPreset(item('a'), 'hold', ex).protocol.type, 'reps');
+});
+test('a saved list gets new ready progressions, but not those taken off it', () => {
+  const own = DEFAULT_PRESETS.filter((p) => p.id !== 'hold' && p.id !== 'feel');
+  try {
+    setPresets(own);
+    assert.deepEqual([presets().some((p) => p.id === 'hold'), presets().some((p) => p.id === 'feel')], [true, false]);
+    setPresets(own, DEFAULT_PRESETS.map((p) => p.id));
+    assert.equal(presets().some((p) => p.id === 'hold'), false);
+  } finally { setPresets(); }
 });

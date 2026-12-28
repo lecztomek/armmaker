@@ -27,15 +27,19 @@ export const DEFAULT_PRESETS: Preset[] = [
   { id: 'slow', name: 'Klasyczna wolna', rule: rule({ goal: 10, pct: null, step: 0.5, sessions: 2 }) },
   { id: 'double', name: 'Powtórzenia, potem ciężar', rule: rule({ kind: 'double' }) },
   { id: 'sets', name: 'Serie, potem ciężar', rule: rule({ kind: 'sets', goal: 5 }) },
+  { id: 'hold', name: 'Czas, potem ciężar', rule: rule({ kind: 'hold', goal: 15, by: 2 }) },
   { id: 'feel', name: 'Jak ciężko poszło', rule: rule({ kind: 'feel' }) },
   { id: 'reps', name: 'Więcej powtórzeń', rule: rule({ kind: 'reps', step: 1, pct: null }) },
   { id: 'time', name: 'Dłuższe trzymanie', rule: rule({ kind: 'time', step: 5, pct: null }) },
 ];
 let ready = DEFAULT_PRESETS;
-export const setPresets = (own?: Preset[] | null) => { ready = own?.length ? own : DEFAULT_PRESETS; };
+/** What was on the first lists, before new ones came. */
+const FIRST = ['classic', 'careful', 'slow', 'double', 'sets', 'feel', 'reps', 'time'];
+/** An own list also gets ready progressions that came after it was saved, but not those taken off it. */
+export const setPresets = (own?: Preset[] | null, offered: string[] = FIRST) => { ready = own?.length ? [...own, ...DEFAULT_PRESETS.filter((p) => !offered.includes(p.id) && !own.some((x) => x.id === p.id))] : DEFAULT_PRESETS; };
 export const presets = (): Preset[] => ready;
 const same = (a: Progression, b: Progression) =>
-  a.kind === b.kind && (a.pct ?? 0) === (b.pct ?? 0) && (!!a.pct || a.step === b.step) && (a.round || 0.5) === (b.round || 0.5) && a.sessions === b.sessions && !!a.spare === !!b.spare && (a.goal ?? null) === (b.goal ?? null);
+  a.kind === b.kind && (a.pct ?? 0) === (b.pct ?? 0) && (!!a.pct || a.step === b.step) && (a.round || 0.5) === (b.round || 0.5) && a.sessions === b.sessions && !!a.spare === !!b.spare && (a.goal ?? null) === (b.goal ?? null) && (a.by ?? null) === (b.by ?? null);
 /** A rule picked from the list follows the list; one set by hand before the list existed is recognized when it says the same. */
 export function current(g: Progression): Progression {
   const p = g.preset ? ready.find((x) => x.id === g.preset) : ready.find((x) => same(g.kind === 'weight' && g.goal == null ? { ...g, goal: x.rule.goal } : g, x.rule));
