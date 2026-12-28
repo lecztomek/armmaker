@@ -4,6 +4,7 @@ import {
   blockWorkouts, daysBetween, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
+import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest, testAdvice } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
@@ -54,7 +55,7 @@ export function Home() {
     const day = block.days[i];
     start({
       kind: 'training', blockId: block.id, blockName: block.name, dayIndex: i, title: day.name || `Dzień ${i + 1}`, plan: day.items,
-      items: day.items.flatMap((p) => { const ex = s.exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem(p, ex)] : []; }),
+      items: day.items.flatMap((p) => { const ex = s.exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p, ex.direction, block) }, ex)] : []; }),
     });
   };
   const startOther = (kind: 'free' | 'sparring') => {
@@ -159,6 +160,10 @@ export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: E
   );
 }
 
+const muscleLine = (e: Exercise) => {
+  const { main, secondary } = musclesOf(e);
+  return [main.join(', ') || e.direction, secondary.length && `pobocznie: ${secondary.join(', ').toLowerCase()}`].filter(Boolean).join(' · ');
+};
 export function ExercisePicker({ onPick, onClose }: { onPick: (e: Exercise) => void; onClose: () => void }) {
   const { exercises } = useStore();
   const [q, setQ] = useState('');
@@ -170,7 +175,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (e: Exercise) => v
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      {list.map((e) => <button type="button" key={e.id} className="row" onClick={() => onPick(e)}><span><b>{e.name}</b><small>{e.direction}</small></span></button>)}
+      {list.map((e) => <button type="button" key={e.id} className="row" onClick={() => onPick(e)}><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>)}
     </Sheet>
   );
 }

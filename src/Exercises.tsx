@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Exercise } from './types.ts';
 import { uid } from './logic.ts';
+import { MUSCLES, musclesOf, type Muscle } from './analysis.ts';
 import { DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
@@ -21,6 +22,13 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
       setAdded((a) => [...a, ...data]);
     } catch { setPhotoError('Nie udało się odczytać zdjęcia. Spróbuj z plikiem JPG lub PNG.'); }
   };
+  const muscles = musclesOf(e);
+  /** Tap order: main, secondary, none. */
+  const cycle = (k: Muscle) => {
+    const without = (l: Muscle[]) => l.filter((x) => x !== k);
+    const { main, secondary } = muscles;
+    set({ ...e, main: main.includes(k) || secondary.includes(k) ? without(main) : [...main, k], secondary: main.includes(k) ? [...without(secondary), k] : without(secondary) });
+  };
   const commit = (x: Exercise) => {
     for (const data of added) save('photos', { id: uid(), exerciseId: x.id, data });
     for (const id of removed) remove('photos', id);
@@ -29,6 +37,14 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
     <Sheet title={initial.id ? 'Ćwiczenie' : 'Nowe ćwiczenie'} onClose={onClose}>
       <Field label="Nazwa"><input value={e.name} onChange={(v) => set({ ...e, name: v.target.value })} /></Field>
       <Field label="Kierunek siły"><select value={e.direction} onChange={(v) => set({ ...e, direction: v.target.value })}>{DIRECTIONS.map((d) => <option key={d}>{d}</option>)}</select></Field>
+      <div className="field"><span>Mięśnie: 1. dotknięcie = główny, 2. = poboczny, 3. = brak</span>
+        <div className="chips muscles">
+          {MUSCLES.map((k) => {
+            const role = muscles.main.includes(k) ? 'main' : muscles.secondary.includes(k) ? 'secondary' : '';
+            return <button type="button" key={k} className={role} aria-label={`${k}: ${role === 'main' ? 'główny' : role ? 'poboczny' : 'brak'}`} onClick={() => cycle(k)}>{k}{role && <small>{role === 'main' ? 'główny' : 'poboczny'}</small>}</button>;
+          })}
+        </div>
+      </div>
       <Check label="Ciężar zależy od miejsca (inny wyciąg)" checked={e.perLocation} onChange={(perLocation) => set({ ...e, perLocation })} />
       <Check label="Oburącz (jeden wynik zamiast P i L)" checked={e.twoHanded} onChange={(twoHanded) => set({ ...e, twoHanded })} />
       <Field label="Skok ciężaru (kg)"><NumInput label="Skok ciężaru" value={e.step} onChange={(n) => set({ ...e, step: n ?? 0 })} /></Field>
@@ -41,7 +57,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
         </div>
         {photoError && <small className="error" role="alert">{photoError}</small>}
       </div>
-      <button type="button" className="primary wide" disabled={!e.name.trim()} onClick={() => commit({ ...e, name: e.name.trim(), step: e.step || 0.5 })}>Zapisz</button>
+      <button type="button" className="primary wide" disabled={!e.name.trim()} onClick={() => commit({ ...e, ...musclesOf(e), name: e.name.trim(), step: e.step || 0.5 })}>Zapisz</button>
       {initial.id && <button type="button" className="danger wide" onClick={() => commit({ ...e, archived: !e.archived })}>{e.archived ? 'Przywróć' : 'Ukryj z listy'}</button>}
     </Sheet>
   );

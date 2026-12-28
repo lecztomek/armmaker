@@ -81,7 +81,7 @@ export function usualPlan(ws: Workout[], block: Block | undefined, exerciseId: s
   const is = (i: PlanItem) => i.exerciseId === exerciseId && i.protocol.type !== 'test';
   const used = [...ws].sort(newestFirst).flatMap((w) => w.items).find(is);
   const p = used ?? block?.days.flatMap((d) => d.items).find(is);
-  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, intensity: p.intensity, note: p.note, progression: p.progression, warmup: p.warmup };
+  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, intensity: p.intensity, note: p.note, progression: p.progression, warmup: p.warmup, role: p.role };
 }
 
 export interface Previous { workout: Workout; item: WorkoutItem }
@@ -197,7 +197,7 @@ export function lastTrained(ws: Workout[], cur: Workout, match: (i: WorkoutItem)
 
 export interface Change { key: string; name: string; detail: string; sessions: number; hands: { hand: Hand; from: number; to: number; unit: string }[] }
 
-function topValue(item: WorkoutItem, h: Hand): number | null {
+export function topValue(item: WorkoutItem, h: Hand): number | null {
   const v = item.sets.filter((s) => s.done && (item.protocol.type !== 'test' || s.r[h] === 1))
     .map((s) => s.w[h]).filter((n): n is number => n != null);
   return v.length ? Math.max(...v) : null;
@@ -288,7 +288,7 @@ export function adherence(ws: Workout[]): Adherence {
   return { ...a, rest: avg(rest), plannedRest: avg(wanted) };
 }
 
-export const progressionOf = (item: PlanItem, ex?: Exercise): Progression => item.progression ?? { on: true, step: ex?.step || 0.5, sessions: 1, goal: null };
+export const progressionOf = (item: PlanItem, ex?: Exercise): Progression => item.progression ?? { on: !item.role || item.role === 'progress', step: ex?.step || 0.5, sessions: 1, goal: null };
 
 export function progressionLabel(item: PlanItem, ex?: Exercise): string {
   const g = progressionOf(item, ex);

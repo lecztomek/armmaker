@@ -1,4 +1,5 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
+import { isNamed, roleOf } from './analysis.ts';
 import { addDays, blockWorkouts, changes, daysBetween, handsOf, hasWeight, newestFirst, recoveryUntil } from './logic.ts';
 
 /** Days between tests of one lift that still tell something new; longer for lifts outside the priorities. */
@@ -43,12 +44,15 @@ export function lastTest(ws: Workout[], ex: Exercise, exercises: Exercise[]): La
 }
 
 export function testAdvice(ws: Workout[], block: Block | undefined, exercises: Exercise[], now: string): TestAdvice[] {
-  const inBlock = new Set(block?.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))));
-  const wanted = block?.priorities.toLowerCase() ?? '';
-  const named = (dir: string) => dir.toLowerCase().split(' / ').some((p) => wanted.includes(p));
-  const blockDirs = [...new Set(exercises.filter((e) => inBlock.has(e.id)).map((e) => e.direction))];
-  const namedDirs = [...new Set(exercises.map((e) => e.direction))].filter(named);
-  const priorityDirs = new Set(namedDirs.length ? namedDirs : blockDirs);
+  // Directions the block develops; a priority with no exercise in the block counts too.
+  const roles = (block?.days ?? []).flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => {
+    const dir = exercises.find((e) => e.id === i.exerciseId)?.direction;
+    return dir ? [{ dir, role: roleOf(i, dir, block) }] : [];
+  });
+  const priorityDirs = new Set([
+    ...roles.filter((r) => r.role === 'progress').map((r) => r.dir),
+    ...exercises.map((e) => e.direction).filter((d) => isNamed(block, d) && !roles.some((r) => r.dir === d)),
+  ]);
 
   const tested = new Map<string, LastTest>();
   for (const e of exercises) {

@@ -1,6 +1,7 @@
 import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, handsOf, newestFirst, plural, records, summary, today } from './logic.ts';
 import { testAdvice, type TestAdvice } from './advice.ts';
+import { Trends } from './Trends.tsx';
 import { beginTest } from './Training.tsx';
 import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
@@ -30,6 +31,7 @@ export function Records() {
   return (
     <main>
       <Header title="Postęp" />
+      <Trends />
       <TestPlan />
       <h2 className="section">Maksy z testów</h2>
       {!rows.length && <p className="empty">Zrób test maksów z ekranu Trening. Starsze rekordy też tak wpiszesz: zmień datę testu na dawną.</p>}

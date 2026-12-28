@@ -8,14 +8,23 @@ export interface Exercise {
   /** Weight is only comparable within one location (different pulley). */
   perLocation: boolean;
   twoHanded: boolean; step: number; archived?: boolean;
+  /** Muscles from MUSCLES; both missing: defaults by direction. */
+  main?: string[]; secondary?: string[];
+  /** Long-term max per hand (kg). */
+  goals?: PerHand;
 }
 
 /** Add `step` kg after `sessions` successful sessions in a row; `goal` is the reps needed in every MAX set. */
 export interface Progression { on: boolean; step: number; sessions: number; goal?: number | null }
 
+/** What the exercise is in the block for. */
+export type Role = 'progress' | 'maintain' | 'rehab';
+
 export interface PlanItem {
   id: string; exerciseId: string; protocol: Protocol; restSec: number;
   optional: boolean; intensity: string; note: string;
+  /** Missing: from the block's priorities, see roleOf. */
+  role?: Role;
   /** Missing: the exercise's own step after one successful session. */
   progression?: Progression;
   /** Missing: DEFAULT_WARMUP; empty: none. */

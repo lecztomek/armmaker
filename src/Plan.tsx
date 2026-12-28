@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import type { Block, Day, PlanItem } from './types.ts';
-import { blockWorkouts, plural, progressionLabel, today, uid } from './logic.ts';
+import { blockWorkouts, plural, progressionLabel, today, uid, usualPlan } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
+import { ROLES, roleOf } from './analysis.ts';
+import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
@@ -97,6 +99,11 @@ export function BlockEditor({ id }: { id: string }) {
     onDragOver: (e: React.DragEvent) => { if (drag.current) e.preventDefault(); },
     onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); if (drag.current) moveItem(drag.current, toDay, before); drag.current = null; },
   });
+  const removeDay = (d: Day) => { if (!d.items.length || confirm('Usunąć dzień z ćwiczeniami?')) setDays(b.days.filter((x) => x.id !== d.id)); };
+  const act: TableActions = {
+    setDay, copyDay, removeDay, drop, moveDay: (i, d) => setDays(move(b.days, i, d)),
+    add: setAdding, edit: (day, item) => setEditing({ day, item }), dragStart: (day, item) => { drag.current = { day, item }; },
+  };
   const activate = () => {
     for (const x of s.blocks) if (x.status === 'active' && x.id !== b.id) save('blocks', { ...x, status: 'planned' });
     put({ status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
@@ -124,6 +131,7 @@ export function BlockEditor({ id }: { id: string }) {
   return (
     <main className="planner">
       <Header title={b.name || 'Blok'} back="plan" />
+      <div className="overview">
       <section className="card">
         <Field label="Nazwa bloku"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
         <Field label="Priorytety"><input value={b.priorities} placeholder="np. side pressure" onChange={(e) => put({ priorities: e.target.value })} /></Field>
@@ -139,14 +147,18 @@ export function BlockEditor({ id }: { id: string }) {
         </div>
         {msg && <p role="status">{msg}</p>}
       </section>
-      <h2 className="section">Dni cyklu{wide && <small> · przeciągnij ćwiczenie, żeby zmienić kolejność lub dzień</small>}</h2>
-      <div className="days">
-      {b.days.map((d, i) => { const shown = wide || open === d.id; return (
-        <section {...drop(d.id)} key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
+      <Analysis block={b} exercises={s.exercises} bars={!wide} />
+      </div>
+      <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
+      {wide && <><datalist id="intensity-table"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist><PlanTable block={b} exercises={s.exercises} act={act} /></>}
+      {!wide && <div className="days">
+      {b.days.map((d, i) => { const shown = open === d.id; return (
+        <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
           <button type="button" className="item-head" onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={shown}>
-            <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{wide ? '' : shown ? '▴' : '▾'}</span>
+            <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{shown ? '▴' : '▾'}</span>
           </button>
           {!shown && !d.rest && <ItemList items={d.items} exercises={s.exercises} />}
+          {!d.rest && <SessionSummary day={d} exercises={s.exercises} />}
           {shown && (
             <>
               <Check label="Dzień wolny" checked={d.rest} onChange={(rest) => setDay(d.id, (x) => ({ ...x, rest }))} />
@@ -154,7 +166,7 @@ export function BlockEditor({ id }: { id: string }) {
                 <>
                   <Field label="Nazwa dnia"><input value={d.name} placeholder="np. Pronacja" onChange={(e) => { const name = e.target.value; setDay(d.id, (x) => ({ ...x, name })); }} /></Field>
                   {d.items.map((p) => (
-                    <button type="button" key={p.id} className="editable" draggable={wide} onDragStart={() => { drag.current = { day: d.id, item: p.id }; }} {...drop(d.id, p.id)} onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList items={[p]} exercises={s.exercises} /><small>{progressionLabel(p, s.exercises.find((e) => e.id === p.exerciseId))}</small></span><span>✎</span></button>
+                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList items={[p]} exercises={s.exercises} /><small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e?.direction, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
                   ))}
                   <button type="button" className="primary wide" onClick={() => setAdding(d.id)}>+ Dodaj ćwiczenie</button>
                 </>
@@ -163,27 +175,28 @@ export function BlockEditor({ id }: { id: string }) {
                 <button type="button" className="ghost" disabled={!i} onClick={() => setDays(move(b.days, i, -1))}>↑ Wyżej</button>
                 <button type="button" className="ghost" disabled={i === b.days.length - 1} onClick={() => setDays(move(b.days, i, 1))}>↓ Niżej</button>
                 <button type="button" className="ghost" onClick={() => copyDay(d)}>Kopiuj</button>
-                <button type="button" className="danger" onClick={() => (!d.items.length || confirm('Usunąć dzień z ćwiczeniami?')) && setDays(b.days.filter((x) => x.id !== d.id))}>Usuń</button>
+                <button type="button" className="danger" onClick={() => removeDay(d)}>Usuń</button>
               </div>
             </>
           )}
         </section>
       ); })}
-      </div>
+      </div>}
       <div className="actions two">
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
       </div>
       {adding && (
         <ExercisePicker onClose={() => setAdding(null)} onPick={(ex) => {
-          const item: PlanItem = { id: uid(), exerciseId: ex.id, protocol: { type: 'reps', sets: 3, reps: 5 }, restSec: 180, optional: false, intensity: '', note: '' };
+          const usual = usualPlan(s.workouts, b, ex.id);
+          const item: PlanItem = { protocol: { type: 'reps', sets: 3, reps: 5 }, restSec: 180, optional: false, intensity: '', note: '', ...usual, id: uid(), exerciseId: ex.id };
           setDay(adding, (d) => ({ ...d, items: [...d.items, item] }));
-          setEditing({ day: adding, item: item.id });
+          if (!wide) setEditing({ day: adding, item: item.id });
           setAdding(null);
         }} />
       )}
       {editing && edited && (
-        <PlanItemEditor item={edited} name={s.exercises.find((e) => e.id === edited.exerciseId)?.name ?? ''} onClose={() => setEditing(null)}
+        <PlanItemEditor block={b} item={edited} name={s.exercises.find((e) => e.id === edited.exerciseId)?.name ?? ''} onClose={() => setEditing(null)}
           days={{
             value: b.days.findIndex((d) => d.id === editing.day), names: b.days.map((d, i) => `${i + 1}. ${d.rest ? 'Wolne' : d.name || 'Trening'}`),
             onChange: (i) => { moveItem(editing, b.days[i].id); setEditing({ ...editing, day: b.days[i].id }); },

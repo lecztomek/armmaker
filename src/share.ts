@@ -1,5 +1,6 @@
-import type { Block, Exercise, PlanItem, Protocol, ProtocolType } from './types.ts';
+import type { Block, Exercise, PlanItem, Protocol, ProtocolType, Role } from './types.ts';
 import { uid } from './logic.ts';
+import { MUSCLES, musclesOf } from './analysis.ts';
 
 /** A block travels inside the link itself (compressed), so no database access is shared. */
 export interface SharedPlan { block: Block; exercises: Exercise[] }
@@ -23,7 +24,7 @@ export async function encodePlan(block: Block, exercises: Exercise[]): Promise<s
   const used = [...new Set(block.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))))].filter((id) => exercises.some((e) => e.id === id));
   const data = {
     v: 1, name: block.name, priorities: block.priorities, length: block.length,
-    ex: used.map((id) => { const { id: _id, archived: _a, ...e } = exercises.find((x) => x.id === id)!; return e; }),
+    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }) }; }),
     days: block.days.map((d) => ({
       name: d.name, rest: d.rest,
       items: d.rest ? [] : d.items.filter((i) => used.includes(i.exerciseId)).map(({ id: _id, exerciseId, ...i }) => ({ ...i, e: used.indexOf(exerciseId) })),
@@ -41,6 +42,8 @@ const list = (v: unknown, max: number): Raw[] => (Array.isArray(v) ? v.slice(0, 
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v: unknown, min: number, max: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
 const optNum = (v: unknown, max: number) => (typeof v === 'number' && v > 0 ? Math.min(max, v) : null);
+const muscles = (v: unknown): string[] => MUSCLES.filter((k) => Array.isArray(v) && v.includes(k));
+const ROLE: Role[] = ['progress', 'maintain', 'rehab'];
 const TYPES: ProtocolType[] = ['reps', 'max', 'iso', 'over', 'free'];
 
 /** Links come from other people: rebuild every field instead of trusting the content. Null when unreadable. */
@@ -52,6 +55,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
     const exercises = list(raw.ex, 200).map((e): Exercise => ({
       id: uid(), name: str(e.name) || 'Ćwiczenie', direction: str(e.direction) || 'Inne', description: str(e.description, 3000),
       perLocation: e.perLocation === true, twoHanded: e.twoHanded === true, step: num(e.step, 0.05, 50, 0.5),
+      ...(e.main || e.secondary ? { main: muscles(e.main), secondary: muscles(e.secondary) } : {}),
     }));
     const item = (i: Raw): PlanItem[] => {
       const ex = exercises[i.e as number], p = obj(i.protocol), g = obj(i.progression);
@@ -59,7 +63,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
       const type = TYPES.find((t) => t === p.type) ?? 'reps';
       const protocol: Protocol = { type, sets: Math.round(num(p.sets, 1, 30, 3)), reps: optNum(p.reps, 1000), repsMax: optNum(p.repsMax, 1000), secs: optNum(p.secs, 3600) };
       return [{
-        id: uid(), exerciseId: ex.id, protocol, restSec: num(i.restSec, 0, 3600, 180), optional: i.optional === true, intensity: str(i.intensity, 40), note: str(i.note, 3000),
+        id: uid(), exerciseId: ex.id, protocol, restSec: num(i.restSec, 0, 3600, 180), optional: i.optional === true, ...(ROLE.includes(i.role as Role) ? { role: i.role as Role } : {}), intensity: str(i.intensity, 40), note: str(i.note, 3000),
         ...(i.progression ? { progression: { on: g.on === true, step: num(g.step, 0.05, 50, 0.5), sessions: Math.round(num(g.sessions, 1, 50, 1)), goal: optNum(g.goal, 1000) } } : {}),
         ...(Array.isArray(i.warmup) ? { warmup: list(i.warmup, 10).map((w) => ({ pct: num(w.pct, 1, 200, 50), reps: num(w.reps, 1, 1000, 5) })) } : {}),
       }];

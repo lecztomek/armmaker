@@ -1,31 +1,38 @@
-import type { PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
+import type { Block, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
 import { hasWeight, progressionOf, warmupOf } from './logic.ts';
+import { ROLES, roleOf } from './analysis.ts';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet } from './ui.tsx';
 
-const TYPES: [ProtocolType, string][] = [['reps', 'Serie × powt.'], ['max', 'MAX powt.'], ['iso', 'Iso z ciężarem'], ['over', 'Ch (overcoming)'], ['free', 'Same serie']];
+export const TYPES: [ProtocolType, string][] = [['reps', 'Serie × powt.'], ['max', 'MAX powt.'], ['iso', 'Iso z ciężarem'], ['over', 'Overcoming'], ['free', 'Same serie']];
 const TYPE_HINT: Record<ProtocolType, string> = {
   reps: 'np. 3×5: trzy serie robocze po 5 powtórzeń', max: 'Stały ciężar, tyle powtórzeń ile się da', iso: 'np. Iso10: trzymasz ciężar 10 s',
   over: 'np. Ch10: 10 s na maksa przeciw oporowi nie do ruszenia, bez ciężaru', free: 'Tylko odhaczasz serie', test: '',
 };
 
-export function PlanItemEditor({ item, name, onChange, onClose, onMove, onRemove, days }: {
-  item: PlanItem; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; days?: { value: number; names: string[]; onChange: (i: number) => void };
+export function setType(item: PlanItem, type: ProtocolType): PlanItem {
+  const p = item.protocol;
+  return {
+    ...item, protocol: { type, sets: p.sets, reps: type === 'reps' ? p.reps ?? 5 : null, repsMax: type === 'reps' ? p.repsMax ?? null : null, secs: type === 'iso' || type === 'over' ? p.secs ?? 10 : null },
+  };
+}
+
+export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days }: {
+  item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; days?: { value: number; names: string[]; onChange: (i: number) => void };
 }) {
   const p = item.protocol;
-  const g = progressionOf(item, useStore().exercises.find((e) => e.id === item.exerciseId));
+  const ex = useStore().exercises.find((e) => e.id === item.exerciseId);
+  const role = roleOf(item, ex?.direction, block), g = progressionOf({ ...item, role }, ex);
   const warm = warmupOf(item);
   const setWarm = (warmup: WarmupStep[]) => onChange({ ...item, warmup });
   const setStep = (n: number, patch: Partial<WarmupStep>) => setWarm(warm.map((x, k) => (k === n ? { ...x, ...patch } : x)));
   const setG = (patch: Partial<Progression>) => onChange({ ...item, progression: { ...g, ...patch } });
   const int = (n: number | null) => (n == null ? null : Math.round(n));
   const setP = (patch: Partial<typeof p>) => onChange({ ...item, protocol: { ...p, ...patch } });
-  const setType = (type: ProtocolType) => onChange({
-    ...item, protocol: { type, sets: p.sets, reps: type === 'reps' ? p.reps ?? 5 : null, repsMax: type === 'reps' ? p.repsMax ?? null : null, secs: type === 'iso' || type === 'over' ? p.secs ?? 10 : null },
-  });
   return (
     <Sheet title={name} onClose={onClose}>
-      <Chips label="Rodzaj" options={TYPES} value={p.type} onChange={setType} />
+      {block && <Chips label="Rola w bloku" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} />}
+      <Chips label="Rodzaj" options={TYPES} value={p.type} onChange={(t) => onChange(setType(item, t))} />
       <p className="muted">{TYPE_HINT[p.type]}</p>
       <div className="grid2">
         <Field label="Serie robocze"><NumInput label="Serie" value={p.sets} onChange={(n) => n && setP({ sets: Math.max(1, Math.round(n)) })} /></Field>

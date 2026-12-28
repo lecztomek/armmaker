@@ -127,9 +127,48 @@ textarea { min-height: 80px; resize: vertical; }
 .days { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 /* Planning on a computer: all days side by side, editing in a side panel. */
 @media (min-width: 900px) {
-  main.planner { max-width: 1280px; } .planner .days { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-  .planner .editable { cursor: grab; } .planner .item-head { cursor: default; }
+main.planner { max-width: 1400px; padding-left: 24px; padding-right: 24px; } .overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .sheet { left: auto; width: 460px; border-left: 1px solid var(--line); box-shadow: -8px 0 32px #0006; }
 }
 button.notice { text-align: left; } button.notice small { display: block; } .advice { gap: 6px; } .advice.due { border: 2px solid var(--accent); } .advice.due .blockline span { color: var(--accent); font-weight: 600; } .facts b { white-space: nowrap; }
 .facts small { display: block; }
+.overview { display: grid; gap: 12px; }
+@media (max-width: 899px) { .overview { grid-template-columns: minmax(0, 1fr); } }
+:root { --strength: #e76624; --mass: #338ced; --endurance: #00a888; --hand-p: #9887ef; --hand-l: #d28e05; } :root[data-theme='light'] { --strength: #f47230; --mass: #257de0; --endurance: #00b894; --hand-p: #6a4ce2; --hand-l: #c47f00; }
+@media (prefers-color-scheme: light) { :root[data-theme='auto'] { --strength: #f47230; --mass: #257de0; --endurance: #00b894; --hand-p: #6a4ce2; --hand-l: #c47f00; } }
+.split { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; width: 100%; } .split i { flex-basis: 0; }
+i.strength { background: var(--strength); } i.mass { background: var(--mass); } i.endurance { background: var(--endurance); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.analysis ul { padding-left: 18px; display: grid; gap: 4px; } .analysis li.bad::marker { color: var(--bad); }
+.bar { display: grid; grid-template-columns: 38% 1fr 34px 36px; gap: 8px; align-items: center; font-size: 14px; } .bar .track { background: var(--field); border-radius: 4px; } .bar .track > span { display: block; min-height: 8px; } .bar b { text-align: right; }
+.low > small, .high > small { color: var(--bad); font-weight: 600; }
+.session-sum { display: grid; gap: 4px; }
+.muscles button { padding: 6px 12px; } .muscles small { display: block; font-size: 11px; } .muscles .main { border-color: var(--accent); font-weight: 600; } .muscles .main small { color: var(--accent); } .muscles .secondary { border: 2px dashed var(--accent); }
+table.plan { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.plan thead { position: sticky; top: 60px; z-index: 1; } .plan thead th, .plan thead td { background: var(--card); text-align: left; padding: 8px; } .plan thead tr:last-child > * { border-bottom: 2px solid var(--line); }
+.plan th.muscle { width: 42px; min-width: 42px; height: 150px; padding: 6px 0; vertical-align: bottom; font-size: 13px; font-weight: 600; } .plan th.muscle span { writing-mode: vertical-rl; transform: rotate(180deg); display: block; margin: auto; line-height: 46px; white-space: nowrap; }
+.plan .week td { text-align: center; padding: 6px 0; } .plan .week small { display: block; font-size: 11px; } .plan .week .none b { opacity: .4; }
+.plan .m { text-align: center; border-left: 1px solid var(--line); min-width: 42px; } .plan .ex .m.main { font-weight: 700; }
+.plan .ex .m:not(.main) { color: var(--muted); }
+.plan .m.main.strength { background: color-mix(in srgb, var(--strength) 26%, transparent); } .plan .m.main.mass { background: color-mix(in srgb, var(--mass) 26%, transparent); } .plan .m.main.endurance { background: color-mix(in srgb, var(--endurance) 26%, transparent); }
+.plan .session > td { background: var(--field); padding: 4px 0; border-top: 10px solid var(--bg); } .plan .session > td:first-child { padding: 4px 8px 4px 12px; border-radius: 12px 0 0 0; }
+.plan .session div { display: flex; align-items: center; gap: 6px; } .plan .session .grow { flex: 1; min-width: 90px; font-size: 16px; font-weight: 700; } .plan .restday .grow { color: var(--muted); font-weight: 400; }
+.plan .session .facts { display: grid; width: 190px; gap: 2px; } .plan .session .facts small { white-space: nowrap; } .plan .session label { white-space: nowrap; color: var(--muted); }
+.plan button { min-height: 32px; padding: 0 8px; border-radius: 8px; } .plan button:hover { background: var(--line); }
+.plan input:not([type='checkbox']), .plan select { min-height: 34px; padding: 2px 6px; border-color: transparent; background: transparent; border-radius: 8px; } .plan select option { background: var(--card); } .plan input:hover, .plan select:hover, .plan input:focus { background: var(--field) !important; border-color: var(--line) !important; }
+.plan .ex > td { background: var(--card); padding: 2px 4px; border-bottom: 1px solid var(--line); } .plan .ex .handle { cursor: grab; color: var(--muted); width: 26px; text-align: center; } .plan .ex .name button { text-align: left; font-weight: 600; font-size: 15px; width: 100%; padding: 6px; }
+.plan .nums { white-space: nowrap; width: 128px; } .plan .nums .num { width: 40px; } .plan .nums .num + small { color: var(--muted); } .plan .nums span + .num { width: 58px; } .plan .fixed { display: inline-block; width: 58px; text-align: center; } .plan .rest { white-space: nowrap; width: 72px; } .plan .rest .num { width: 48px; } .plan td:nth-child(3) select { width: 136px; } .plan .ex td:nth-child(5) input { width: 100px; }
+.plan .role { width: 112px; } .plan .role.progress { font-weight: 700; } .plan .role:not(.progress) { color: var(--muted); }
+.plan .addrow td { background: var(--card); } .plan .addrow button { color: var(--accent); font-weight: 600; }
+@media (max-width: 1180px) { .plan .rest, .plan .ex td:nth-child(5) { display: none; } }
+.chart { margin: 0; display: grid; gap: 8px; } .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; user-select: none; }
+.chart text { font-size: 11px; fill: var(--muted); } .chart text.end { font-size: 12px; font-weight: 700; fill: var(--text); } .chart .phase-name { font-size: 10.5px; }
+.chart .grid { stroke: var(--line); stroke-width: 1; } .chart .phase { fill: none; } .chart .phase.focus { fill: var(--text); opacity: .05; }
+.chart .now, .chart .cross { stroke: var(--muted); stroke-width: 1; } .chart .goal { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .chart .line.dashed { stroke-dasharray: 2 5; }
+.chart .line.P, .chart .line.B { stroke: var(--hand-p); } .chart .line.L { stroke: var(--hand-l); } .chart .dot { stroke: var(--card); stroke-width: 2; } .chart .dot.P, .chart .dot.B { fill: var(--hand-p); } .chart .dot.L { fill: var(--hand-l); }
+.chart .range { opacity: .16; } .chart .range.P, .chart .range.B { fill: var(--hand-p); } .chart .range.L { fill: var(--hand-l); }
+.chart .key { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; } .key.P, .key.B { background: var(--hand-p); } .key.L { background: var(--hand-l); } .key.dash { background: repeating-linear-gradient(90deg, var(--muted) 0 3px, transparent 3px 6px); }
+.readout { font-size: 14px; min-height: 48px; } .readout > span { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .readout > div { display: flex; flex-wrap: wrap; gap: 2px 16px; } .readout b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.facts { display: grid; gap: 8px; } summary { min-height: 44px; line-height: 44px; cursor: pointer; color: var(--accent); }
+table.data { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .data th, .data td { text-align: right; padding: 6px 4px; border-top: 1px solid var(--line); } .data th:first-child, .data td:first-child { text-align: left; }
