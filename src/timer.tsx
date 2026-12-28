@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmt } from './logic.ts';
-import type { Hand, PerHand } from './types.ts';
+import type { Hand } from './types.ts';
 
 /** The app makes no sounds, so it never stops music from other apps; phones that can, vibrate. */
 function finishSignal() {
@@ -67,39 +67,23 @@ export function RestBar({ rest, onChange }: { rest: Rest; onChange: (r: Rest | n
 }
 
 const PREP = 5;
-export interface HoldSide { hand: Hand; name: string; secs: number; kg?: number | null }
-/** Full-screen isometric hold, one hand after the other: each gets its own time and its own result. */
-export function HoldTimer({ sides, title, onDone, onClose }: { sides: HoldSide[]; title: string; onDone: (r: PerHand) => void; onClose: () => void }) {
-  const [order, setOrder] = useState(sides), [at, setAt] = useState(0), [held, setHeld] = useState<PerHand>({});
+export interface HoldSide { hand: Hand; name: string; secs: number; kg?: number | null; missed?: boolean }
+/** Full-screen isometric hold of one hand. Hands are busy, so it runs by itself and asks for the result afterwards. */
+export function HoldTimer({ side, title, onDone, onClose }: { side: HoldSide; title: string; onDone: (held: boolean) => void; onClose: () => void }) {
   const [start, setStart] = useState(Date.now);
-  const now = useNow(100), side = order[at], got = held[side.hand], t = (now - start) / 1000 - PREP;
-  const phase = got != null ? 'end' : t < 0 ? 'prep' : 'hold', full = phase === 'hold' && t >= side.secs;
-  const tick = phase === 'prep' ? Math.ceil(-t) : phase === 'hold' ? Math.max(0, Math.ceil(side.secs - t)) : 0;
-  const last = useRef('');
-  useEffect(() => { if (full) { finishSignal(); setHeld((x) => ({ ...x, [side.hand]: side.secs })); } }, [full, side]);
-  useEffect(() => {
-    const id = `${phase}${tick}`, before = last.current;
-    if (before === id) return;
-    last.current = id;
-    if (phase === 'hold' && !before.startsWith('hold')) navigator.vibrate?.(300);
-  }, [phase, tick]);
-  const begin = (k: number) => { setHeld((x) => ({ ...x, [order[k].hand]: undefined })); setAt(k); setStart(Date.now()); };
-  const next = at + 1 < order.length ? order[at + 1] : null, passed = got != null && got >= side.secs, two = order.length > 1;
+  const now = useNow(100), t = (now - start) / 1000 - PREP;
+  const phase = t < 0 ? 'prep' : t < side.secs ? 'hold' : 'end';
+  useEffect(() => { if (phase === 'hold') navigator.vibrate?.(300); else if (phase === 'end') finishSignal(); }, [phase]);
+  const who = side.hand === 'B' ? '' : `${side.name}: `;
   return (
-    <div className={`hold ${phase} ${phase === 'end' && !passed ? 'short' : ''}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">
+    <div className={`hold ${phase}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">
       <p>{title}{side.kg ? ` · ${fmt(side.kg)} kg` : ''}</p>
-      <h2>{two && <>{side.name}: </>}{phase === 'prep' ? 'przygotuj się' : phase === 'hold' ? 'TRZYMAJ' : passed ? 'zaliczone' : 'nie zaliczone'}</h2>
-      {phase !== 'end' ? <div className="count">{tick}</div> : (
-        <div className="heldlist">{order.filter((x) => held[x.hand] != null).map((x) => { const v = held[x.hand]!, ok = v >= x.secs, set = (n: number) => setHeld((y) => ({ ...y, [x.hand]: Math.max(0, n) })); return (
-          <div key={x.hand}><span>{x.name}<small className={ok ? 'up' : 'down'}>{ok ? '✓ zaliczone' : `✗ cel ${fmt(x.secs)} s`}</small></span>
-            <button type="button" aria-label={`${x.name}: sekunda mniej`} onClick={() => set(v - 1)}>−</button><b>{fmt(v)} s</b><button type="button" aria-label={`${x.name}: sekunda więcej`} onClick={() => set(v + 1)}>+</button></div>
-        ); })}</div>
+      <h2>{who}{phase === 'prep' ? 'przygotuj się' : phase === 'hold' ? 'TRZYMAJ' : 'koniec'}</h2>
+      {phase !== 'end' ? <><div className="count">{phase === 'prep' ? Math.ceil(-t) : Math.ceil(side.secs - t)}</div>{phase === 'hold' && <p>minęło {Math.floor(t)} s</p>}</> : (
+        <div className="heldlist"><button type="button" className="primary" onClick={() => onDone(true)}>✓ Wytrzymane</button><button type="button" className="ghost" onClick={() => onDone(false)}>✗ Nie</button></div>
       )}
       <div className="actions">
-        {phase === 'hold' && <button type="button" className="primary" onClick={() => setHeld((x) => ({ ...x, [side.hand]: Math.min(side.secs, Math.max(0, Math.floor((Date.now() - start) / 1000 - PREP))) }))}>Puszczone wcześniej</button>}
-        {phase === 'end' && (next ? <button type="button" className="primary" onClick={() => begin(at + 1)}>Teraz {next.name.toLowerCase()} ▶</button> : <button type="button" className="primary" onClick={() => onDone(held)}>Zapisz serię</button>)}
-        {phase === 'prep' && at === 0 && two && <button type="button" className="ghost" onClick={() => { setOrder([...order].reverse()); setStart(Date.now()); }}>Najpierw {order[1].name.toLowerCase()}</button>}
-        <button type="button" className="ghost" onClick={() => begin(at)}>{phase === 'end' ? `Jeszcze raz${two ? ` ${side.name.toLowerCase()}` : ''}` : 'Od nowa'}</button>
+        <button type="button" className="ghost" onClick={() => setStart(Date.now())}>Od nowa</button>
         <button type="button" className="ghost" onClick={onClose}>Zamknij</button>
       </div>
     </div>

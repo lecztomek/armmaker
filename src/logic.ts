@@ -262,7 +262,7 @@ export function handSummary(item: WorkoutItem, h: Hand): string {
   for (const s of done) {
     const w = s.w[h] ?? null;
     if (!groups.length || groups[groups.length - 1].w !== w) groups.push({ w, r: [] });
-    groups[groups.length - 1].r.push(fmt(s.r[h]));
+    groups[groups.length - 1].r.push(isTimed(item.protocol) && s.r[h] === 0 ? '✗' : fmt(s.r[h]));
   }
   return groups.map((g) => (g.w == null ? '' : `${fmt(g.w)} kg × `) + g.r.join('/') + (isTimed(item.protocol) ? ' s' : '')).join(', ');
 }
@@ -565,12 +565,14 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
   }
   return handsOf(item.twoHanded).flatMap((hand): Suggestion[] => {
     const kg = lastWeights(past[0])[hand] ?? null, last = past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0), low = Math.min(...last);
+    // A hold that failed by the timer has no seconds, only the time it was going for.
+    const went = (x: SetLog) => x.r[hand] || (x.aim?.[hand] ?? 0), shown = last.map((n) => (n || p.type !== 'iso' ? n : '✗')).join('/');
     // Each hand goes by its own rating; only the number of sets is shared.
     const felt = effortOf(past[0], hand), hurt = g.kind === 'sets' ? pain : felt === 'pain';
     if (hurt && kg != null) return [{ hand, unit: 'kg', from: kg, to: kg, ok: 0, need, why: PAIN }];
     if (hurt) return [];
     if (g.kind === 'reps' || g.kind === 'time') {
-      const total = p.type === 'max', sum = (r: number[]) => r.reduce((a, b) => a + b, 0), from = total ? sum(last) : low;
+      const total = p.type === 'max', sum = (r: number[]) => r.reduce((a, b) => a + b, 0), from = total ? sum(last) : Math.min(...past[0].sets.filter((x) => x.done).map(went));
       if (!from) return [];
       const ok = streak(hand, kg, (_, r) => (total ? sum(r) : Math.min(...r)) >= from), unit = g.kind === 'time' ? 's' : 'powt.';
       const to = ok < need ? from : g.goal && !total ? Math.max(from, Math.min(g.goal, from + g.step)) : from + g.step;
@@ -580,8 +582,8 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
     if (g.kind === 'hold') {
       // Seconds climb by equal steps; one short set means the same step again.
       const base = p.secs ?? 10, top = topSecs(g, base), by = secsBy(g), sets = past[0].sets.filter((s) => s.done && (s.w[hand] ?? null) === kg);
-      const held = sets.length < past[0].protocol.sets ? 0 : Math.min(...sets.map((s) => s.r[hand] ?? 0)), from = held >= top ? top : base + Math.max(0, Math.floor((held - base) / by)) * by;
-      const ok = streak(hand, kg, (_, r) => Math.min(...r) >= from), tight = !!g.spare && felt === 'hard', won = ok >= need && !tight, why = tight && ok >= need ? { why: 'komplet, ale ledwo' } : ok ? {} : { why: `ostatnio ${last.join('/')} s, a cel to ${from} s w każdej serii` };
+      const held = sets.length < past[0].protocol.sets ? 0 : Math.min(...sets.map(went)), from = held >= top ? top : base + Math.max(0, Math.floor((held - base) / by)) * by;
+      const ok = streak(hand, kg, (_, r) => Math.min(...r) >= from), tight = !!g.spare && felt === 'hard', won = ok >= need && !tight, why = tight && ok >= need ? { why: 'komplet, ale ledwo' } : ok ? {} : { why: `ostatnio ${shown} s, a cel to ${from} s w każdej serii` };
       if (from >= top) return [won ? { hand, unit: 'kg', secs: { from: top, to: base }, from: kg, to: round(kg + addKg(kg, g, ex)), ok, need, why: `było ${fmt(top)} s, wracasz do ${fmt(base)} s` } : { hand, unit: 's', from: top, to: top, ok, need, ...why }];
       return [{ hand, unit: 's', from, to: won ? Math.min(top, from + by) : from, ok, need, ...why }];
     }
@@ -592,14 +594,14 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
       const missing = target * sets - r.slice(0, sets).reduce((a, b) => a + Math.min(b, target), 0);
       const say = (to: number, why: string): Suggestion[] => [{ hand, unit: 'kg', from: kg, to: round(to), ok, need: 1, why }];
       if (r.length < sets) return say(kg, 'ostatnio nie wszystkie serie');
-      if (missing >= target * sets * 0.2) return say(Math.max(0, kg - addKg(kg, { ...g, pct: 5 }, ex)), 'dużo brakło, rozważ mniej');
+      if (past[0].sets.some((x) => x.done && x.aim && !x.r[hand]) ? r.every((n) => !n) : missing >= target * sets * 0.2) return say(Math.max(0, kg - addKg(kg, { ...g, pct: 5 }, ex)), 'dużo brakło, rozważ mniej');
       if (missing > 0) return say(kg, 'trochę brakło, powtórz');
       if (!effort) return say(kg, 'komplet, ale bez oceny zapasu');
       return effort === 'hard' ? say(kg, 'komplet, ale ledwo') : say(kg + addKg(kg, g, ex) * (effort === 'easy' ? 2 : 1), effort === 'easy' ? 'duży zapas' : 'zapas 1–2');
     }
     if (g.spare && ok >= need && felt === 'hard') return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'komplet, ale ledwo' }];
     if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need }];
-    const short = !ok && low < target ? { why: `ostatnio ${last.join('/')}, a cel to ${target} w każdej serii` } : {};
+    const short = !ok && low < target ? { why: `ostatnio ${shown}, a cel to ${target} w każdej serii` } : {};
     return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need, ...short }];
   });
 }

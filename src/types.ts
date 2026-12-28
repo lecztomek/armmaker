@@ -76,7 +76,7 @@ export interface Block {
 export type Hand = 'P' | 'L' | 'B';
 export type PerHand = Partial<Record<Hand, number | null>>;
 /** r is reps or seconds; in tests 1 = lifted, 0 = failed. w is stamped when the set is ticked off. */
-export interface SetLog { done: boolean; r: PerHand; w: PerHand; /** When it was ticked off (ms), for actual rest times. */ at?: number | null }
+export interface SetLog { /** Hands already timed in this set; it is done when all are. */ timed?: Hand[]; /** Seconds a hand was going for by the timer; with 0 in `r` it did not hold them. */ aim?: PerHand; done: boolean; r: PerHand; w: PerHand; /** When it was ticked off (ms), for actual rest times. */ at?: number | null }
 /** A copy of the plan item, so later plan edits never change history. */
 export interface WorkoutItem extends PlanItem {
   /** Sets the plan starts from, when their number grows from session to session. */

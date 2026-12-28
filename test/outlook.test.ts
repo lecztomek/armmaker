@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { effortText, isRated, makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, rateHand, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
+import { effortText, handSummary, isRated, makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, rateHand, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, presets, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
@@ -228,4 +228,21 @@ test('each hand goes by its own rating', () => {
   assert.deepEqual(run('sets', 'ok', 'pain').next, [[40, 0], [40, 0]], 'sets are shared, so pain in one hand stops both');
   const { it } = run('careful', 'ok', 'hard');
   assert.deepEqual([it.effort, effortText(it), isRated(it)], ['hard', 'P zapas 1–2 · L ledwo', true]);
+});
+
+test('a hold failed by the timer repeats the same step', () => {
+  const plan = item('a', 5, { protocol: { type: 'iso', sets: 2, reps: null, repsMax: null, secs: 10 } }), two = { ...ex, twoHanded: false };
+  const run = (kind: 'hold' | 'time' | 'feel') => {
+    const p = { ...plan, progression: { on: true, sessions: 1, unit: 'kg' as const, step: 1, kind, by: 2, ...(kind === 'hold' ? { top: 20 } : {}) } } as PlanItem;
+    const it = { ...makeItem(p, two), sets: [14, 14].map((n, k) => ({ done: true, w: { P: 40, L: 40 }, r: { P: n, L: k ? 0 : n }, aim: { P: n, L: n } })) };
+    const done: Workout = { ...maxWorkout(two, '2026-12-01', 'Dom', { P: 1 }), kind: 'training', items: [it] }, cur: Workout = { ...done, id: 'now', date: '2026-12-08', status: 'active', items: [makeItem(p, two)] };
+    return { it, s: suggest([done], cur, cur.items[0], two), next: prefill(cur, [done], [two]).items[0].sets[0].r };
+  };
+  const hold = run('hold');
+  assert.deepEqual(hold.next, { P: 14, L: 14 });
+  assert.ok(hold.s[0].to > 14 && hold.s[1].to === 14);
+  assert.match(hold.s[1].why!, /14\/✗/);
+  assert.match(handSummary(hold.it, 'L'), /14\/✗/);
+  assert.equal(run('time').s[1].to, 14);
+  assert.deepEqual(run('feel').s[1].to, 40, 'one failed set of two does not lower the weight');
 });

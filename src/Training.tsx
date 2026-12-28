@@ -272,7 +272,7 @@ function Session({ w }: { w: Workout }) {
   const finishedItem = (i: WorkoutItem) => i.skipped || i.sets.every((x) => x.done);
   const [open, setOpen] = useState<string | null>(() => w.items.find((i) => !finishedItem(i))?.id ?? null);
   const [picking, setPicking] = useState<string | null>(null); // item id to replace, or 'new'
-  const [hold, setHold] = useState<string | null>(null);
+  const [hold, setHold] = useState<{ id: string; hand: Hand } | null>(null);
   const [details, setDetails] = useState(false);
   const [protocol, setProtocol] = useState<string | null>(null);
 
@@ -280,9 +280,9 @@ function Session({ w }: { w: Workout }) {
   const put = (patch: Partial<Workout>) => save('workouts', { ...w, ...patch });
   const setItem = (iid: string, fn: (i: WorkoutItem) => WorkoutItem) => put({ items: w.items.map((i) => (i.id === iid ? fn(i) : i)) });
 
-  const toggle = (item: WorkoutItem, n: number, r?: PerHand) => {
+  const toggle = (item: WorkoutItem, n: number, r?: PerHand, aim?: PerHand) => {
     const done = !item.sets[n].done;
-    const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, ...(r ? { r: { ...x.r, ...r } } : {}), done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
+    const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, ...(r ? { r: { ...x.r, ...r }, aim: { ...x.aim, ...aim } } : {}), timed: undefined, done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
     setItem(item.id, (i) => ({ ...i, sets }));
     if (!done || !running) return;
     const turn = isTest(w) ? null : nextInSuperset(w.items.map((i) => (i.id === item.id ? { ...i, sets } : i)), item.id);
@@ -295,6 +295,15 @@ function Session({ w }: { w: Workout }) {
       const at = w.items.findIndex((i) => i.id === item.id);
       setOpen([...w.items.slice(at + 1), ...w.items.slice(0, at)].find((i) => !finishedItem(i))?.id ?? null);
     }
+  };
+  /** Saves one hand; the set is done with the last of them. */
+  const timed = (item: WorkoutItem, hand: Hand, held: boolean) => {
+    const goal = holdSides(item).find((x) => x.hand === hand)!.secs, secs = held ? goal : 0;
+    const n = item.sets.findIndex((x) => !x.done), ready = [...new Set([...(item.sets[n]?.timed ?? []), hand])];
+    setHold(null);
+    if (n < 0) return;
+    if (handsOf(item.twoHanded).every((h) => ready.includes(h))) return toggle(item, n, { [hand]: secs }, { [hand]: goal });
+    setItem(item.id, (i) => ({ ...i, sets: i.sets.map((x, k) => (k === n ? { ...x, r: { ...x.r, [hand]: secs }, aim: { ...x.aim, [hand]: goal }, timed: ready } : x)) }));
   };
   const pick = (ex: Exercise) => {
     const old = w.items.find((i) => i.id === picking);
@@ -330,7 +339,7 @@ function Session({ w }: { w: Workout }) {
     });
     save('workouts', prefill({ ...w, items }, s.workouts, s.exercises));
   };
-  const holdItem = w.items.find((i) => i.id === hold);
+  const holdItem = w.items.find((i) => i.id === hold?.id);
 
   return (
     <main className={rest ? 'with-rest' : ''}>
@@ -348,7 +357,7 @@ function Session({ w }: { w: Workout }) {
         <ItemCard key={i.id} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
           onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
           onAll={() => { setItem(i.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.done ? y : { ...y, done: true, w: { ...x.w } })) })); }}
-          onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={() => setHold(i.id)}
+          onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={(hand) => setHold({ id: i.id, hand })}
           turn={supersetOf(w.items, i.id).map((x) => x.id)} joined={joinedNext(w.items, i.id)} />
       ))}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
@@ -359,8 +368,7 @@ function Session({ w }: { w: Workout }) {
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol}
         link={(() => { const next = w.items[w.items.indexOf(protocolItem) + 1]; return next && !isTest(w) ? { name: next.name, on: joinedNext(w.items, protocolItem.id), set: (on: boolean) => put({ items: linkNext(w.items, protocolItem.id, on, uid()) }) } : undefined; })()} onClose={() => setProtocol(null)} />}
       {holdItem && (
-        <HoldTimer sides={holdSides(holdItem)} title={`${holdItem.name} · seria ${holdItem.sets.findIndex((x) => !x.done) + 1}`} onClose={() => setHold(null)}
-          onDone={(r) => { const n = holdItem.sets.findIndex((x) => !x.done); if (n >= 0) toggle(holdItem, n, r); setHold(null); }} />
+        <HoldTimer side={holdSides(holdItem).find((x) => x.hand === hold!.hand)!} title={`${holdItem.name} · seria ${holdItem.sets.findIndex((x) => !x.done) + 1}`} onClose={() => setHold(null)} onDone={(held) => timed(holdItem, hold!.hand, held)} />
       )}
     </main>
   );
@@ -369,7 +377,7 @@ function Session({ w }: { w: Workout }) {
 const perHand = (kg: PerHand) => (['P', 'L', 'B'] as const).filter((h) => kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(kg[h])}`).join(' · ');
 function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll, turn, joined }: {
   s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
-  onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: () => void; onAll: () => void;
+  onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: (hand: Hand) => void; onAll: () => void;
   /** Ids of the superset, and whether the next card belongs to it. */ turn: string[]; joined: boolean;
 }) {
   const [more, setMore] = useState(false), card = useRef<HTMLElement>(null), first = useRef(true);
@@ -472,7 +480,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                           step={isTimed(p) && (p.secs ?? 0) > 15 ? 5 : 1} from={item.sets.slice(0, n).findLast((y) => y.r[h])?.r[h] ?? before?.sets[n]?.r[h] ?? before?.sets.at(-1)?.r[h]}
                           className={x.done && x.r[h] == null ? 'missing' : ''}
                           onChange={(v) => onChange((i) => ({ ...i, sets: i.sets.map((y, k) => (k === n ? { ...y, r: { ...y.r, [h]: v } } : y)) }))} />
-                        <small>{isTimed(p) ? 's' : 'powt.'}{x.done && x.w[h] != null && ` · ${fmt(x.w[h])} kg`}</small>
+                        <small>{isTimed(p) ? (x.done && x.r[h] === 0 ? '✗ nie' : 's') : 'powt.'}{x.done && x.w[h] != null && ` · ${fmt(x.w[h])} kg`}</small>
                       </div>
                     ))}
                     <button type="button" className="tick" aria-pressed={x.done} aria-label={`Seria ${n + 1} zrobiona`} onClick={() => onToggle(n)}>✓</button>
@@ -480,7 +488,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                 ))}
               </div>
               {w.past && !complete && <button type="button" className="primary wide" onClick={onAll}>✓ Wszystkie serie zrobione</button>}
-              {isTimed(p) && !complete && !w.past && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {[...new Set(holdSides(item).map((x) => x.secs))].join(' / ')} s</button>}
+              {isTimed(p) && !complete && !w.past && <div className="timers">{holdSides(item).map((x) => { const ready = item.sets.find((y) => !y.done)?.timed?.includes(x.hand); return <button type="button" key={x.hand} className={ready ? 'ghost' : 'primary'} onClick={() => onHold(x.hand)}>{x.missed ? '✗' : ready ? '✓' : '⏱'} {x.hand === 'B' ? 'Timer' : x.name} {fmt(x.secs)} s</button>; })}</div>}
             </>
           ))}
           <div className="actions">
@@ -507,7 +515,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
 }
 const handName = (h: Hand) => ({ P: 'Prawa', L: 'Lewa', B: 'Oburącz' })[h];
 /** The planned time of each hand, or the longer one accepted for the next set. */
-const holdSides = (i: WorkoutItem): HoldSide[] => { const set = i.sets.find((x) => !x.done); return handsOf(i.twoHanded).map((hand) => ({ hand, name: handName(hand), secs: set?.r[hand] || (i.protocol.secs ?? 10), kg: i.w[hand] })); };
+const holdSides = (i: WorkoutItem): HoldSide[] => { const set = i.sets.find((x) => !x.done); return handsOf(i.twoHanded).map((hand) => ({ hand, name: handName(hand), secs: set?.r[hand] || set?.aim?.[hand] || (i.protocol.secs ?? 10), missed: !!set?.timed?.includes(hand) && !set.r[hand], kg: i.w[hand] })); };
 
 /** What happened last time; while testing also when the exercise and its direction were last trained. */
 function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; ex?: Exercise }) {
