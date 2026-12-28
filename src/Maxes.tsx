@@ -4,6 +4,7 @@ import { Thumb } from './Dir.tsx';
 import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { MaxChart, useGoals } from './Goals.tsx';
+import { estimateMax } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
@@ -13,7 +14,7 @@ const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
 /** All tested maxes, exercise by exercise, with older ones added or corrected by hand. */
 export function Maxes() {
-  const { s, now, plan, series, look } = useGoals();
+  const { s, now, plan, series, all, look } = useGoals();
   const [picking, setPicking] = useState(false);
   const [form, setForm] = useState<{ ex: Exercise; entry?: MaxEntry } | null>(null);
   const list = maxHistory(s.workouts, s.exercises);
@@ -42,6 +43,10 @@ export function Maxes() {
               const v = g.entries.filter((e) => e.kg[h]), d = v.length > 1 ? v[0].kg[h]! - v.at(-1)!.kg[h]! : 0;
               return <div key={h}><small>{h === 'B' ? 'Rekord' : h === 'P' ? 'Prawa' : 'Lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od początku</small>}</div>;
             })}</div>
+            {own && (() => {
+              const est = own.hands.flatMap((h) => { const e = estimateMax(own, h, all, now); return e ? [{ h, e }] : []; });
+              return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z innych ćwiczeń tego kierunku, ich przyrost liczę za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div></div>;
+            })()}
             {ex && own && own.points.length > 1 ? <MaxChart ex={ex} m={own} f={look(ex, own).f} plan={plan} now={now} /> : <p className="muted">Po drugim teście zobaczysz tu wykres i prognozę.</p>}
             {Math.abs(gap) >= 0.1 && <small className="muted">{gap > 0 ? 'Prawa' : 'Lewa'} mocniejsza o {fmt(Math.abs(gap))} kg ({Math.round((Math.abs(gap) / Math.max(both.P!, both.L!)) * 100)}%)</small>}
             {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}

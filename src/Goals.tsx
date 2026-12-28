@@ -28,7 +28,7 @@ export function useGoals() {
   };
   const views = s.exercises.flatMap((ex) => { const { m, f } = look(ex); return goalView(ex, m, f) ?? []; })
     .sort((a, b) => Number(a.state === 'reached') - Number(b.state === 'reached') || (a.by ?? '9').localeCompare(b.by ?? '9') || b.part - a.part);
-  return { s, now, plan, series, look, views };
+  return { s, now, plan, series, all, look, views };
 }
 
 /** Results so far, twelve weeks of forecast and the goal. */
