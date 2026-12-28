@@ -1,4 +1,4 @@
-import type { Block, Exercise, PlanItem, Role } from './types.ts';
+import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
 import { fmt, warmupOf } from './logic.ts';
 
 /** Column order of the plan table: hand and forearm first, then arm and trunk. */
@@ -48,24 +48,33 @@ export function character(s: Split): string {
   return s[top] / t >= 0.65 ? { strength: 'siłowo', mass: 'na masę', endurance: 'lekko / wytrzymałość' }[top] : 'mieszanie';
 }
 
-/** Working sets one exercise gives each muscle: full for the main ones, half for the secondary. */
-export function contribution(i: PlanItem, ex: Exercise | undefined): Partial<Record<Muscle, number>> {
+/** Later exercises are done tired, so their sets count for less; optional ones are often skipped. */
+const ORDER = [1, 1, 0.9, 0.8, 0.7];
+export function weights(items: PlanItem[]): number[] {
+  let n = 0;
+  return items.map((i) => (i.role === 'rehab' ? 0 : ORDER[Math.min(n++, ORDER.length - 1)] * (i.optional ? 0.5 : 1)));
+}
+
+/** Effective sets one exercise gives each muscle: full for the main ones, half for the secondary, times its weight. */
+export function contribution(i: PlanItem, ex: Exercise | undefined, weight = 1): Partial<Record<Muscle, number>> {
   if (!ex || i.role === 'rehab') return {};
   const { main, secondary } = musclesOf(ex);
-  return Object.fromEntries([...secondary.map((x) => [x, i.protocol.sets / 2]), ...main.map((x) => [x, i.protocol.sets])]);
+  const n = i.protocol.sets * weight;
+  return Object.fromEntries([...secondary.map((x) => [x, n / 2]), ...main.map((x) => [x, n])]);
 }
 export interface Volume { sets: number; minutes: number; split: Split; muscles: Partial<Record<Muscle, Split>> }
 export function volume(items: PlanItem[], exercises: Exercise[]): Volume {
   const v: Volume = { sets: 0, minutes: 0, split: empty(), muscles: {} };
   let secs = 0;
-  for (const i of items) {
+  const w = weights(items);
+  for (const [k0, i] of items.entries()) {
     const style = styleOf(i);
     if (i.role !== 'rehab') {
       v.sets += i.protocol.sets;
       v.split[style] += i.protocol.sets;
     }
     secs += i.protocol.sets * (i.restSec + 45) + warmupOf(i).length * 60;
-    for (const [k, n] of Object.entries(contribution(i, exercises.find((e) => e.id === i.exerciseId)))) (v.muscles[k as Muscle] ??= empty())[style] += n;
+    for (const [k, n] of Object.entries(contribution(i, exercises.find((e) => e.id === i.exerciseId), w[k0]))) (v.muscles[k as Muscle] ??= empty())[style] += n;
   }
   v.minutes = Math.round(secs / 300) * 5;
   return v;
@@ -78,7 +87,7 @@ export const isNamed = (b: Block | undefined, direction: string) =>
 export const ROLES: [Role, string][] = [['progress', 'Progres'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
 /** Set by hand, else progress for the block's priorities and maintenance for the rest. Without priorities all is progress. */
 export function roleOf(i: PlanItem, direction: string | undefined, b: Block | undefined): Role {
-  return i.role ?? (!b?.priorities.trim() || (direction && isNamed(b, direction)) ? 'progress' : 'maintain');
+  return i.role ?? (i.key || !b?.priorities.trim() || (direction && isNamed(b, direction)) ? 'progress' : 'maintain');
 }
 
 export type Level = 'none' | 'low' | 'ok' | 'high';
@@ -88,7 +97,14 @@ export interface BlockAnalysis { weeks: Record<Muscle, MuscleWeek>; split: Split
 /** Weekly sets per muscle. Heavy work needs fewer sets than work for size, so the limits follow the character. */
 export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   const days = b.days.map((d) => (d.rest ? [] : d.items));
-  const all = volume(days.flat(), exercises), perWeek = 7 / Math.max(1, b.days.length);
+  // Day by day: the order of exercises matters within a session, not across the block.
+  const all = { split: empty(), muscles: {} as Volume['muscles'] };
+  const addTo = (to: Split, from: Split) => { for (const k of Object.keys(to) as Style[]) to[k] += from[k]; };
+  for (const v of days.map((d) => volume(d, exercises))) {
+    addTo(all.split, v.split);
+    for (const k of MUSCLES) if (v.muscles[k]) addTo(all.muscles[k] ??= empty(), v.muscles[k]);
+  }
+  const perWeek = 7 / Math.max(1, b.days.length);
   const used = exercises.filter((e) => days.flat().some((i) => i.exerciseId === e.id));
   const priority = new Set(days.flat().flatMap((i) => {
     const e = used.find((x) => x.id === i.exerciseId);
@@ -118,14 +134,35 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
     const min = d.rest ? 0 : volume(d.items, exercises).minutes;
     if (min > 100) notes.push({ bad: true, text: `Dzień ${i + 1}: długa sesja, około ${min} min` });
   });
+  b.days.forEach((d, n) => {
+    if (d.rest) return;
+    const order = d.items.filter((i) => i.role !== 'rehab'), late = order.filter((i, k) => i.key && k > 1 && order.slice(0, k).some((x) => !x.key));
+    for (const i of late) notes.push({ bad: true, text: `Dzień ${n + 1}: priorytetowe „${exercises.find((e) => e.id === i.exerciseId)?.name}” jest dopiero ${order.indexOf(i) + 1}., przenieś je na początek` });
+  });
   const unmarked = used.filter((e) => !musclesOf(e).main.length).map((e) => e.name);
   if (unmarked.length) notes.push({ bad: false, text: `Zaznacz mięśnie w: ${unmarked.join(', ')}` });
   if (used.length && !priority.size) notes.push({ bad: false, text: 'Żadne ćwiczenie nie jest na progres: ustaw rolę albo wpisz priorytety bloku' });
   return { weeks, split: all.split, notes };
 }
 
-/** "5", "10-13" for reps; plain number for seconds. */
-export function parseTarget(s: string): { a: number; b: number | null } | null {
-  const x = /^\s*(\d{1,4})\s*(?:[-–]\s*(\d{1,4})\s*)?$/.exec(s);
-  return x && Number(x[1]) > 0 ? { a: Number(x[1]), b: x[2] && Number(x[2]) > Number(x[1]) ? Number(x[2]) : null } : null;
+/** Reads what one writes in a notebook: 3x5, 3x10-13, 4x10s, Ch10, 2xCh10, 3xMAX, 4 serie. */
+export function parseProtocol(text: string): Protocol | null {
+  const t = text.toLowerCase().replace(/[×*]/g, 'x').replace(/–/g, '-').replace(/\s+/g, '');
+  const make = (type: Protocol['type'], sets: string | undefined, x: Partial<Protocol> = {}): Protocol | null => {
+    const n = Number(sets ?? 1);
+    return n >= 1 && n <= 30 ? { type, sets: n, reps: null, repsMax: null, secs: null, ...x } : null;
+  };
+  let r = /^(?:(\d+)x)?ch(\d{1,3})s?$/.exec(t);
+  if (r) return Number(r[2]) ? make('over', r[1], { secs: Number(r[2]) }) : null;
+  r = /^(\d+)xmax$/.exec(t);
+  if (r) return make('max', r[1]);
+  r = /^(\d+)x(?:iso)?(\d{1,3})s$/.exec(t) ?? /^(\d+)xiso(\d{1,3})$/.exec(t);
+  if (r) return Number(r[2]) ? make('iso', r[1], { secs: Number(r[2]) }) : null;
+  r = /^(\d+)(?:seri[aei]|serii|s)$/.exec(t);
+  if (r) return make('free', r[1]);
+  r = /^(\d+)x(\d{1,3})(?:-(\d{1,3}))?$/.exec(t);
+  if (!r || !Number(r[2])) return null;
+  const lo = Number(r[2]), hi = Number(r[3] ?? 0);
+  return make('reps', r[1], { reps: lo, repsMax: hi > lo ? hi : null });
 }
+export const PRESETS = ['3×5', '4×3', '3×8', '3×10–13', '3×MAX', '4×10 s', 'Ch10'];

@@ -1,6 +1,6 @@
 import type { Block, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
-import { hasWeight, progressionOf, warmupOf } from './logic.ts';
-import { ROLES, roleOf } from './analysis.ts';
+import { hasWeight, progressionOf, protocolLabel, warmupOf } from './logic.ts';
+import { parseProtocol, PRESETS, ROLES, roleOf, STYLE_NAME, styleOf } from './analysis.ts';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet } from './ui.tsx';
 
@@ -32,6 +32,8 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
   return (
     <Sheet title={name} onClose={onClose}>
       {block && <Chips label="Rola w bloku" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} />}
+      <Chips label="Gotowe zestawy" options={PRESETS.map((x) => [x, x] as const)} value={protocolLabel(p)} onChange={(x) => onChange({ ...item, protocol: parseProtocol(x)! })} />
+      <p>Charakter: <b>{STYLE_NAME[styleOf(item)]}</b></p>
       <Chips label="Rodzaj" options={TYPES} value={p.type} onChange={(t) => onChange(setType(item, t))} />
       <p className="muted">{TYPE_HINT[p.type]}</p>
       <div className="grid2">
@@ -65,7 +67,8 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
       )}
       <Field label="Intensywność" hint="Wersje HARD i MEDIUM mają osobną historię ciężarów"><input list="intensity" value={item.intensity} placeholder="np. HARD" onChange={(e) => onChange({ ...item, intensity: e.target.value })} /></Field>
       <datalist id="intensity"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist>
-      <Check label="Opcjonalne" checked={item.optional} onChange={(optional) => onChange({ ...item, optional })} />
+      <Check label="★ Priorytetowe w tej sesji" checked={!!item.key} onChange={(key) => onChange({ ...item, key, optional: key ? false : item.optional })} />
+      <Check label="Opcjonalne" checked={item.optional} onChange={(optional) => onChange({ ...item, optional, key: optional ? false : item.key })} />
       <Field label="Uwagi"><textarea value={item.note} onChange={(e) => onChange({ ...item, note: e.target.value })} /></Field>
       {days && <Field label="Dzień"><select value={days.value} onChange={(e) => days.onChange(Number(e.target.value))}>{days.names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></Field>}
       {onMove && (

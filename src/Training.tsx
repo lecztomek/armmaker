@@ -152,7 +152,7 @@ export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: E
     <ul className="items">
       {items.map((p) => (
         <li key={p.id}>
-          <span>{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.intensity && <em>{p.intensity}</em>}{p.optional && <em className="opt">opcjonalne</em>}</span>
+          <span>{p.key && '★ '}{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.intensity && <em>{p.intensity}</em>}{p.optional && <em className="opt">opcjonalne</em>}</span>
           <b>{protocolLabel(p.protocol)}</b>
         </li>
       ))}
@@ -259,7 +259,7 @@ function Session({ w }: { w: Workout }) {
   };
   const finish = () => {
     const left = w.items.filter((i) => !finishedItem(i)).length;
-    if (left && !confirm(`${plural(left, 'ćwiczenie nie jest dokończone', 'ćwiczenia nie są dokończone', 'ćwiczeń nie jest dokończonych')}. Zakończyć mimo to?`)) return;
+    if (left && !confirm(`${plural(left, 'ćwiczenie nie jest dokończone', 'ćwiczenia nie są dokończone', 'ćwiczeń nie jest dokończonych')}${w.items.some((i) => i.key && !finishedItem(i)) ? `, w tym priorytetowe: ${w.items.filter((i) => i.key && !finishedItem(i)).map((i) => i.name).join(', ')}` : ''}. Zakończyć mimo to?`)) return;
     put({ status: 'done', finishedAt: Date.now() });
     const b = s.blocks.find((x) => x.id === w.blockId);
     if (b && w.dayIndex != null && b.days.length) save('blocks', { ...b, pos: (w.dayIndex + 1) % b.days.length });
@@ -329,7 +329,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
     <section className={`card item ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
         <span>
-          <b>{item.name}</b>
+          <b>{item.key && '★ '}{item.name}</b>
           <small>{[protocolLabel(p), item.intensity, item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
           {!open && (done > 0 || item.skipped) && <small>{summary(item)}</small>}
         </span>

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, musclesOf, parseTarget, styleOf, volume } from '../src/analysis.ts';
+import { analyse, character, musclesOf, parseProtocol, roleOf, styleOf, volume, weights } from '../src/analysis.ts';
+import { protocolLabel } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
 
@@ -10,9 +11,9 @@ test('sets go to main muscles in full and to secondary by half, scaled to a week
   const v = volume(block.days[0].items, exercises); // 4 pronation + 3 engin + 3 hammer + 4 facepull
   assert.equal(v.sets, 14);
   assert.deepEqual(v.muscles.Pronatory, { strength: 4, mass: 3, endurance: 0 });
-  assert.deepEqual(v.muscles['Ramienno-promieniowy'], { strength: 5, mass: 1.5, endurance: 0 });
+  assert.deepEqual(v.muscles['Ramienno-promieniowy'], { strength: 4.7, mass: 1.5, endurance: 0 }, 'third exercise counts 90%');
   const w = analyse(block, exercises).weeks.Pronatory;
-  assert.equal(w.sets, 16.3); // 14 sets in 6 days
+  assert.equal(w.sets, 16); // 4 + 3 + 4 + 2.7 in 6 days
   assert.equal(w.priority, true);
   assert.equal(analyse(block, exercises).weeks.Triceps.level, 'none');
 });
@@ -35,10 +36,22 @@ test('notes: too little for a priority, heavy days in a row, unmarked muscles', 
 });
 
 test('target field and muscles in a shared plan', async () => {
-  assert.deepEqual(parseTarget('10-13'), { a: 10, b: 13 });
-  assert.deepEqual(parseTarget('5'), { a: 5, b: null });
-  assert.equal(parseTarget('x'), null);
-  assert.deepEqual(parseTarget('10-'), null);
+  const read = (s: string) => { const p = parseProtocol(s); return p && `${protocolLabel(p)} ${styleOf({ ...block.days[0].items[0], protocol: p })}`; };
+  assert.deepEqual(['3x5', '3 X 10-13', '4x10s', 'ch10', '2×Ch10', '3xmax', '4 serie', '3xCh30', '3xiso20'].map(read),
+    ['3×5 strength', '3×10–13 mass', '4×10 s strength', 'Ch10 strength', '2×Ch10 strength', '3×MAX mass', '4 serie endurance', '3×Ch30 mass', '3×20 s mass']);
+  for (const bad of ['', '3', '3x', 'x5', '0x5', '3x0', '99x5', 'abc']) assert.equal(parseProtocol(bad), null, bad);
+  for (const i of block.days.flatMap((d) => d.items)) assert.equal(protocolLabel(parseProtocol(protocolLabel(i.protocol))!), protocolLabel(i.protocol));
   const got = (await decodePlan(await encodePlan(block, exercises)))!;
   for (const e of got.exercises) assert.deepEqual(musclesOf(e).main.sort(), musclesOf(exercises.find((x) => x.name === e.name)!).main.sort());
+});
+
+test('order, optional and rehab change the weight; a late priority lift is pointed out', () => {
+  const [a, b, c, d] = block.days[0].items;
+  assert.deepEqual(weights([a, b, c, d, a, b]), [1, 1, 0.9, 0.8, 0.7, 0.7]);
+  assert.deepEqual(weights([{ ...a, role: 'rehab' }, b, { ...c, optional: true }, d]), [0, 1, 0.5, 0.9]);
+  const late = { ...block, days: [{ ...block.days[0], items: [a, b, { ...c, key: true }] }] };
+  assert.ok(analyse(late, exercises).notes.some((n) => /priorytetowe „Hammer na kracie siedząc” jest dopiero 3\./.test(n.text)));
+  const first = { ...late, days: [{ ...late.days[0], items: [{ ...c, key: true }, a, b] }] };
+  assert.ok(!analyse(first, exercises).notes.some((n) => /priorytetowe/.test(n.text)));
+  assert.equal(roleOf({ ...c, key: true }, 'Riser', block), 'progress');
 });

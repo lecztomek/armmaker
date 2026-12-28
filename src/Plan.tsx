@@ -4,7 +4,7 @@ import { blockWorkouts, plural, progressionLabel, today, uid, usualPlan } from '
 import { newBlock, starterPlan } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
-import { ROLES, roleOf } from './analysis.ts';
+import { PRESETS, ROLES, roleOf } from './analysis.ts';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
@@ -35,7 +35,7 @@ export function Plan() {
   };
   return (
     <main>
-      <Header title="Plan"><button type="button" className="tag" onClick={() => go('cwiczenia')}>Ćwiczenia</button></Header>
+      <Header title="Plan"><button type="button" className="tag" onClick={() => go('cwiczenia')}>Baza ćwiczeń</button></Header>
       {!blocks.length && (
         <section className="card">
           <h2>Ułóż plan z bloków</h2>
@@ -149,8 +149,8 @@ export function BlockEditor({ id }: { id: string }) {
       </section>
       <Analysis block={b} exercises={s.exercises} bars={!wide} />
       </div>
-      <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
-      {wide && <><datalist id="intensity-table"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist><PlanTable block={b} exercises={s.exercises} act={act} /></>}
+      <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · serie wpisuj jak w zeszycie: 3x5, 3x10-13, 4x10s, Ch10, 3xMAX · ★ = priorytetowe · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
+      {wide && <><datalist id="protocols">{PRESETS.map((x) => <option key={x} value={x} />)}</datalist><datalist id="intensity-table"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist><PlanTable block={b} exercises={s.exercises} act={act} /></>}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
         <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>

@@ -1,12 +1,13 @@
 import { useState, type DragEvent } from 'react';
 import type { Block, Day, Exercise, PlanItem, ProtocolType, Role } from './types.ts';
-import { analyse, character, contribution, MUSCLES, parseTarget, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, type Level, type Split, type Style } from './analysis.ts';
-import { fmt } from './logic.ts';
-import { setType, TYPES } from './PlanItemEditor.tsx';
+import { analyse, character, contribution, MUSCLES, parseProtocol, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, type Level, type Split, type Style } from './analysis.ts';
+import { fmt, protocolLabel } from './logic.ts';
 import { NumInput } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const LEVEL: Record<Level, string> = { none: 'brak', low: 'mało', ok: 'ok', high: 'dużo' };
+
+const one = (n: number) => fmt(Math.round(n * 10) / 10);
 
 export function SplitBar({ split }: { split: Split }) {
   const t = total(split);
@@ -36,7 +37,7 @@ export function Analysis({ block, exercises, bars }: { block: Block; exercises: 
         );
       })}
       {a.notes.length ? <ul>{a.notes.map((n) => <li key={n.text} className={n.bad ? 'bad' : ''}>{n.text}</li>)}</ul> : <p>✓ Objętość i rozkład wyglądają dobrze.</p>}
-      <small>Serie robocze na tydzień: mięsień główny liczy się za całą serię, poboczny za pół. ★ = rozwijane w tym bloku. Rehab się nie liczy.</small>
+      <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Pierwsze dwa ćwiczenia sesji liczą się w pełni, kolejne za 90, 80 i 70%, opcjonalne za połowę, rehab wcale. ★ przy mięśniu = rozwijany w tym bloku.</small>
     </section>
   );
 }
@@ -48,7 +49,7 @@ export function SessionSummary({ day, exercises }: { day: Day; exercises: Exerci
     <div className="session-sum">
       <SplitBar split={v.split} />
       <small>{character(v.split)} · {v.sets} serii · ok. {v.minutes} min</small>
-      <small>{list.map((k) => `${k} ${fmt(total(v.muscles[k]!))}`).join(' · ')}</small>
+      <small>{list.map((k) => `${k} ${one(total(v.muscles[k]!))}`).join(' · ')}</small>
     </div>
   );
 }
@@ -72,7 +73,7 @@ export function PlanTable({ block, exercises, act }: { block: Block; exercises: 
           {MUSCLES.map((k) => <th key={k} className="muscle"><span>{k}{a.weeks[k].priority && ' ★'}</span></th>)}
         </tr>
         <tr className="week">
-          <th colSpan={7}>Serie na tydzień <small>(★ na progres)</small></th>
+          <th colSpan={7}>Serie efektywne na tydzień <small>(★ na progres)</small></th>
           {MUSCLES.map((k) => <td key={k} className={a.weeks[k].level} title={`${k}: ${fmt(a.weeks[k].sets)} serii tygodniowo, zakres ${a.weeks[k].min}–${a.weeks[k].max}`}><b>{fmt(a.weeks[k].sets)}</b><small>{LEVEL[a.weeks[k].level]}</small></td>)}
         </tr>
       </thead>
@@ -82,7 +83,7 @@ export function PlanTable({ block, exercises, act }: { block: Block; exercises: 
 }
 
 function DayRows({ block, d, i, last, exercises, act }: { block: Block; d: Day; i: number; last: boolean; exercises: Exercise[]; act: TableActions }) {
-  const v = volume(d.rest ? [] : d.items, exercises);
+  const v = volume(d.rest ? [] : d.items, exercises), w = weights(d.items);
   return (
     <tbody {...act.drop(d.id)} className={d.rest ? 'restday' : ''}>
       <tr className="session">
@@ -98,47 +99,48 @@ function DayRows({ block, d, i, last, exercises, act }: { block: Block; d: Day; 
             <button type="button" aria-label={`Usuń dzień ${i + 1}`} onClick={() => act.removeDay(d)}>✕</button>
           </div>
         </td>
-        {MUSCLES.map((k) => <td key={k} className="m"><b>{v.muscles[k] ? fmt(total(v.muscles[k])) : ''}</b></td>)}
+        {MUSCLES.map((k) => <td key={k} className="m"><b>{v.muscles[k] ? one(total(v.muscles[k])) : ''}</b></td>)}
       </tr>
-      {!d.rest && d.items.map((p) => <ItemRow key={p.id} block={block} p={p} ex={exercises.find((e) => e.id === p.exerciseId)} day={d.id} act={act} />)}
+      {!d.rest && d.items.map((p, n) => <ItemRow weight={w[n]} key={p.id} block={block} p={p} ex={exercises.find((e) => e.id === p.exerciseId)} day={d.id} act={act} />)}
       {!d.rest && <tr className="addrow"><td colSpan={7}><button type="button" onClick={() => act.add(d.id)}>+ Dodaj ćwiczenie</button></td><td colSpan={MUSCLES.length} /></tr>}
     </tbody>
   );
 }
 
-function ItemRow({ block, p, ex, day, act }: { block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
+function ItemRow({ weight, block, p, ex, day, act }: { weight: number; block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
   const set = (fn: (x: PlanItem) => PlanItem) => act.setDay(day, (d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? fn(x) : x)) }));
-  const sets = contribution(p, ex), style = styleOf(p), name = ex?.name ?? '(usunięte)';
+  const sets = contribution(p, ex, weight), full = Math.max(0, ...Object.values(sets)), style = styleOf(p), name = ex?.name ?? '(usunięte)';
   return (
     <tr className="ex" {...act.drop(day, p.id)}>
       <td className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(day, p.id)}>⠿</td>
-      <td className="name"><button type="button" onClick={() => act.edit(day, p.id)} title="Rozgrzewka, progresja, uwagi">{name}{p.optional && <small> opcjonalne</small>}</button></td>
-      <td><select aria-label={`${name}: rodzaj`} value={p.protocol.type} onChange={(e) => { const t = e.target.value as ProtocolType; set((x) => setType(x, t)); }}>{TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}</select></td>
-      <td className="nums"><NumInput label={`${name}: serie`} value={p.protocol.sets} onChange={(n) => n && set((x) => ({ ...x, protocol: { ...x.protocol, sets: Math.max(1, Math.round(n)) } }))} /><span>×</span><Target p={p} name={name} set={set} /></td>
+      <td className="name"><div>
+        <button type="button" className="star" aria-label={`${name}: priorytetowe`} title="Priorytetowe" aria-pressed={!!p.key} onClick={() => set((x) => ({ ...x, key: !x.key, optional: x.key ? x.optional : false }))}>{p.key ? '★' : '☆'}</button>
+        <button type="button" onClick={() => act.edit(day, p.id)} title="Rozgrzewka, progresja, uwagi">{name}</button>
+        <button type="button" className="opt" aria-label={`${name}: opcjonalne`} title="Opcjonalne: liczy się za pół" aria-pressed={p.optional} onClick={() => set((x) => ({ ...x, optional: !x.optional, key: x.optional ? x.key : false }))}>opc.</button>
+      </div></td>
+      <td><Shorthand p={p} name={name} set={set} /></td>
+      <td><span className="style"><i className={style} />{KIND[p.protocol.type] ?? ''}{STYLE_NAME[style]}</span></td>
       <td><input aria-label={`${name}: intensywność`} list="intensity-table" value={p.intensity} placeholder="–" onChange={(e) => { const intensity = e.target.value; set((x) => ({ ...x, intensity })); }} /></td>
       <td className="rest"><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></td>
       <td><select className={`role ${roleOf(p, ex?.direction, block)}`} aria-label={`${name}: rola`} value={roleOf(p, ex?.direction, block)} onChange={(e) => { const role = e.target.value as Role; set((x) => ({ ...x, role })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select></td>
-      {MUSCLES.map((k) => <td key={k} className={`m ${sets[k] ? style : ''} ${ex && sets[k] === p.protocol.sets ? 'main' : ''}`} title={sets[k] ? `${k}: ${fmt(sets[k])} serii, ${STYLE_NAME[style]}` : undefined}>{sets[k] ? fmt(sets[k]) : ''}</td>)}
+      {MUSCLES.map((k) => <td key={k} className={`m ${sets[k] ? style : ''} ${ex && sets[k] === full ? 'main' : ''}`} title={sets[k] ? `${k}: ${one(sets[k])} serii efektywnych, ${STYLE_NAME[style]}, waga ćwiczenia ${Math.round(weight * 100)}%` : undefined}>{sets[k] ? one(sets[k]) : ''}</td>)}
     </tr>
   );
 }
 
-/** One field for "5", "10-13" or seconds. */
-function Target({ p, name, set }: { p: PlanItem; name: string; set: (fn: (x: PlanItem) => PlanItem) => void }) {
-  const { type, reps, repsMax, secs } = p.protocol;
+const KIND: Partial<Record<ProtocolType, string>> = { iso: 'iso, ', over: 'Ch, ' };
+
+/** Sets and reps the way one writes them; what is typed decides the kind and the character. */
+function Shorthand({ p, name, set }: { p: PlanItem; name: string; set: (fn: (x: PlanItem) => PlanItem) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  if (type === 'max' || type === 'free') return <span className="fixed">{type === 'max' ? 'MAX' : '–'}</span>;
-  const timed = type !== 'reps';
-  const shown = timed ? fmt(secs) : `${fmt(reps)}${repsMax ? `-${fmt(repsMax)}` : ''}`;
+  const bad = draft != null && !parseProtocol(draft);
   return (
-    <>
-      <input className="num" aria-label={`${name}: ${timed ? 'sekundy' : 'powtórzenia'}`} value={draft ?? shown} onFocus={(e) => e.target.select()} onBlur={() => setDraft(null)}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          const t = parseTarget(e.target.value);
-          if (t) set((x) => ({ ...x, protocol: { ...x.protocol, ...(timed ? { secs: t.a } : { reps: t.a, repsMax: t.b }) } }));
-        }} />
-      {timed && <small>s</small>}
-    </>
+    <input className={`short ${bad ? 'invalid' : ''}`} aria-label={`${name}: serie i powtórzenia`} aria-invalid={bad} list="protocols" value={draft ?? protocolLabel(p.protocol)}
+      title="Np. 3x5, 3x10-13, 4x10s (iso), Ch10, 3xMAX, 4 serie" onFocus={(e) => e.target.select()} onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const protocol = parseProtocol(e.target.value);
+        if (protocol) set((x) => ({ ...x, protocol }));
+      }} />
   );
 }

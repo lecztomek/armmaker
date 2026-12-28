@@ -116,3 +116,6 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Edytor planu na komputerze** to tabela: sesje z góry na dół, ćwiczenia jako wiersze, po prawej kolumny mięśni z liczbą serii i oceną na bieżąco (`src/analysis.ts`). Ćwiczenie ma mięśnie główne (cała seria) i poboczne (pół serii). Zakresy tygodniowe: priorytet od 5 serii przy pracy siłowej lub od 10 przy masie, pozostałe od 3; górna granica 15 / 20. Siła ≤5 powt. lub ≤12 s, masa ≤15 powt. lub ≤45 s.
 - **Rola ćwiczenia w bloku:** progres / utrzymanie / rehab. Domyślnie z priorytetów bloku. Progresja jest proponowana tylko dla progresu, rehab nie liczy się do objętości.
 - **Prognoza** (`src/forecast.ts`) idzie po kolejce bloków: y = a + b·ln(1+tygodnie), a zegar biegnie tylko w blokach rozwijających dany kierunek; przy utrzymaniu linia jest płaska. Bez własnego trendu przyjmuje 5% na 8 tygodni, nigdy więcej niż 10% na 8 tygodni.
+- **Baza ćwiczeń** trzyma ćwiczenie i mięśnie; o sile, masie, iso i Ch decyduje zapis serii w planie (`3x5`, `3x10-13`, `4x10s`, `Ch10`, `3xMAX`).
+- **Waga ćwiczenia w sesji:** dwa pierwsze 100%, kolejne 90 / 80 / 70%, opcjonalne ×0,5, rehab 0. Ćwiczenie priorytetowe (★) jest na progres i powinno być na początku.
+- **Wygląd:** domyślnie jasny, szarości z przygaszonym różem i pastelami; ciemny motyw do wyboru.

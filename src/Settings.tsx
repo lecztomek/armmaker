@@ -5,10 +5,11 @@ import { getState, save, useStore } from './store.ts';
 import { Chips, Header } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
-export const getTheme = () => (localStorage.getItem('armmaker-theme') as Theme | null) ?? 'auto';
+export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
 export function applyTheme(t: Theme) {
-  localStorage.setItem('armmaker-theme', t);
+  localStorage.setItem('armmaker-look', t);
   document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
 }
 
 function download() {
@@ -61,7 +62,7 @@ export function SettingsScreen() {
       </section>
       <section className="card">
         <h2>Wygląd</h2>
-        <Chips label="Motyw" options={[['auto', 'Jak telefon'], ['dark', 'Ciemny'], ['light', 'Jasny']]} value={theme} onChange={(t) => { setTheme(t); applyTheme(t); }} />
+        <Chips label="Motyw" options={[['light', 'Jasny'], ['dark', 'Ciemny'], ['auto', 'Jak telefon']]} value={theme} onChange={(t) => { setTheme(t); applyTheme(t); }} />
       </section>
       <section className="card">
         <h2>Kopia zapasowa</h2>
