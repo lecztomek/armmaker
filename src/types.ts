@@ -7,7 +7,9 @@ export interface Exercise {
   id: string; name: string; direction: string; description: string;
   /** Weight is only comparable within one location (different pulley). */
   perLocation: boolean;
-  twoHanded: boolean; step: number; archived?: boolean;
+  twoHanded: boolean;
+  /** Only a fallback from before rounding moved to the plan's progression. */
+  step: number; archived?: boolean;
   /** Muscles from MUSCLES; both missing: defaults by direction. */
   main?: string[]; secondary?: string[];
   /** Is there any weight to write down? Missing: see isWeighted. Progression belongs to the plan, not here. */
@@ -30,7 +32,7 @@ export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; sessions: number; goal?: number | null }
+export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null }
 
 /** What the exercise is in the block for. */
 export type Role = 'progress' | 'maintain' | 'rehab';

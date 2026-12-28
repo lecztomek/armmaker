@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, stepOf, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -9,7 +9,7 @@ import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
 import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
-import { ExerciseEditor } from './Exercises.tsx';
+import { ExerciseEditor, Grouped } from './Exercises.tsx';
 import { ExercisePhotos } from './photos.tsx';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 
@@ -196,13 +196,12 @@ export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercis
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   if (creating) return <ExerciseEditor initial={{ name: q }} onClose={() => setCreating(false)} onSaved={onPick} />;
-  const list = exercises.filter((e) => !e.archived && (every || !!q || isTestable(e, workouts)) && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => a.direction.localeCompare(b.direction, 'pl') || a.name.localeCompare(b.name, 'pl'));
+  const list = exercises.filter((e) => !e.archived && (every || !!q || isTestable(e, workouts)) && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      {list.map((e) => <button type="button" key={e.id} className="row" onClick={() => onPick(e)}><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>)}
+      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row" onClick={() => onPick(e)}><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>} />
       {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );
@@ -361,7 +360,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const [more, setMore] = useState(false);
   useEffect(() => { if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
-  const hands = handsOf(item.twoHanded), step = ex?.step || 0.5, p = item.protocol, test = p.type === 'test';
+  const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.

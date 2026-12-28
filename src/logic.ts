@@ -346,12 +346,14 @@ export function kindsOf(item: PlanItem, ex?: Exercise): ProgressionKind[] {
   if (p.type === 'iso') return kg ? ['weight', 'feel', 'time'] : ['time'];
   return p.type === 'over' ? ['time'] : [];
 }
+/** The smallest change of weight, set with the progression in the plan. */
+export const stepOf = (g?: Progression, ex?: Exercise): number => g?.round || ex?.step || 0.5;
 const firstStep = (kind: ProgressionKind | undefined, ex?: Exercise) => (kind === 'reps' ? 1 : kind === 'time' ? 5 : ex?.step || 0.5);
 const isKg = (kind?: ProgressionKind) => kind !== 'reps' && kind !== 'time';
 export const DEFAULT_PCT = 2.5;
 /** Weight added next time: a share of the current weight in steps the equipment allows, at least one step. */
 export function addKg(kg: number, g: Progression, ex?: Exercise): number {
-  const step = ex?.step || 0.5;
+  const step = stepOf(g, ex);
   return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : g.step;
 }
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
@@ -369,7 +371,7 @@ export function setKind(item: PlanItem, kind: ProgressionKind | null, ex?: Exerc
   const p = item.protocol, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
   return {
     ...item, protocol: range ? { ...p, repsMax: (p.reps ?? 5) + 3 } : p,
-    progression: kind === g.kind ? { ...g, on: true } : isKg(kind) && isKg(g.kind) ? { ...g, on: true, kind, goal: null } : { on: true, kind, step: firstStep(kind, ex), pct: isKg(kind) ? DEFAULT_PCT : null, sessions: g.sessions, goal: null },
+    progression: kind === g.kind ? { ...g, on: true } : isKg(kind) && isKg(g.kind) ? { ...g, on: true, kind, goal: null } : { on: true, kind, step: firstStep(kind, ex), pct: isKg(kind) ? DEFAULT_PCT : null, round: g.round, sessions: g.sessions, goal: null },
   };
 }
 

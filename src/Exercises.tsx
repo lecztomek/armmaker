@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Exercise } from './types.ts';
 import { isTestable, isWeighted, typesOf, uid } from './logic.ts';
 import { MUSCLES, musclesOf, type Muscle } from './analysis.ts';
@@ -6,7 +6,7 @@ import { DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
 import { TYPES } from './PlanItemEditor.tsx';
-import { Check, Chips, Field, Header, NumInput, Sheet } from './ui.tsx';
+import { Check, Chips, Field, Header, Sheet } from './ui.tsx';
 
 export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial<Exercise>; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [e, set] = useState<Exercise>({
@@ -58,7 +58,6 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
       {weighted && <Check label="Ciężar zależy od miejsca (inny wyciąg)" checked={e.perLocation} onChange={(perLocation) => set({ ...e, perLocation })} />}
       <Check label="Oburącz (jeden wynik zamiast P i L)" checked={e.twoHanded} onChange={(twoHanded) => set({ ...e, twoHanded })} />
       {weighted && <Check label="Nadaje się do testu maksa" checked={isTestable(e, workouts)} onChange={(testable) => set({ ...e, testable })} />}
-      {weighted && <Field label="Najmniejszy krok ciężaru (kg)"><NumInput label="Skok ciężaru" value={e.step} onChange={(n) => set({ ...e, step: n ?? 0 })} /></Field>}
       <Field label="Opis" hint="Rączka, wysokość wyciągu, kąt, zakres ruchu, link do filmu"><textarea value={e.description} onChange={(v) => set({ ...e, description: v.target.value })} /></Field>
       <div className="field"><span>Zdjęcia</span>
         <div className="photos">
@@ -74,20 +73,37 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
   );
 }
 
+/** Exercises under the headings of their directions, in the order used everywhere. */
+export function Grouped({ list, row }: { list: Exercise[]; row: (e: Exercise) => ReactNode }) {
+  const place = (d: string) => { const i = (DIRECTIONS as readonly string[]).indexOf(d); return i < 0 ? DIRECTIONS.length : i; };
+  const names = [...new Set(list.map((e) => e.direction))].sort((a, b) => place(a) - place(b));
+  return names.map((d) => {
+    const own = list.filter((e) => e.direction === d).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+    return <details key={d} open className="exgroup"><summary>{d || 'Inne'} <small>{own.length}</small></summary>{own.map(row)}</details>;
+  });
+}
+
+type Filter = 'all' | 'plan' | 'test' | 'hidden';
 export function Exercises() {
-  const { exercises, workouts } = useStore();
+  const { exercises, workouts, blocks } = useStore();
   const [edit, setEdit] = useState<Partial<Exercise> | null>(null);
-  const list = [...exercises].sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || a.direction.localeCompare(b.direction, 'pl') || a.name.localeCompare(b.name, 'pl'));
+  const [q, setQ] = useState(''), [filter, setFilter] = useState<Filter>('all');
+  const used = new Set(blocks.find((b) => b.status === 'active')?.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))));
+  const pass = (e: Exercise, f: Filter) => (f === 'hidden' ? !!e.archived : !e.archived && (f === 'all' || (f === 'plan' ? used.has(e.id) : isTestable(e, workouts))));
+  const filters = ([['all', 'Wszystkie'], ['plan', 'W planie'], ['test', 'Do testu maksa'], ['hidden', 'Ukryte']] as const).filter(([f]) => f === 'all' || f === filter || exercises.some((e) => pass(e, f)));
+  const list = exercises.filter((e) => pass(e, filter) && `${e.name} ${e.direction}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <main>
       <Header title="Baza ćwiczeń" />
-      <p className="muted">Tu są ćwiczenia i ich mięśnie. Serie, powtórzenia i rodzaj progresji ustawiasz w planie.</p>
-      <button type="button" className="ghost wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
-      {list.map((e) => (
-        <button type="button" key={e.id} className={`row ${e.archived ? 'skipped' : ''}`} onClick={() => setEdit(e)}>
-          <span><b>{e.name}</b><small>{[e.direction, !isWeighted(e) && 'bez ciężaru', e.perLocation && isWeighted(e) && 'osobno dla miejsc', e.twoHanded && 'oburącz', isTestable(e, workouts) && 'test maksa', e.archived && 'ukryte'].filter(Boolean).join(' · ')}</small></span>
+      <button type="button" className="primary wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
+      <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
+      <Grouped list={list} row={(e) => (
+        <button type="button" key={e.id} className="row" onClick={() => setEdit(e)}>
+          <span><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test maksa', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
         </button>
-      ))}
+      )} />
+      {!list.length && <p className="empty">Nic nie pasuje.</p>}
       {edit && <ExerciseEditor initial={edit} onClose={() => setEdit(null)} />}
     </main>
   );

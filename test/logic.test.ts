@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, lastTrained, makeItem, maxHistory, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, lastTrained, addKg, makeItem, maxHistory, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Effort, Exercise, ProgressionKind, Protocol, Workout } from '../src/types.ts';
 
@@ -168,4 +168,11 @@ test('maxes typed in by hand join the tested ones, newest first', () => {
   assert.deepEqual(g.best, { P: 34, L: 29 });
   assert.equal(maxHistory(list, [{ ...e, perLocation: true }]).length, 2);
   assert.equal(records(list, [e])[0].best.P!.kg, 34);
+});
+
+test('rounding of added weight belongs to the progression in the plan', () => {
+  const g = { on: true, kind: 'weight' as const, step: 0.5, pct: 2.5, sessions: 1 };
+  assert.equal(addKg(34, g), 1);
+  assert.equal(addKg(34, { ...g, round: 5 }), 5);
+  assert.equal(addKg(34, { ...g, round: 0.25 }), 0.75);
 });
