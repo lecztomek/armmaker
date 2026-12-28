@@ -6,7 +6,7 @@ import { MUSCLES, musclesOf, type Muscle } from './analysis.ts';
 import type { Series } from './forecast.ts';
 import { lastOf } from './goals.ts';
 import { useInsight } from './Insight.tsx';
-import { DIRECTIONS } from './seed.ts';
+import { BACK, DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
 import { TYPES } from './PlanItemEditor.tsx';
@@ -34,7 +34,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
     const { main, secondary } = muscles;
     set({ ...e, main: main.includes(k) || secondary.includes(k) ? without(main) : [...main, k], secondary: main.includes(k) ? [...without(secondary), k] : without(secondary) });
   };
-  const commit = (x: Exercise) => {
+  const commit = ({ split: _, ...x }: Exercise) => {
     for (const data of added) save('photos', { id: uid(), exerciseId: x.id, data });
     for (const id of removed) remove('photos', id);
     save('exercises', x); onSaved?.(x); if (!onSaved) onClose(); };
@@ -111,6 +111,7 @@ export function Exercises() {
   const [dir, setDir] = useState(''), { series } = useInsight();
   const shown = exercises.filter((e) => pass(e, filter)), dirs = DIRECTIONS.filter((d) => shown.some((e) => e.direction === d));
   const list = shown.filter((e) => (!dir || !dirs.includes(dir) || e.direction === dir) && `${e.name} ${e.direction}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const halves = exercises.filter((e) => e.split && !e.archived);
   return (
     <main>
       <Header title="Baza ćwiczeń" />
@@ -118,6 +119,17 @@ export function Exercises() {
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
       {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} className={dirClass(d)} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}><DirIcon d={d} /><span>{d}</span></button>)}</div>}
+      {halves.length > 0 && (
+        <section className="card">
+          <b>Backpressure to teraz dwa kierunki</b>
+          <p className="muted">Co głównie ćwiczysz? Zmienisz to później w ćwiczeniu.</p>
+          {halves.map(({ split: _, ...e }) => (
+            <div key={e.id} className="halves"><b>{e.name}</b>
+              <div className="actions two">{BACK.map((d) => <button type="button" key={d} className={`ghost ${dirClass(d)}`} aria-label={`${e.name}: ${d}`} onClick={() => save('exercises', { ...e, direction: d })}><DirIcon d={d} small />{d}</button>)}</div>
+            </div>
+          ))}
+        </section>
+      )}
       <Grouped list={list} row={(e) => (
         <button type="button" key={e.id} className="row exrow" onClick={() => setEdit(e)}>
           <Thumb ex={e} />

@@ -1,5 +1,6 @@
 import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
 import { fmt, isWeighted, protocolLabel, typesOf, warmupOf } from './logic.ts';
+import { BACK } from './seed.ts';
 
 /** Column order of the plan table: hand and forearm first, then arm and trunk. */
 export const MUSCLES = ['Pronatory', 'Zginacze nadgarstka', 'Zginacze palców', 'Prostowniki nadgarstka', 'Ramienno-promieniowy', 'Biceps / ramienny', 'Triceps', 'Rotatory wewn.', 'Klatka', 'Plecy', 'Tył barku / rot. zewn.'] as const;
@@ -10,15 +11,17 @@ const m = (main: Muscle[], secondary: Muscle[] = []): MuscleSet => ({ main, seco
 const BY_DIRECTION: Record<string, MuscleSet> = {
   Pronacja: m(['Pronatory'], ['Ramienno-promieniowy']),
   Cup: m(['Zginacze nadgarstka'], ['Zginacze palców']),
-  Backpressure: m(['Plecy', 'Ramienno-promieniowy'], ['Biceps / ramienny', 'Prostowniki nadgarstka']),
+  'Back drag': m(['Plecy'], ['Biceps / ramienny', 'Ramienno-promieniowy']),
+  'Kąt łokcia': m(['Biceps / ramienny', 'Ramienno-promieniowy']),
   'Side pressure': m(['Rotatory wewn.', 'Klatka'], ['Zginacze nadgarstka']),
   Riser: m(['Prostowniki nadgarstka'], ['Ramienno-promieniowy']),
   'Palce / ścisk': m(['Zginacze palców'], ['Zginacze nadgarstka']),
-  'Plecy / drag': m(['Plecy'], ['Biceps / ramienny', 'Tył barku / rot. zewn.']),
+  Plecy: m(['Plecy'], ['Biceps / ramienny', 'Tył barku / rot. zewn.']),
 };
 const BY_ID: Record<string, MuscleSet> = {
   hammer: m(['Ramienno-promieniowy', 'Biceps / ramienny'], ['Prostowniki nadgarstka']),
   facepull: m(['Tył barku / rot. zewn.'], ['Plecy']),
+  devon: m(['Plecy', 'Ramienno-promieniowy'], ['Biceps / ramienny', 'Prostowniki nadgarstka']),
   internal: m(['Rotatory wewn.'], ['Klatka']),
 };
 /** What the user marked, else a default from the exercise or its direction. */
@@ -80,8 +83,11 @@ export function volume(items: PlanItem[], exercises: Exercise[]): Volume {
   return v;
 }
 
+/** „Backpressure” in the priorities of older plans means both of its parts. */
+export const namesBack = (b: Block | undefined) => !!b?.priorities.toLowerCase().includes('backpressure');
 /** Directions named in the block's priorities. */
 export const isNamed = (b: Block | undefined, direction: string) =>
+  (BACK.includes(direction) && namesBack(b)) ||
   direction.toLowerCase().split(' / ').some((p) => (b?.priorities.toLowerCase() ?? '').includes(p));
 
 export const ROLES: [Role, string][] = [['progress', 'Progres'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];

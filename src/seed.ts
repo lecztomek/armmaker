@@ -1,19 +1,24 @@
 import type { Block, Exercise, PlanItem, Protocol } from './types.ts';
 import { uid } from './logic.ts';
 
-export const DIRECTIONS = ['Pronacja', 'Cup', 'Backpressure', 'Side pressure', 'Riser', 'Palce / ścisk', 'Plecy / drag', 'Inne'];
+export const DIRECTIONS = ['Pronacja', 'Cup', 'Back drag', 'Kąt łokcia', 'Side pressure', 'Riser', 'Palce / ścisk', 'Plecy', 'Inne'];
+/** The two parts of what used to be one direction, „Backpressure”. */
+export const BACK = ['Back drag', 'Kąt łokcia'];
+/** Data and links saved with the old directions. */
+export const modern = (e: Exercise): Exercise =>
+  e.direction === 'Backpressure' ? { ...e, direction: BACK[0], split: true } : e.direction === 'Plecy / drag' ? { ...e, direction: 'Plecy' } : e;
 
 // name, direction, perLocation, twoHanded, description
 const EX: Record<string, [string, string, boolean, boolean, string]> = {
   pron: ['Pronacja – rączka wspinacza, temblak', 'Pronacja', true, false, ''],
   engin: ['Engin pronacja', 'Pronacja', true, false, ''],
   hammer: ['Hammer na kracie siedząc', 'Riser', true, true, 'Lekka supinacja, oburącz'],
-  facepull: ['Facepull band', 'Plecy / drag', false, true, ''],
+  facepull: ['Facepull band', 'Plecy', false, true, ''],
   wrist: ['Wrist curl', 'Cup', false, false, ''],
   todd: ['Todd side pressure', 'Side pressure', true, false, ''],
   wojnar: ['Wojnar fingers', 'Palce / ścisk', false, false, ''],
-  devon: ['Devon backpressure siedząc', 'Backpressure', true, false, ''],
-  drag: ['Horizontal drag Rino', 'Plecy / drag', true, false, ''],
+  devon: ['Devon backpressure siedząc', 'Back drag', true, false, ''],
+  drag: ['Horizontal drag Rino', 'Plecy', true, false, ''],
   internal: ['Internal rotation', 'Side pressure', true, false, ''],
 };
 
@@ -35,7 +40,7 @@ export function starterPlan(order: number): { exercises: Exercise[]; block: Bloc
   return {
     exercises,
     block: {
-      ...newBlock(order), name: 'Pronacja + backpressure + cup', priorities: 'Pronacja, backpressure, cup',
+      ...newBlock(order), name: 'Pronacja + backpressure + cup', priorities: 'Pronacja, back drag, cup',
       days: [
         day('Pronacja', it('pron', iso), it('engin', max), it('hammer', reps(3, 5)), it('facepull', { type: 'free', sets: 4 })),
         day('Cup + side', it('wrist', reps(3, 5), 'HARD'), it('todd', reps(3, 5)), it('wojnar', ch(1))),

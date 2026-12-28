@@ -1,8 +1,8 @@
 import type { Block, Exercise, Hand, Workout } from './types.ts';
-import { isNamed, roleOf, weights } from './analysis.ts';
+import { isNamed, namesBack, roleOf, weights } from './analysis.ts';
 import { allSeries } from './forecast.ts';
 import { daysBetween, fmt, plural } from './logic.ts';
-import { DIRECTIONS } from './seed.ts';
+import { BACK, DIRECTIONS } from './seed.ts';
 import type { LiftStatus } from './status.ts';
 
 /** One tested lift and what makes it a weak link. Kilograms of different lifts are never compared with each other. */
@@ -67,7 +67,8 @@ export function focusReport(b: Block, exercises: Exercise[], links: Link[], lift
     });
   });
   const setsOf = (dir: string) => one(used.filter((u) => u.dir === dir).reduce((n, u) => n + u.sets, 0) * cycle);
-  const picked = chosen(b);
+  // Of an old „Backpressure” priority only the part the plan has exercises for.
+  const has = (d: string) => used.some((u) => u.dir === d), picked = chosen(b).filter((d) => !namesBack(b) || !BACK.includes(d) || has(d) || (d === BACK[0] && !has(BACK[1])));
   const goals = picked.map((direction): Goal => {
     const mine = used.filter((u) => u.dir === direction), sets = setsOf(direction), days = new Set(mine.map((u) => u.day)).size, perWeek = one(days * cycle), issues: string[] = [];
     if (!mine.length) issues.push('nie ma żadnego ćwiczenia w planie');

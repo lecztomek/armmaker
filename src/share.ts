@@ -1,5 +1,6 @@
 import type { Block, Exercise, PlanItem, ProgressionKind, Protocol, ProtocolType, Role } from './types.ts';
 import { isWeighted, typesOf, uid } from './logic.ts';
+import { modern } from './seed.ts';
 import { MUSCLES, musclesOf } from './analysis.ts';
 
 /** A block travels inside the link itself (compressed), so no database access is shared. */
@@ -24,7 +25,7 @@ export async function encodePlan(block: Block, exercises: Exercise[]): Promise<s
   const used = [...new Set(block.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))))].filter((id) => exercises.some((e) => e.id === id));
   const data = {
     v: 1, name: block.name, priorities: block.priorities,
-    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
+    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, split: _s, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
     days: block.days.map((d) => ({
       name: d.name, rest: d.rest,
       items: d.rest ? [] : d.items.filter((i) => used.includes(i.exerciseId)).map(({ id: _id, exerciseId, ...i }) => ({ ...i, e: used.indexOf(exerciseId) })),
@@ -53,7 +54,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
     const bin = atob(code.replaceAll('-', '+').replaceAll('_', '/'));
     const raw = obj(JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(bin, (c) => c.charCodeAt(0)), new DecompressionStream('deflate-raw')))));
     if (raw.v !== 1) return null;
-    const exercises = list(raw.ex, 200).map((e): Exercise => ({
+    const exercises = list(raw.ex, 200).map((e): Exercise => modern({
       id: uid(), name: str(e.name) || 'Ćwiczenie', direction: str(e.direction) || 'Inne', description: str(e.description, 3000),
       perLocation: e.perLocation === true, twoHanded: e.twoHanded === true, step: num(e.step, 0.05, 50, 0.5),
       ...(typeof e.weighted === 'boolean' ? { weighted: e.weighted, types: TYPES.filter((t) => Array.isArray(e.types) && e.types.includes(t)) } : {}),

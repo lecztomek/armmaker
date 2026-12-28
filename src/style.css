@@ -1,19 +1,19 @@
 :root {
   --bg: #1f2023; --card: #2a2c30; --field: #36393e; --line: #484c52; --text: #f1efef; --muted: #b0b1b6;
   --accent: #eeb0b2; --fill: #e2a7a9; --on-accent: #35120f; --ok: #96d3aa; --ok-fill: #8fcba3; --on-ok: #102c1a; --bad: #ff9f94; --bad-fill: #ee9a90; --warn: #ecc583;
-  --dc0: #9a78e6; --dc1: #1fa79c; --dc2: #4b8fe6; --dc3: #e2607a; --dc4: #c08a1e; --dc5: #cc6db8; --dc6: #5fa538; --dc7: #a9a5ac;
+  --dc0: #9a78e6; --dc1: #1fa79c; --dc2: #4b8fe6; --dc3: #a39a12; --dc4: #e2607a; --dc5: #c08a1e; --dc6: #cc6db8; --dc7: #5fa538; --dc8: #a9a5ac;
   --strength: #d9777c; --mass: #5f97d8; --endurance: #69a94a; --hand-p: #a08be0; --hand-l: #c2943c;
   color-scheme: dark; font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 @media (prefers-color-scheme: light) { :root[data-theme='auto'] {
   --bg: #f2f1f1; --card: #ffffff; --field: #efeded; --line: #d9d5d5; --text: #2b2829; --muted: #6a6366;
   --accent: #a4484f; --fill: #f0c6c7; --on-accent: #4a1a1e; --ok: #2c7548; --ok-fill: #bfe0c9; --on-ok: #143a22; --bad: #b3261e; --bad-fill: #f4b8b0; --warn: #8a5300;
-  --dc0: #7a4fd0; --dc1: #00958c; --dc2: #2f7fdc; --dc3: #d9445f; --dc4: #b87400; --dc5: #c04fa8; --dc6: #3f8f1f; --dc7: #77727a;
+  --dc0: #7a4fd0; --dc1: #00958c; --dc2: #2f7fdc; --dc3: #8f8a00; --dc4: #d9445f; --dc5: #b87400; --dc6: #c04fa8; --dc7: #3f8f1f; --dc8: #77727a;
   --strength: #cf6a70; --mass: #5b8fd0; --endurance: #5f9e3f; --hand-p: #8a72d0; --hand-l: #b5852a; color-scheme: light; } }
 :root[data-theme='light'] {
   --bg: #f2f1f1; --card: #ffffff; --field: #efeded; --line: #d9d5d5; --text: #2b2829; --muted: #6a6366;
   --accent: #a4484f; --fill: #f0c6c7; --on-accent: #4a1a1e; --ok: #2c7548; --ok-fill: #bfe0c9; --on-ok: #143a22; --bad: #b3261e; --bad-fill: #f4b8b0; --warn: #8a5300;
-  --dc0: #7a4fd0; --dc1: #00958c; --dc2: #2f7fdc; --dc3: #d9445f; --dc4: #b87400; --dc5: #c04fa8; --dc6: #3f8f1f; --dc7: #77727a;
+  --dc0: #7a4fd0; --dc1: #00958c; --dc2: #2f7fdc; --dc3: #8f8a00; --dc4: #d9445f; --dc5: #b87400; --dc6: #c04fa8; --dc7: #3f8f1f; --dc8: #77727a;
   --strength: #cf6a70; --mass: #5b8fd0; --endurance: #5f9e3f; --hand-p: #8a72d0; --hand-l: #b5852a; color-scheme: light; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: var(--bg); color: var(--text); overscroll-behavior-y: contain; }
@@ -216,7 +216,7 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .exgroup { display: grid; gap: 8px; } .exgroup > summary { font-weight: 700; font-size: 16px; color: var(--text); padding: 10px 2px 6px; min-height: 44px; cursor: pointer; } .exgroup > summary small { color: var(--muted); font-weight: 400; margin-left: 4px; } .exgroup > .row { margin-bottom: 8px; }
 
 /* Colours of the directions of force */
-.dir0 { --dir: var(--dc0); } .dir1 { --dir: var(--dc1); } .dir2 { --dir: var(--dc2); } .dir3 { --dir: var(--dc3); } .dir4 { --dir: var(--dc4); } .dir5 { --dir: var(--dc5); } .dir6 { --dir: var(--dc6); } .dir7 { --dir: var(--dc7); }
+.dir0 { --dir: var(--dc0); } .dir1 { --dir: var(--dc1); } .dir2 { --dir: var(--dc2); } .dir3 { --dir: var(--dc3); } .dir4 { --dir: var(--dc4); } .dir5 { --dir: var(--dc5); } .dir6 { --dir: var(--dc6); } .dir7 { --dir: var(--dc7); } .dir8 { --dir: var(--dc8); }
 .dirmark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; overflow: hidden; background: color-mix(in srgb, var(--dir) 20%, var(--card)); color: var(--dir); }
 .dirmark svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } .dirmark img { width: 100%; height: 100%; object-fit: cover; }
 .dirmark.sm { width: 26px; height: 26px; border-radius: 8px; } .dirset { display: flex; gap: 6px; padding: 4px 0; } .named { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -229,3 +229,4 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .toned { border-top: 4px solid var(--dir); } .item { border-left: 5px solid var(--dir); } .item .item-head > span:nth-child(2) { flex: 1; min-width: 0; }
 .hero { background: linear-gradient(150deg, color-mix(in srgb, var(--dir) 26%, var(--card)), var(--card) 62%); } .aimrow .track i { background: var(--dir); }
 @media (max-width: 480px) { .tabs button { font-size: 11px; min-width: 0; } }
+.halves { display: grid; gap: 8px; } .halves .ghost { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; }

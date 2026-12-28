@@ -138,3 +138,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Baza** jest podzielona na kierunki siły (zwijane grupy, szukanie, filtry: w planie, do testu maksa, ukryte). Najmniejszy krok ciężaru nie jest cechą ćwiczenia: „Zaokrąglaj do” ustawia się przy progresji w planie, domyślnie 0,5 kg.
 - **Każdy kierunek siły ma kolor i ikonę** (`src/Dir.tsx`, zmienne `--dc0…7`), te same w całej aplikacji; zamiast ikony ćwiczenie pokazuje swoje zdjęcie, jeśli je ma. Ikonie zawsze towarzyszy tekst.
 - **Cele mają własną zakładkę** na dolnym pasku (`#/cele`); stary adres `#/postep/cele` też działa.
+- **Backpressure rozdzielony na „Back drag” i „Kąt łokcia”**, a „Plecy / drag” nazywa się „Plecy”. Stare dane i linki są czytane na nowe nazwy (`modern` w `src/seed.ts`); Baza pyta, do której części należy każde dawne ćwiczenie backpressure. „Backpressure” w priorytetach starego planu oznacza obie części.

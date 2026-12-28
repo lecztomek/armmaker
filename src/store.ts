@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { backend, COLLECTIONS, type Col, type Doc, type User } from './backend.ts';
+import { modern } from './seed.ts';
 import type { Block, Exercise, Photo, Settings, Workout } from './types.ts';
 
 export interface State {
@@ -22,7 +23,7 @@ export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); re
 const apply = (col: Col, docs: Doc[]): Partial<State> =>
   col === 'settings'
     ? { settings: { ...DEFAULT_SETTINGS, ...(docs.find((d) => d.id === 'main') as Settings | undefined) } }
-    : { [col]: docs };
+    : { [col]: col === 'exercises' ? (docs as Exercise[]).map(modern) : docs };
 const fail = (e: Error) => { console.error(e); update({ error: `Błąd zapisu lub odczytu danych: ${e.message}` }); };
 
 let unsubscribe: (() => void)[] = [];

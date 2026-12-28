@@ -10,6 +10,8 @@ export interface Exercise {
   twoHanded: boolean;
   /** Only a fallback from before rounding moved to the plan's progression. */
   step: number; archived?: boolean;
+  /** Was „Backpressure” before it was divided; the user has not said yet which half it trains. */
+  split?: boolean;
   /** Muscles from MUSCLES; both missing: defaults by direction. */
   main?: string[]; secondary?: string[];
   /** Is there any weight to write down? Missing: see isWeighted. Progression belongs to the plan, not here. */

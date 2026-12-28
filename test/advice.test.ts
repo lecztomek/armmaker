@@ -5,7 +5,7 @@ import { addDays, makeItem } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Exercise, Workout } from '../src/types.ts';
 
-const { block, exercises: base } = starterPlan(0); // priorities: Pronacja, backpressure, cup
+const { block, exercises: base } = starterPlan(0); // priorities: Pronacja, back drag, cup
 const max = (id: string, direction: string): Exercise => ({ id, name: id, direction, description: '', perLocation: false, twoHanded: false, step: 0.5 });
 const exercises = [...base, max('pronMax', 'Pronacja'), max('sideMax', 'Side pressure')];
 let n = 0;
@@ -24,10 +24,10 @@ const get = (ws: Workout[], now: string, id: string, b = block) => testAdvice(ws
 test('only exercises marked for tests are proposed, also ones outside the plan', () => {
   const ws = [tested('pronMax', '2025-12-30', 50, 45)], due = (list: Exercise[]) => testAdvice(ws, block, list, '2026-01-01').filter((x) => x.level === 'due').map((x) => x.exercise.id);
   assert.deepEqual(due(exercises), [], 'nothing marked, nothing guessed');
-  assert.deepEqual(noTest(ws, block, exercises), ['Cup', 'Backpressure']);
+  assert.deepEqual(noTest(ws, block, exercises), ['Cup', 'Back drag']);
   const other = { ...max('cupBelt', 'Cup'), testable: true };
   assert.deepEqual(due([...exercises, other]), ['cupBelt']);
-  assert.deepEqual(noTest(ws, block, [...exercises, other]), ['Backpressure']);
+  assert.deepEqual(noTest(ws, block, [...exercises, other]), ['Back drag']);
   assert.equal(testAdvice(ws, block, exercises.map((e) => (e.id === 'pronMax' ? { ...e, testable: false } : e)), '2026-06-01').length, 0, 'unmarked although tested once');
 });
 
