@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
 import { fmt, handsOf, maxFor, nextKg, pickPreset, progressionLabel, progressionName, progressionOf, protocolLabel, today } from './logic.ts';
-import { ifAllGoesWell, judge, paceOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
+import { ifAllGoesWell, judge, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
 import { useStore } from './store.ts';
@@ -10,9 +10,9 @@ const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
 const half = (n: number) => fmt(Math.round(n * 2) / 2);
 interface View extends Rule { g: Progression; kg: [Hand, number][]; paces: Pace[]; judged?: Judged }
 function useRules(block: Block): { list: View[]; still: string[] } {
-  const s = useStore(), now = today(), at = s.settings.lastLocation, { list, still } = rules(block, s.exercises);
+  const s = useStore(), now = today(), { list, still } = rules(block, s.exercises);
   return { still, list: list.map((r) => {
-    const g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
+    const at = placeOf(s.workouts, r.ex, s.settings.lastLocation), g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
     const max = maxFor(s.workouts, r.ex, s.exercises, at, now);
     const paces = kg.map(([h, k]) => paceOf(s.workouts, s.blocks, block, r, h, s.exercises, at, now, k, max?.kg[h])), grows = g.kind !== 'reps' && g.kind !== 'time' && !!progressionLabel(r.item, r.ex);
     return { ...r, g, kg, paces, ...(grows && kg.length ? { judged: judge(kg[0][1], r, paces[0]) } : {}) };

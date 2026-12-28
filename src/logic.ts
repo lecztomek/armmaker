@@ -109,7 +109,7 @@ export function usualPlan(ws: Workout[], block: Block | undefined, exerciseId: s
 }
 
 export interface Previous { workout: Workout; item: WorkoutItem }
-const hasResult = (i: WorkoutItem) => !i.skipped && i.sets.some((s) => s.done);
+export const hasResult = (i: WorkoutItem) => !i.skipped && i.sets.some((s) => s.done);
 
 /** Last comparable result, and the last one from elsewhere (other place or protocol) for reference only. */
 export function findPrevious(ws: Workout[], cur: Workout, item: WorkoutItem, perLocation: boolean): { same?: Previous; other?: Previous } {

@@ -1,6 +1,6 @@
 import { grows, roleOf } from './analysis.ts';
 import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN, type Series } from './forecast.ts';
-import { addDays, addKg, fmt, plural, presetsFor, progressionOf, stepOf, topSets, usualPct, variantKey } from './logic.ts';
+import { addDays, addKg, fmt, hasResult, newestFirst, plural, presetsFor, progressionOf, stepOf, topSets, usualPct, variantKey } from './logic.ts';
 import type { Block, Exercise, Hand, PlanItem, Preset, Progression, Workout } from './types.ts';
 
 /** One rule of adding weight: the same sets of the same exercise count together, whatever the session. */
@@ -30,6 +30,13 @@ export function ifAllGoesWell(kg: number, item: PlanItem, g: Progression, ex: Ex
   return Math.round(kg * 100) / 100;
 }
 
+/** Where the exercise is known: with weights kept per place, a max or sets from another place still tell more than nothing. */
+export function placeOf(ws: Workout[], ex: Exercise, last: string): string {
+  if (!ex.perLocation) return last;
+  const done = ws.filter((w) => w.status === 'done' && w.items.some((i) => i.exerciseId === ex.id && hasResult(i))).sort(newestFirst);
+  return done.some((w) => w.location === last) ? last : done[0]?.location ?? last;
+}
+
 export interface Pace { /** Growth as a multiple of today's weight, weeks ahead. */ at: (weeks: number) => { mid: number; hi: number }; own: boolean }
 /** Share of the max that all sets can reach with one repetition left; holds are counted in seconds, like in `mark`. */
 export function reach(item: PlanItem, g: Progression): number {
@@ -37,7 +44,7 @@ export function reach(item: PlanItem, g: Progression): number {
   return p.type === 'iso' ? 1 / (1 + ((p.secs ?? 10) + 1) / 60) : 1 / (1 + (reps + 1) / 30);
 }
 /**
- * The pace this user really gets on these sets; without results the pace of the max. Sets that start well under
+ * The pace this user really gets on these sets; without results the usual one. Sets that start well under
  * what the max allows have room, so they first catch up with it: `max` is what the max is worth today.
  */
 export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: Hand, exercises: Exercise[], place: string, now: string, kg = 0, max: number | null = null): Pace {
@@ -50,7 +57,8 @@ export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: 
     return f && start ? { own: f.basis === 'own', at: (w) => { const z = at(f, addDays(now, w * 7))!; return { mid: z.mid / start.mid, hi: z.hi / start.mid }; } } : null;
   };
   const usual: Pace = { own: false, at: (w) => { const g = (TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
-  const maxPace = grow(all.find((x) => x.kind === 'max' && x.exerciseId === r.ex.id && x.key.endsWith(`|${at0}`))) ?? usual, pace = grow(s) ?? maxPace;
+  // Tests are rare and only confirm the level, so gains between them say nothing about the pace of the sets.
+  const pace = grow(s) ?? usual;
   // Without a max the first weight tells about it: it is picked as the usual share of the max for such sets.
   // One exercise has one max, so the best of its sets in the plan speaks for the others too.
   const worth = (x: PlanItem, v?: number | null) => (v && x.protocol.type !== 'test' ? (v * 100) / usualPct(x.protocol) : 0);
@@ -58,7 +66,7 @@ export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: 
   // Own results that stand still say more than the max does.
   if (!kg || !max || (pace.own && pace.at(8).mid < 1.02)) return pace;
   const room = (max * reach(r.item, progressionOf(r.item, r.ex))) / kg;
-  return { own: pace.own, at: (w) => { const p = pace.at(w), m = maxPace.at(w); return { mid: Math.max(p.mid, room * m.mid), hi: Math.max(p.hi, room * m.hi) }; } };
+  return { own: pace.own, at: (w) => { const p = pace.at(w), m = usual.at(w); return { mid: Math.max(p.mid, room * m.mid), hi: Math.max(p.hi, room * m.hi) }; } };
 }
 
 export interface Judged { verdict: 'fits' | 'fast' | 'self'; text: string; /** When the weight will probably stop. */ week?: number; /** A rule that keeps to the real pace. */ better?: Preset }

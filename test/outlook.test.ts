@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { makeItem, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
+import { makeItem, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, setMethods, setPresets } from '../src/methods.ts';
-import { ifAllGoesWell, judge, paceOf, rules, ruleText } from '../src/outlook.ts';
+import { ifAllGoesWell, judge, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
 
 const ex: Exercise = { id: 'curl', name: 'Curl', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 0.5 };
@@ -131,4 +131,12 @@ test('all sets of one exercise share its max', () => {
   const b: Block = { ...block, days: [{ id: 'd', rest: false, name: '', items: [item('a', 5, { start: { kg: { B: 40 } } }), item('b', 8, { start: { kg: { B: 30 } } })] }] };
   const r = rules(b, [ex]).list.find((x) => x.item.id === 'b')!, max = 4000 / usualPct(item('a', 5).protocol);
   assert.ok(Math.abs(30 * paceOf([], [b], b, r, 'B', [ex], 'Dom', '2026-12-28', 30).at(8).mid - (max * 1.05) / 1.3) < 0.01);
+});
+
+test('a max from another place and a slowly growing one still show the room', () => {
+  const bench = { ...ex, perLocation: true }, start = { kg: { B: 40 } }, b: Block = { ...block, days: [{ id: 'd', rest: false, name: '', items: [item('a', 5, { start })] }] };
+  const [r] = rules(b, [bench]).list, now = '2026-12-28', ws = [maxWorkout(bench, '2026-06-01', 'Krk', { B: 49 }), maxWorkout(bench, '2026-12-20', 'Krk', { B: 50 })];
+  assert.equal(placeOf(ws, bench, 'Dom'), 'Krk');
+  assert.equal(placeOf([...ws, maxWorkout(bench, '2026-01-01', 'Dom', { B: 45 })], bench, 'Dom'), 'Dom');
+  assert.ok(Math.abs(40 * paceOf(ws, [b], b, r, 'B', [bench], 'Krk', now, 40, 50).at(8).mid - 52.5 / 1.2) < 0.01);
 });
