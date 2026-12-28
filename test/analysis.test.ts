@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, methodsOf, musclesOf, roleOf, styleOf, volume, weights, withMethod } from '../src/analysis.ts';
+import { analyse, character, methodsOf, musclesOf, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
 import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
@@ -74,4 +74,11 @@ test('an exercise without weight is never pushed; progression comes from the pla
   assert.deepEqual(see(reps, machine), [true, 'progress', true, true]);
   assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'maintain', false, true], 'a filler with weight');
   assert.equal(protocolLabel(firstProtocol(by('wojnar'))), '3×Ch10');
+});
+
+test('another direction marks its own muscles, also in a saved exercise', () => {
+  const saved = { ...exercises.find((e) => e.id === 'wrist')!, main: ['Triceps'], secondary: [] };
+  assert.deepEqual(musclesOf(withDirection(saved, 'Pronacja')), { main: ['Pronatory'], secondary: ['Ramienno-promieniowy'] });
+  assert.deepEqual(musclesOf(withDirection(exercises.find((e) => e.id === 'hammer')!, 'Cup')).main, ['Zginacze nadgarstka'], 'over the default of the exercise');
+  assert.deepEqual(musclesOf(withDirection(saved, 'Inne')).main, ['Triceps']);
 });

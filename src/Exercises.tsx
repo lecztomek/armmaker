@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { Exercise } from './types.ts';
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import { fmt, isTestable, isWeighted, typesOf, uid } from './logic.ts';
-import { MUSCLES, musclesOf, type Muscle } from './analysis.ts';
+import { MUSCLES, musclesOf, withDirection, type Muscle } from './analysis.ts';
 import type { Series } from './forecast.ts';
 import { lastOf } from './goals.ts';
 import { useInsight } from './Insight.tsx';
@@ -41,7 +41,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
   return (
     <Sheet title={initial.id ? 'Ćwiczenie' : 'Nowe ćwiczenie'} onClose={onClose}>
       <Field label="Nazwa"><input value={e.name} onChange={(v) => set({ ...e, name: v.target.value })} /></Field>
-      <Field label="Kierunek siły"><select value={e.direction} onChange={(v) => set({ ...e, direction: v.target.value })}>{DIRECTIONS.map((d) => <option key={d}>{d}</option>)}</select></Field>
+      <Field label="Kierunek siły"><select value={e.direction} onChange={(v) => set(withDirection(e, v.target.value))}>{DIRECTIONS.map((d) => <option key={d}>{d}</option>)}</select></Field>
       <div className="field"><span>Mięśnie: 1. dotknięcie = główny, 2. = poboczny, 3. = brak</span>
         <div className="chips muscles">
           {MUSCLES.map((k) => {
@@ -125,7 +125,7 @@ export function Exercises() {
           <p className="muted">Co głównie ćwiczysz? Zmienisz to później w ćwiczeniu.</p>
           {halves.map(({ split: _, ...e }) => (
             <div key={e.id} className="halves"><b>{e.name}</b>
-              <div className="actions two">{BACK.map((d) => <button type="button" key={d} className={`ghost ${dirClass(d)}`} aria-label={`${e.name}: ${d}`} onClick={() => save('exercises', { ...e, direction: d })}><DirIcon d={d} small />{d}</button>)}</div>
+              <div className="actions two">{BACK.map((d) => <button type="button" key={d} className={`ghost ${dirClass(d)}`} aria-label={`${e.name}: ${d}`} onClick={() => save('exercises', withDirection(e, d))}><DirIcon d={d} small />{d}</button>)}</div>
             </div>
           ))}
         </section>

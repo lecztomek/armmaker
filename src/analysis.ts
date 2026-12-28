@@ -24,6 +24,8 @@ const BY_ID: Record<string, MuscleSet> = {
   devon: m(['Plecy', 'Ramienno-promieniowy'], ['Biceps / ramienny', 'Prostowniki nadgarstka']),
   internal: m(['Rotatory wewn.'], ['Klatka']),
 };
+/** Choosing another direction marks its muscles again; „Inne” has none of its own, so the marked ones stay. */
+export const withDirection = <T extends Pick<Exercise, 'id' | 'direction' | 'main' | 'secondary'>>(ex: T, direction: string): T => ({ ...ex, ...(BY_DIRECTION[direction] ?? musclesOf(ex)), direction });
 /** What the user marked, else a default from the exercise or its direction. */
 export function musclesOf(ex: Pick<Exercise, 'id' | 'direction' | 'main' | 'secondary'>): MuscleSet {
   if (ex.main || ex.secondary) return { main: (ex.main ?? []) as Muscle[], secondary: (ex.secondary ?? []) as Muscle[] };
