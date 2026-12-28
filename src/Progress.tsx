@@ -1,5 +1,7 @@
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, handsOf, newestFirst, plural, records, summary } from './logic.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, handsOf, newestFirst, plural, records, summary, today } from './logic.ts';
+import { testAdvice, type TestAdvice } from './advice.ts';
+import { beginTest } from './Training.tsx';
 import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
 
@@ -28,6 +30,7 @@ export function Records() {
   return (
     <main>
       <Header title="Postęp" />
+      <TestPlan />
       <h2 className="section">Maksy z testów</h2>
       {!rows.length && <p className="empty">Zrób test maksów z ekranu Trening. Starsze rekordy też tak wpiszesz: zmień datę testu na dawną.</p>}
       {rows.map((r) => (
@@ -40,6 +43,40 @@ export function Records() {
       {!blocks.length && <p className="empty">Raport pojawi się po pierwszym treningu w bloku.</p>}
       {blocks.map((b) => <button type="button" key={b.id} className="row" onClick={() => go(`raport/${b.id}`)}><span><b>{b.name}</b><small>{blockWorkouts(s.workouts, b).length} / {b.length} treningów</small></span></button>)}
     </main>
+  );
+}
+
+/** When to test which max, and what to aim for. */
+function TestPlan() {
+  const s = useStore();
+  const now = today();
+  const all = testAdvice(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises, now);
+  if (!all.length) return null;
+  const current = all.filter((a) => a.level !== 'later'), later = all.filter((a) => a.level === 'later');
+  const ready = current.filter((a) => a.from <= now);
+  const goal = (a: TestAdvice) => a.last?.targets.map((t) => `${t.hand === 'B' ? '' : `${t.hand} `}${fmt(t.last)} → ${fmt(t.target)} kg`).join(' · ');
+  // More than three maxes in one go spoils the later ones.
+  const start = (ready.some((a) => a.level === 'due') ? ready.filter((a) => a.level === 'due') : ready).slice(0, 3);
+  return (
+    <>
+      <h2 className="section">Kiedy testować maks</h2>
+      {current.map((a) => (
+        <section key={a.exercise.id} className={`card advice ${a.level}`}>
+          <span className="blockline"><b>{a.exercise.name}</b><span>{a.level === 'due' ? 'zalecany' : 'opcjonalny'}</span></span>
+          <p>{a.reason}</p>
+          {a.last && <p>Cel: <b>{goal(a)}</b></p>}
+          <p className="muted">{a.from <= now ? 'Możesz testować dziś, jesteś wypoczęty w tym kierunku' : `Najlepiej od ${fmtDate(a.from)}, po odpoczynku od tego kierunku`}</p>
+        </section>
+      ))}
+      {start.length > 0 && <button type="button" className="primary wide" onClick={() => beginTest(start.map((a) => a.exercise))}>Zacznij test ({start.length})</button>}
+      {!current.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
+      {later.length > 0 && (
+        <section className="card facts">
+          <h2>Następne testy</h2>
+          {later.map((a) => <div key={a.exercise.id}><span>{a.exercise.name}<small>{a.reason.toLowerCase()}</small></span><b>ok. {fmtDate(a.from)}</b></div>)}
+        </section>
+      )}
+    </>
   );
 }
 

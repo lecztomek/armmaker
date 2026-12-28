@@ -131,3 +131,5 @@ textarea { min-height: 80px; resize: vertical; }
   .planner .editable { cursor: grab; } .planner .item-head { cursor: default; }
   .sheet { left: auto; width: 460px; border-left: 1px solid var(--line); box-shadow: -8px 0 32px #0006; }
 }
+button.notice { text-align: left; } button.notice small { display: block; } .advice { gap: 6px; } .advice.due { border: 2px solid var(--accent); } .advice.due .blockline span { color: var(--accent); font-weight: 600; } .facts b { white-space: nowrap; }
+.facts small { display: block; }

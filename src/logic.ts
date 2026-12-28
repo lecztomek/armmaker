@@ -207,7 +207,7 @@ const topReps = (item: WorkoutItem, h: Hand) => {
   return v.length ? Math.max(...v) : null;
 };
 
-function changes(ws: Workout[], exercises: Exercise[], wanted: (i: WorkoutItem) => boolean): Change[] {
+export function changes(ws: Workout[], exercises: Exercise[], wanted: (i: WorkoutItem) => boolean): Change[] {
   const groups = new Map<string, { item: WorkoutItem; location: string }[]>();
   for (const w of [...ws].sort(newestFirst).reverse()) for (const item of w.items) {
     if (!hasResult(item) || !wanted(item)) continue;

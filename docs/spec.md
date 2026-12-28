@@ -112,3 +112,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Rozgrzewka** ustawiana w planie jako % ciężaru roboczego × powtórzenia; trening przelicza ją na kg dla każdej ręki.
 - **Dwa tryby:** realizacja treningu maksymalnie prosta i czytelna na telefonie; układanie planu może być rozbudowane, bo odbywa się głównie na komputerze.
 - **Wysyłanie planu:** blok zakodowany w samym linku (`#/import/…`); odbiorca dostaje niezależną kopię. Bez wyników, ciężarów i zdjęć.
+- **Doradca testów** (`src/advice.ts`): proponuje, który maks i kiedy sprawdzić. Priorytety bloku: początek, połowa i koniec bloku albo gdy ciężary robocze wzrosły o ≥5%; pozostałe: koniec bloku lub po 84 dniach. Minimum 28 dni między testami (14 na końcu bloku), 2 pełne dni wolnego od danego kierunku, nie w regeneracji po sparingu. Cel = ostatni maks + przyrost ciężarów roboczych (maks. 10%), co najmniej jeden skok.

@@ -4,7 +4,8 @@ import {
   blockWorkouts, daysBetween, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
-import { remove, save, useStore, type State } from './store.ts';
+import { lastTest, testAdvice } from './advice.ts';
+import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
 import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
 import { ExerciseEditor } from './Exercises.tsx';
@@ -16,6 +17,21 @@ const ago = (date: string, now: string) => {
   return d <= 0 ? 'dzisiaj' : d === 1 ? 'wczoraj' : `${d} dni temu`;
 };
 const isTest = (w: Workout) => w.kind === 'test';
+
+/** Starts a max test. It belongs to the running block or, when none runs, closes the one finished last. */
+export function beginTest(exercises: Exercise[]) {
+  const s = getState();
+  const b = s.blocks.find((x) => x.status === 'active')
+    ?? s.blocks.filter((x) => x.status === 'done').sort((a, z) => (z.finishedAt ?? '').localeCompare(a.finishedAt ?? ''))[0];
+  const w: Workout = {
+    id: uid(), kind: 'test', blockId: b?.id ?? null, blockName: b?.name ?? '', dayIndex: null, title: 'Test maksów', date: today(),
+    location: s.settings.lastLocation, startedAt: Date.now(), finishedAt: null, status: 'active',
+    items: exercises.map((ex) => makeItem({ ...TEST_PLAN, id: uid(), exerciseId: ex.id }, ex)),
+  };
+  unlockSound();
+  save('workouts', w);
+  go(`trening/${w.id}`);
+}
 
 export function Home() {
   const s = useStore();
@@ -41,16 +57,16 @@ export function Home() {
       items: day.items.flatMap((p) => { const ex = s.exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem(p, ex)] : []; }),
     });
   };
-  const startOther = (kind: 'free' | 'sparring' | 'test') => {
-    // With no block running, a test closes the one finished last.
-    const b = kind !== 'test' ? block : block ?? s.blocks.filter((x) => x.status === 'done').sort((a, z) => (z.finishedAt ?? '').localeCompare(a.finishedAt ?? ''))[0];
-    const title = { free: 'Wolny trening', sparring: 'Sparing', test: 'Test maksów' }[kind];
+  const startOther = (kind: 'free' | 'sparring') => {
+    const b = block;
+    const title = { free: 'Wolny trening', sparring: 'Sparing' }[kind];
     start({ kind, blockId: b?.id ?? null, blockName: b?.name ?? '', dayIndex: null, title, items: [], ...(kind === 'sparring' && { recoveryDays: 3, log: '' }) });
   };
 
   const idx = block ? nextDay(block.days, block.pos, last?.date ?? null, now) : -1;
   const day = block?.days[idx];
   const recovery = recoveryUntil(s.workouts, now);
+  const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
   const resting = !!recovery || !!day?.rest;
   const doneCount = block ? blockWorkouts(s.workouts, block).length : 0;
   const trainIdx = block ? nextTrainingDay(block.days, idx) : -1;
@@ -77,6 +93,7 @@ export function Home() {
           </button>
           <progress max={block.length} value={Math.min(doneCount, block.length)} aria-label="Postęp bloku" />
           {doneCount >= block.length && <p className="notice">Blok ukończony. Zrób test maksów i zakończ blok w planie.</p>}
+          {due.length > 0 && <button type="button" className="notice" onClick={() => go('postep')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
           {!day ? <><p>Ten blok nie ma jeszcze dni.</p><button type="button" className="primary" onClick={() => go(`plan/${block.id}`)}>Dodaj dni</button></> : (
             <>
               <h2>{recovery ? 'Regeneracja po sparingu' : day.rest ? 'Dziś wolne' : day.name || `Dzień ${idx + 1}`}</h2>
@@ -104,7 +121,7 @@ export function Home() {
         <button type="button" className="ghost wide" onClick={() => startOther('free')}>Wolny trening</button>
         <div className="actions two">
           <button type="button" className="ghost" onClick={() => startOther('sparring')}>Sparing</button>
-          <button type="button" className="ghost" onClick={() => startOther('test')}>Test maksów</button>
+          <button type="button" className="ghost" onClick={() => beginTest([])}>Test maksów</button>
         </div>
       </section>
       {choosing && block && (
@@ -411,10 +428,12 @@ function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; 
   );
   if (item.protocol.type === 'test') {
     const own = lastTrained(s.workouts, w, (i) => i.exerciseId === item.exerciseId);
+    const goal = ex && lastTest(s.workouts.filter((x) => x.id !== w.id && x.date <= w.date), ex, s.exercises);
     const dir = ex && lastTrained(s.workouts, w, (i) => i.exerciseId !== ex.id && s.exercises.find((e) => e.id === i.exerciseId)?.direction === ex.direction);
     return (
       <div className="context">
         {same ? line('Poprzedni test', same) : <p className="prev"><span>Pierwszy test tego ćwiczenia{ex?.perLocation && ` (${w.location})`}</span></p>}
+        {goal && <p className="prev"><span>Cel na dziś</span>{goal.targets.map((t) => `${t.hand === 'B' ? '' : `${t.hand} `}${fmt(t.target)} kg`).join(' · ')}</p>}
         {own && line(`Trening ${protocolLabel(own.item.protocol)}`, own)}
         {dir && line(ex.direction, dir, dir.item.name)}
       </div>
