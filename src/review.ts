@@ -61,6 +61,11 @@ export function setMarks(i: WorkoutItem, planned = i.protocol.sets): SetMark[] {
   const did = i.sets.filter((x) => x.done && !i.skipped).map((x): SetMark => (!target || handsOf(i.twoHanded).every((h) => (x.r[h] ?? 0) >= target) ? 'hit' : 'short'));
   return [...did, ...Array.from({ length: Math.max(0, planned - did.length) }, (): SetMark => 'none')];
 }
+/** Minutes from the start to the end; none when written down later, opened by mistake or left open. */
+export function minutesOf(w: Workout): number | null {
+  const min = !w.past && w.finishedAt ? Math.round((w.finishedAt - w.startedAt) / 60000) : 0;
+  return min >= 5 && min <= 240 ? min : null;
+}
 /** How the last training went: how much of it was done and each exercise against the time before. */
 export function lastTraining(w: Workout, ws: Workout[], exercises: Exercise[]): LastTraining {
   const old = ws.filter((x) => x.id !== w.id && x.status === 'done' && newestFirst(w, x) < 0).sort(newestFirst), a = adherence([w]);
@@ -79,6 +84,5 @@ export function lastTraining(w: Workout, ws: Workout[], exercises: Exercise[]): 
   const [word, grade]: [string, LastTraining['grade']] = w.kind === 'test' ? ['Test maksów', 'flat'] : rows.some((r) => r.pain) ? ['Trening z bólem', 'down']
     : a.planned > 0 && a.done / a.planned < 0.8 ? ['Trening niepełny', 'down'] : up > down ? ['Weszło lepiej niż poprzednio', 'up'] : down > up ? ['Weszło słabiej niż poprzednio', 'down']
       : up + count('flat') > 0 ? ['Weszło tak jak poprzednio', 'flat'] : ['Trening zrobiony', 'flat'];
-  const min = !w.past && w.finishedAt ? Math.round((w.finishedAt - w.startedAt) / 60000) : 0;
-  return { word, grade, done: a.planned ? a.done : rows.length && w.items.reduce((n, i) => n + (i.skipped ? 0 : i.sets.filter((x) => x.done).length), 0), planned: a.planned, minutes: min >= 5 && min <= 240 ? min : null, rows };
+  return { word, grade, done: a.planned ? a.done : rows.length && w.items.reduce((n, i) => n + (i.skipped ? 0 : i.sets.filter((x) => x.done).length), 0), planned: a.planned, minutes: minutesOf(w), rows };
 }
