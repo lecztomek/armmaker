@@ -22,32 +22,32 @@ const trained = (date: string, day: number, kg: number): Workout => {
 const get = (ws: Workout[], now: string, id: string, b = block) => testAdvice(ws, b, exercises, now).find((a) => a.exercise.id === id);
 
 test('priorities without any max are proposed with a lift from the block', () => {
-  const a = testAdvice([tested('pronMax', '2025-12-30', 36, 32)], block, exercises, '2026-01-01');
+  const a = testAdvice([tested('pronMax', '2025-12-30', 50, 45)], block, exercises, '2026-01-01');
   assert.deepEqual(a.filter((x) => x.level === 'due').map((x) => x.exercise.id).sort(), ['devon', 'wrist']);
 });
 
 test('a fresh baseline waits for the middle of the block, an old one is due', () => {
-  const fresh = get([tested('pronMax', '2025-12-30', 36, 32), trained('2026-01-01', 1, 30)], '2026-01-02', 'pronMax')!;
+  const fresh = get([tested('pronMax', '2025-12-30', 50, 45), trained('2026-01-01', 1, 30)], '2026-01-02', 'pronMax')!;
   assert.equal(fresh.level, 'later');
   assert.equal(fresh.from, addDays('2026-01-02', Math.ceil((17 / 4) * 6)));
-  assert.equal(get([tested('pronMax', '2025-10-01', 36, 32), trained('2026-01-01', 1, 30)], '2026-01-02', 'pronMax')!.level, 'due');
+  assert.equal(get([tested('pronMax', '2025-10-01', 50, 45), trained('2026-01-01', 1, 30)], '2026-01-02', 'pronMax')!.level, 'due');
 });
 
 test('higher working weights raise the goal; rest and sparring move the date', () => {
-  const ws = [tested('pronMax', '2025-12-30', 36, 32), trained('2026-01-01', 0, 20), trained('2026-02-01', 0, 21.4)];
+  const ws = [tested('pronMax', '2025-12-30', 50, 45), trained('2026-01-01', 0, 20), trained('2026-02-01', 0, 21.4)];
   const a = get(ws, '2026-02-02', 'pronMax')!;
   assert.equal(a.level, 'optional');
   assert.equal(a.from, '2026-02-04', 'two full days off');
-  assert.deepEqual(a.last!.targets, [{ hand: 'P', last: 36, target: 38.5 }, { hand: 'L', last: 32, target: 34 }]);
+  assert.deepEqual(a.last!.targets, [{ hand: 'P', last: 50, target: 53 }, { hand: 'L', last: 45, target: 48 }]);
   const sparring: Workout = { ...trained('2026-02-02', 0, 1), kind: 'sparring', items: [], recoveryDays: 4 };
   assert.equal(get([...ws, sparring], '2026-02-02', 'pronMax')!.from, '2026-02-07');
 });
 
 test('end of block: priorities are due, others optional, just tested ones are left alone', () => {
   const short = { ...block, length: 2 };
-  const ws = [tested('pronMax', '2025-12-30', 36, 32), tested('sideMax', '2025-12-30', 35, 32), trained('2026-01-01', 1, 30), trained('2026-01-20', 1, 30)];
+  const ws = [tested('pronMax', '2025-12-30', 50, 45), tested('sideMax', '2025-12-30', 48, 44), trained('2026-01-01', 1, 30), trained('2026-01-20', 1, 30)];
   assert.equal(get(ws, '2026-01-25', 'pronMax', short)!.level, 'due');
   assert.equal(get(ws, '2026-01-25', 'sideMax', short)!.level, 'optional');
-  assert.deepEqual(get(ws, '2026-01-25', 'pronMax', short)!.last!.targets.map((t) => t.target), [36.5, 32.5]);
-  assert.equal(get([...ws, tested('pronMax', '2026-01-24', 38, 33)], '2026-01-25', 'pronMax', short)!.level, 'later');
+  assert.deepEqual(get(ws, '2026-01-25', 'pronMax', short)!.last!.targets.map((t) => t.target), [50.5, 45.5]);
+  assert.equal(get([...ws, tested('pronMax', '2026-01-24', 52, 46)], '2026-01-25', 'pronMax', short)!.level, 'later');
 });

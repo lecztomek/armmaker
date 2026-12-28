@@ -55,61 +55,87 @@ export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], no
 }
 
 export interface FPoint { date: string; mid: number; lo: number; hi: number }
-export interface Forecast { hand: Hand; basis: 'own' | 'typical'; points: FPoint[] }
+/** What the pace comes from: this exercise's own results, the user's other exercises, or a typical value. */
+export type Basis = 'own' | 'others' | 'typical';
+export interface Gain { from: string; to: string; kg: number; weeks: number }
+export interface Forecast { hand: Hand; basis: Basis; points: FPoint[]; /** The logarithmic curve through past results. */ curve: { date: string; v: number }[]; gains: Gain[] }
 /** Assumed gain over the first 8 weeks of focus when there is no own trend yet. */
 export const TYPICAL_GAIN = 0.05;
 /** No forecast promises more than this per 8 weeks, whatever the first jumps looked like. */
 const GAIN_CAP = 0.1;
 const HORIZON = 240;
+/** Shown at least this far ahead, also when the plans end sooner. */
+const AHEAD = 84;
+/** A result this many days old counts half as much for the pace. */
+const HALF_LIFE = 180;
+const TYPICAL_SLOPE = TYPICAL_GAIN / Math.log(9);
 
-/**
- * Logarithmic progress, y = a + b·ln(1 + weeks), where the clock only runs while the direction is
- * being developed. In blocks that merely maintain it the line stays flat.
- */
-export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number } | null): Forecast | null {
-  const pts = s.points.filter((p) => p.kg[hand] != null).map((p) => ({ date: p.date, y: p.kg[hand]! }));
-  const tested = pts.at(-1);
-  // Working sets since the last test move the starting point.
-  if (tested && est && est.date > tested.date) pts.push(est);
-  const last = pts.at(-1), end = plan.at(-1)?.to;
-  if (!last || !end || end <= now) return null;
-  const stage = (d: string) => plan.find((p) => d >= p.from && d <= p.to);
-  /** Days outside known blocks count only between results; later nothing suggests training. */
-  const runs = (d: string) => { const p = stage(d); return p ? p.focus(s.direction) === 'progress' : d <= last.date; };
-  const until = addDays(now, Math.min(HORIZON, daysBetween(now, end)));
-
-  // Focused weeks elapsed at each date since the first result of the recent half-year.
-  const recent = pts.filter((p) => daysBetween(p.date, last.date) <= 180), clock = new Map<string, number>();
+const marks = (s: Series, hand: Hand) => s.points.filter((p) => p.kg[hand] != null).map((p) => ({ date: p.date, y: p.kg[hand]! })).slice(-60);
+/** Weeks of developing the direction, day by day. Outside known plans it runs between results and in the future, not from the last result until now. */
+function clockOf(s: Series, plan: Phase[], from: string, until: string, last = until, now = until): Map<string, number> {
+  const clock = new Map<string, number>();
   let days = 0;
-  for (let d = recent[0].date; d <= until; d = addDays(d, 1)) {
-    if (d > recent[0].date && runs(d)) days++;
+  for (let d = from; d <= until; d = addDays(d, 1)) {
+    const p = plan.find((q) => d >= q.from && d <= q.to);
+    if (d > from && (p ? p.focus(s.direction) === 'progress' : d <= last || d > now)) days++;
     clock.set(d, days / 7);
   }
-  const x = (d: string) => Math.log(1 + clock.get(d)!);
-  const enough = clock.get(last.date)! >= 2 && recent.length >= (s.kind === 'max' ? 2 : 3);
-  let b = 0;
-  if (enough) {
-    const mx = recent.reduce((a, p) => a + x(p.date), 0) / recent.length, my = recent.reduce((a, p) => a + p.y, 0) / recent.length;
-    const sxx = recent.reduce((a, p) => a + (x(p.date) - mx) ** 2, 0);
-    b = sxx ? Math.max(0, recent.reduce((a, p) => a + (x(p.date) - mx) * (p.y - my), 0) / sxx) : 0;
-  }
-  const w0 = clock.get(last.date)!;
-  const gain = (d: string) => {
-    const w = clock.get(d)! - w0;
-    const g = enough ? b * (Math.log(1 + w0 + w) - Math.log(1 + w0)) : (TYPICAL_GAIN * last.y * Math.log(1 + w)) / Math.log(9);
-    return Math.min(g, last.y * GAIN_CAP * (w / 8));
-  };
-  const points: FPoint[] = tested && tested !== last ? [{ date: tested.date, mid: tested.y, lo: tested.y, hi: tested.y }] : [];
+  return clock;
+}
+/** Least squares for y = a + b·ln(1 + weeks), newer results weighing more. */
+function fit(pts: { date: string; y: number }[], clock: Map<string, number>): { a: number; b: number } | null {
+  const last = pts.at(-1)!, w = pts.map((p) => 0.5 ** (daysBetween(p.date, last.date) / HALF_LIFE)), x = pts.map((p) => Math.log(1 + clock.get(p.date)!)), sum = w.reduce((n, v) => n + v, 0);
+  const mx = w.reduce((n, v, i) => n + v * x[i], 0) / sum, my = w.reduce((n, v, i) => n + v * pts[i].y, 0) / sum;
+  const sxx = w.reduce((n, v, i) => n + v * (x[i] - mx) ** 2, 0);
+  if (sxx < 1e-6) return null;
+  const b = w.reduce((n, v, i) => n + v * (x[i] - mx) * (pts[i].y - my), 0) / sxx;
+  return { a: my - b * mx, b };
+}
+const enoughFor = (s: Series, n: number, weeks: number) => weeks >= 2 && n >= (s.kind === 'max' ? 2 : 3);
+
+/** How fast the user gains in general: the middle slope of their other exercises, as a part of the weight. */
+export function ownSlope(all: Series[], s: Series, plan: Phase[]): number | null {
+  const slopes = all.filter((x) => x.key !== s.key && x.kind === s.kind).flatMap((x) => x.hands.flatMap((h) => {
+    const pts = marks(x, h), last = pts.at(-1);
+    if (!last) return [];
+    const clock = clockOf(x, plan, pts[0].date, last.date), f = enoughFor(x, pts.length, clock.get(last.date)!) ? fit(pts, clock) : null;
+    return f ? [Math.max(0, f.b) / last.y] : [];
+  })).sort((a, b) => a - b);
+  return slopes.length ? slopes[Math.floor(slopes.length / 2)] : null;
+}
+
+/**
+ * Logarithmic progress, y = a + b·ln(1 + weeks). The pace b comes from past results; the fewer gains there are,
+ * the more it leans on the user's other exercises or, without them, on a typical pace. The clock runs only while
+ * the direction is being developed, so in plans that merely maintain it the line stays flat.
+ */
+export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number } | null, others?: number | null): Forecast | null {
+  const pts = marks(s, hand), tested = pts.at(-1);
+  if (!tested) return null;
+  const end = plan.at(-1)?.to ?? now, until = addDays(now, Math.min(HORIZON, Math.max(AHEAD, daysBetween(now, end))));
+  // Working sets since the last test move the starting point; the pace itself comes from the results.
+  const last = est && est.date > tested.date ? est : tested, basisPts = pts.length < 2 && last !== tested ? [tested, last] : pts;
+  const clock = clockOf(s, plan, pts[0].date, until, last.date, now), ref = basisPts.at(-1)!;
+  const own = enoughFor(s, basisPts.length, clock.get(ref.date)!) ? fit(basisPts, clock) : null;
+  const usual = (others ?? TYPICAL_SLOPE) * last.y, n = s.kind === 'max' ? basisPts.length - 1 : (basisPts.length - 1) / 3;
+  const b = Math.max(0, own ? (own.b * n + usual) / (n + 1) : usual);
+
+  // Without an own curve the start of the clock is unknown, so the pace begins like in a new block of training.
+  const w0 = clock.get(last.date)!, base = own ? w0 : 0;
+  const gain = (d: string) => { const w = clock.get(d)! - w0; return Math.min(b * Math.log((1 + base + w) / (1 + base)), last.y * GAIN_CAP * (w / 8)); };
+  const points: FPoint[] = tested !== last ? [{ date: tested.date, mid: tested.y, lo: tested.y, hi: tested.y }] : [];
   const unsure = tested !== last ? 0.02 : 0;
   points.push({ date: last.date, mid: last.y, lo: last.y * (1 - unsure), hi: last.y * (1 + unsure) });
-  const add = (d: string) => {
+  // Weekly, plus plan borders so that every change of direction is visible.
+  const stops = new Set(plan.flatMap((p) => [p.from, p.to]));
+  for (let d = addDays(last.date, 1), k = 1; d <= until; d = addDays(d, 1), k++) if (k % 7 === 0 || stops.has(d) || d === until) {
     const g = gain(d), noise = last.y * Math.min(0.05, unsure + 0.01 * Math.sqrt(daysBetween(last.date, d) / 7));
     points.push({ date: d, mid: last.y + g, lo: last.y + g * 0.5 - noise, hi: last.y + g * 1.5 + noise });
-  };
-  // Weekly, plus block borders so that every change of direction is visible.
-  const stops = new Set(plan.flatMap((p) => [p.from, p.to]));
-  for (let d = addDays(last.date, 1), n = 1; d <= until; d = addDays(d, 1), n++) if (n % 7 === 0 || stops.has(d) || d === until) add(d);
-  return points.length > 1 ? { hand, basis: enough ? 'own' : 'typical', points } : null;
+  }
+  const curve: Forecast['curve'] = [];
+  if (own && pts.length > 2) for (let d = pts[0].date, k = 0; d <= tested.date; d = addDays(d, 1), k++) if (k % 7 === 0 || d === tested.date) curve.push({ date: d, v: own.a + own.b * Math.log(1 + clock.get(d)!) });
+  const gains = pts.slice(1).map((p, i) => ({ from: pts[i].date, to: p.date, kg: p.y - pts[i].y, weeks: daysBetween(pts[i].date, p.date) / 7 }));
+  return points.length > 1 ? { hand, basis: own ? 'own' : others != null ? 'others' : 'typical', points, curve, gains } : null;
 }
 
 /** Interpolated forecast at a date. */

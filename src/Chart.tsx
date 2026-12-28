@@ -22,7 +22,7 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
   const from = addDays(first, -3), to = addDays(end, 3), span = Math.max(1, daysBetween(from, to));
   const actual = series.points.flatMap((p) => series.hands.flatMap((h) => p.kg[h] ?? []));
   const top = Math.max(...actual, ...forecasts.flatMap((f) => f.points.map((p) => p.hi)));
-  const low = Math.min(...actual, ...forecasts.flatMap((f) => f.points.map((p) => p.lo)));
+  const low = Math.min(...actual, ...forecasts.flatMap((f) => [...f.points.map((p) => p.lo), ...f.curve.map((p) => p.v)]));
   // A goal far above would flatten the lines: then it is only named in the text below.
   const near = series.hands.filter((h) => goals[h] && goals[h]! <= top * 1.12 && goals[h]! >= low);
   const hi0 = Math.max(top, ...near.map((h) => goals[h]!)), pad = Math.max(0.5, (hi0 - low) * 0.08), lo = low - pad, hi = hi0 + pad;
@@ -69,6 +69,7 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
         {near.map((h) => <g key={h}><line x1={L} x2={W - R} y1={y(goals[h]!)} y2={y(goals[h]!)} className="goal" /><text x={L + 4} y={y(goals[h]!) - 4}>cel {h === 'B' ? '' : h} {fmt(goals[h])}</text></g>)}
         {forecasts.length > 0 && now > first && <line x1={x(now)} x2={x(now)} y1={T} y2={H - B} className="now" />}
         {forecasts.map((f) => <path key={f.hand} className={`range ${f.hand}`} d={`${line(f.points.map((p) => ({ d: p.date, v: p.hi })))}${line([...f.points].reverse().map((p) => ({ d: p.date, v: p.lo }))).replace('M', 'L')}Z`} />)}
+        {forecasts.filter((f) => f.curve.length).map((f) => <path key={f.hand} className={`line fit ${f.hand}`} d={line(f.curve.map((p) => ({ d: p.date, v: p.v })))} />)}
         {forecasts.map((f) => <path key={f.hand} className={`line dashed ${f.hand}`} d={line(f.points.map((p) => ({ d: p.date, v: p.mid })))} />)}
         {series.hands.map((h) => {
           const pts = series.points.filter((p) => p.kg[h] != null).map((p) => ({ d: p.date, v: p.kg[h]! }));
@@ -80,6 +81,7 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
       <figcaption className="legend">
         {series.hands.map((h) => <span key={h}><i className={`key ${h}`} />{NAME[h]}</span>)}
         {forecasts.length > 0 && <span><i className="key dash" />prognoza i jej zakres</span>}
+        {forecasts.some((f) => f.curve.length) && <span>blada linia: dopasowana krzywa</span>}
         {plan.length > 0 && <span>★ plan rozwija ten kierunek</span>}
       </figcaption>
     </figure>
