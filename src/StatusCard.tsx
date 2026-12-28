@@ -22,8 +22,8 @@ export function StatusCard() {
   const judged = st.lifts.filter((l) => l.trend !== 'wait'), wait = st.lifts.filter((l) => l.trend === 'wait');
   return (
     <div className="column">
-      <h2 className="section">Jak idzie</h2>
       <section className="card status">
+        <h2>Jak idzie</h2>
         <div className={`verdict ${st.verdict}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{counts(st)}</small></span></div>
         {st.notes.length > 0 && <ul>{st.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {group('Na progres', judged.filter((l) => l.role === 'progress'))}

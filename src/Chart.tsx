@@ -53,13 +53,13 @@ export function ProgressChart({ series, forecasts, plan, goals, now, height = 25
 
   return (
     <figure className="chart" ref={box}>
-      <div className="readout" aria-live="polite">
+      {!compact && <div className="readout" aria-live="polite">
         <span>{fmtDate(shown)}{future && ' · prognoza'}{stage && ` · ${stage.name}`}</span>
         <div>{series.hands.map((h) => {
           const f = forecasts.find((q) => q.hand === h), p = future && f ? at(f, shown) : null, v = future ? p?.mid : real?.kg[h];
           return <span key={h}><i className={`key ${h}`} />{v == null ? '–' : <b>{future ? one(v) : fmt(v)} kg</b>} {NAME[h]}{p && <small> {one(p.lo)}–{one(p.hi)}</small>}</span>;
         })}</div>
-      </div>
+      </div>}
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${series.name}: wykres wyników i prognozy, dane w tabeli poniżej`} onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => e.pointerType === 'mouse' && setPicked(null)}>
         <defs>{plan.map((p) => <clipPath key={p.id} id={`c-${uid}-${p.id}`}><rect x={Math.max(L, x(p.from))} y="0" width={Math.max(0, Math.min(W - R, x(p.to)) - Math.max(L, x(p.from)) - 3)} height={T} /></clipPath>)}</defs>
         {plan.filter((p) => p.to >= from && p.from <= to).map((p) => {

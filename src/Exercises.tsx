@@ -114,9 +114,8 @@ export function Exercises() {
   const halves = exercises.filter((e) => e.split && !e.archived);
   return (
     <main className="broad">
-      <Header title="Baza ćwiczeń" />
-      <div className="base"><aside>
-      <button type="button" className="primary wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
+      <Header title="Baza ćwiczeń"><button type="button" className="primary" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button></Header>
+      <div className="base"><aside className="card">
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
       {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} className={dirClass(d)} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}><DirIcon d={d} /><span>{d}</span><small>{shown.filter((e) => e.direction === d).length}</small></button>)}</div>}
@@ -136,6 +135,7 @@ export function Exercises() {
         <button type="button" key={e.id} className="row exrow" onClick={() => setEdit(e)}>
           <Thumb ex={e} />
           <span><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test rekordu', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
+          <small className="exmuscles">{musclesOf(e).main.join(', ')}</small>
           <Mini all={series.filter((x) => x.exerciseId === e.id)} />
         </button>
       )} />

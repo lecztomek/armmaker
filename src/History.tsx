@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Hand, Workout, WorkoutItem } from './types.ts';
-import { dirClass, DirIcon } from './Dir.tsx';
+import { DirIcon } from './Dir.tsx';
 import { EFFORT, fmt, fmtDate, handsOf, handSummary, newestFirst, plural, protocolLabel, summary, topValue, variantKey, warmText } from './logic.ts';
 import { PastSheet } from './Training.tsx';
 import { useStore } from './store.ts';
@@ -43,9 +43,8 @@ export function History() {
   })}{d != null && <em className={d > 0 ? 'up' : 'down'}> {d > 0 ? '▲' : '▼'}{fmt(Math.abs(d))}</em>}</>; };
   return (
     <main className="broad">
-      <Header title="Historia" />
+      <Header title="Historia"><button type="button" className="primary" onClick={() => setAdding(true)}>+ Dopisz trening</button></Header>
       <div className="histbar">
-        <button type="button" className="primary" onClick={() => setAdding(true)}>+ Dopisz trening</button>
         {used.length > 1 && <select aria-label="Pokaż ćwiczenie" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Wszystkie ćwiczenia</option>{used.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}
         {kinds.length > 2 && <Chips label="Rodzaj" options={kinds} value={kind} onChange={setKind} />}
       </div>
@@ -59,9 +58,9 @@ export function History() {
             <colgroup><col className="c-name" />{wide && <col className="c-type" />}<col className="c-hand" /><col className="c-hand" />{wide && <><col className="c-warm" /><col className="c-feel" /></>}</colgroup>
             <thead><tr><th>Ćwiczenie</th>{wide && <th>Serie</th>}<th>Prawa</th><th>Lewa</th>{wide && <><th>Rozgrzewka</th><th>Jak poszło</th></>}</tr></thead>
             {ws.map((w) => {
-              const items = w.items.filter((i) => !only || i.exerciseId === only), first = w.items.find((i) => !i.skipped) ?? w.items[0];
+              const items = w.items.filter((i) => !only || i.exerciseId === only);
               return (
-                <tbody key={w.id} className={first ? dirClass(dirOf(first.exerciseId)) : 'dir8'}>
+                <tbody key={w.id}>
                   <tr className="session"><td colSpan={span}><button type="button" className="history" onClick={() => go(`trening/${w.id}`)}>
                     <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii')].filter(Boolean).join(' · ')}</small></span><i aria-hidden="true">›</i>
                   </button></td></tr>

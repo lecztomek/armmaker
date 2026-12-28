@@ -92,6 +92,10 @@ export function Header({ title, back, children }: { title: string; back?: string
     </header>
   );
 }
+/** The heading of every card: title on the left, a note or the way to the whole screen on the right. */
+export function Head({ title, note, to }: { title: string; note?: string; to?: string }) {
+  return <div className="head"><h2>{title}</h2>{note && <small>{note}</small>}{to != null && <button type="button" aria-label={`${title}: więcej`} onClick={() => go(to)}>Więcej ›</button>}</div>;
+}
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     document.body.style.overflow = 'hidden';

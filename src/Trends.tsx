@@ -32,8 +32,8 @@ export function Trends({ pick }: { pick?: string }) {
 
   return (
     <div className="column">
-      <h2 className="section">Wykres i prognoza</h2>
       <section className="card">
+        <h2>Wykres i prognoza</h2>
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
           <optgroup label="Maksy">{group('max')}</optgroup><optgroup label="Ciężary robocze">{group('work')}</optgroup>
         </select>

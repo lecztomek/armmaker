@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
-import { dirClass, Thumb } from './Dir.tsx';
+import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { AHEAD, forecast, ownSlope, type Forecast, type Series } from './forecast.ts';
 import { goalView, lastOf, maxSeries, realistic, weeksTo, withGoals, type GoalState, type GoalView } from './goals.ts';
 import { estimateMax } from './insight.ts';
 import { useInsight } from './Insight.tsx';
-import { addDays, fmt, fmtDate, handsOf, plural } from './logic.ts';
+import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
 import { Field, Header, NumInput, Sheet } from './ui.tsx';
@@ -35,12 +35,11 @@ export function useGoals() {
 export const MaxChart = ({ ex, m, f, plan, now, height = 190 }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number }) =>
   <ProgressChart compact height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
 
-export const GoalsScreen = () => <main className="broad"><Header title="Cele" /><Goals /></main>;
-function Goals() {
+export function GoalsScreen() {
   const { s, now, plan, look, views } = useGoals();
   const [picking, setPicking] = useState(false), [editing, setEditing] = useState<string | null>(null);
   const done = s.exercises.flatMap((ex) => (ex.goalInfo?.done ?? []).map((d) => ({ ...d, name: ex.name }))).sort((a, b) => b.date.localeCompare(a.date));
-  const open = views.filter((v) => v.state !== 'reached'), active = s.blocks.find((b) => b.status === 'active'), phase = plan.find((p) => p.id === active?.id), edited = s.exercises.find((e) => e.id === editing);
+  const active = s.blocks.find((b) => b.status === 'active'), phase = plan.find((p) => p.id === active?.id), edited = s.exercises.find((e) => e.id === editing);
   /** An achieved goal goes to the list below and makes room for a higher one. */
   const next = (v: GoalView) => {
     const date = v.hands.map((h) => h.reached!).sort().at(-1)!;
@@ -48,14 +47,13 @@ function Goals() {
     setEditing(v.exercise.id);
   };
   return (
-    <>
-      <button type="button" className="primary wide" onClick={() => setPicking(true)}>+ Nowy cel</button>
+    <main className="broad">
+      <Header title="Cele"><button type="button" className="primary" onClick={() => setPicking(true)}>+ Nowy cel</button></Header>
       {!views.length && <p className="empty">Ustaw cel: jaki maks i do kiedy. Zobaczysz, ile już zrobione i czy zdążysz.</p>}
-      {open.length > 1 && <p className="muted">{plural(open.length, 'cel', 'cele', 'celów')} w trakcie{open.some((v) => v.state === 'onTrack') && `, na dobrej drodze: ${open.filter((v) => v.state === 'onTrack').length}`}</p>}
       <div className="aimgrid">{views.map((v) => {
         const { m, f } = look(v.exercise), [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
         return (
-          <section key={v.exercise.id} className={`card aim toned ${dirClass(v.exercise.direction)}`}>
+          <section key={v.exercise.id} className="card aim">
             <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
             <div className="aimbody"><div className="column">
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
@@ -77,7 +75,7 @@ function Goals() {
       {done.length > 0 && <section className="card facts"><h2>Osiągnięte cele</h2>{done.map((d, i) => <div key={i}><span>{d.name}<small>{fmtDate(d.date)}</small></span><b>{perHand(d.kg)} kg</b></div>)}</section>}
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setEditing(ex.id); }} />}
       {edited && <GoalForm ex={edited} {...look(edited)} now={now} onClose={() => setEditing(null)} />}
-    </>
+    </main>
   );
 }
 

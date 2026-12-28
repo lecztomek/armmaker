@@ -52,7 +52,7 @@ export function Plan() {
   };
   return (
     <main className="broad">
-      <Header title="Plany" />
+      <Header title="Plany"><button type="button" className="primary" onClick={add}>+ Nowy plan</button></Header>
       {!blocks.length && (
         <section className="card">
           <h2>Ułóż swój plan</h2>
@@ -78,7 +78,6 @@ export function Plan() {
           </div>
         </section>
       ))}
-      <button type="button" className="ghost wide" onClick={add}>+ Nowy plan</button>
     </main>
   );
 }

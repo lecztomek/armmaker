@@ -1,5 +1,5 @@
 import type { Block, Exercise } from './types.ts';
-import { dirClass, DirIcon } from './Dir.tsx';
+import { DirIcon } from './Dir.tsx';
 import { character, roleOf, STYLE_NAME, total, volume, type Style } from './analysis.ts';
 import { chosen } from './focus.ts';
 import { fmt } from './logic.ts';
@@ -7,7 +7,7 @@ import { SplitBar } from './PlanTable.tsx';
 import { useRating } from './RatingCard.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
-const HEAD: Record<string, string> = { siłowo: 'Siła', 'na masę': 'Masa', 'lekko / wytrzymałość': 'Wytrzymałość', mieszanie: 'Mieszany' };
+const HEAD: Record<string, string> = { siłowo: 'głównie siła', 'na masę': 'głównie masa', 'lekko / wytrzymałość': 'głównie wytrzymałość', mieszanie: 'siła i masa razem' };
 
 /** What a plan is about, without reading it: directions, strength or mass, how much and on which days. */
 export function PlanBrief({ block, exercises }: { block: Block; exercises: Exercise[] }) {
@@ -21,26 +21,26 @@ export function PlanBrief({ block, exercises }: { block: Block; exercises: Exerc
   const minutes = days.filter((d) => d.length).map((d) => volume(d, exercises).minutes), kind = character(v.split);
   return (
     <div className="brief">
-      <div className="briefmain">
-        <small>Skupia się na</small>
-        {focus.length ? <div className="focusrow">{focus.map((d) => <span key={d} className={dirClass(d)}><DirIcon d={d} /><b>{d}</b></span>)}</div> : <p className="muted">Nie wybrano kierunków. Zaznacz je w planie.</p>}
-        <div className="briefkind"><small>Rodzaj pracy</small><b>{HEAD[kind] ?? kind}</b><SplitBar split={v.split} />
-          <span className="legend">{(['strength', 'mass', 'endurance'] as Style[]).filter((k) => v.split[k]).map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]} {Math.round((v.split[k] / sum) * 100)}%</span>)}</span></div>
-        <dl className="figures">
-          <div><dd>{one(minutes.length * week)}</dd><dt>treningu / tydz.</dt></div>
-          <div><dd>{Math.round(sum * week)}</dd><dt>serii / tydz.</dt></div>
-          <div><dd>{Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length)}</dd><dt>min / trening</dt></div>
-          {score != null && <div className={score >= 8.5 ? 'up' : score >= 5 ? 'warnish' : 'down'}><dd>{fmt(score)}</dd><dt>ocena / 10</dt></div>}
-        </dl>
+      <div className="briefcol">
+        <h3>Kierunki, serie na tydzień</h3>
+        <div className="briefbars">{bars.map(([d, n]) => <div key={d} className={focus.includes(d) ? 'chosen' : ''}><DirIcon d={d} small /><span>{d}</span><span className="track"><i style={{ width: `${(n / top) * 100}%` }} /></span><b>{one(n)}</b></div>)}</div>
+        <small>{focus.length ? 'Różowe: na tym skupia się plan.' : 'Nie wybrano, na czym skupia się plan.'}</small>
       </div>
-      <div className="briefbars">
-        <small>Serie na tydzień według kierunku</small>
-        {bars.map(([d, n]) => <div key={d} className={dirClass(d)}><DirIcon d={d} small /><span>{d}{focus.includes(d) && ' ★'}</span><span className="track"><i style={{ width: `${(n / top) * 100}%` }} /></span><b>{one(n)}</b></div>)}
+      <div className="briefcol">
+        <h3>Rodzaj pracy: {HEAD[kind] ?? kind}</h3>
+        <SplitBar split={v.split} />
+        <span className="legend">{(['strength', 'mass', 'endurance'] as Style[]).filter((k) => v.split[k]).map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]} {Math.round((v.split[k] / sum) * 100)}%</span>)}</span>
+        <div className="lines">
+          <div><span>Treningi w tygodniu</span><b>{one(minutes.length * week)}</b></div>
+          <div><span>Serie w tygodniu</span><b>{Math.round(sum * week)}</b></div>
+          <div><span>Średni trening</span><b>{Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length)} min</b></div>
+          {score != null && <div><span>Ocena planu</span><b>{fmt(score)} / 10</b></div>}
+        </div>
       </div>
-      <ol className="cycle" aria-label="Dni cyklu">
-        {block.days.map((d, i) => { const list = d.rest ? [] : [...new Set(d.items.map((x) => direction(x.exerciseId)))]; return (
-          <li key={d.id} className={list.length ? dirClass(list[0]) : 'off'}><small>{i + 1}</small><b>{d.rest ? 'wolne' : d.name || 'Trening'}</b><span>{list.map((x) => <DirIcon key={x} d={x} small />)}</span></li>); })}
-      </ol>
+      <div className="briefcol">
+        <h3>Dni cyklu</h3>
+        <ol className="cycle">{block.days.map((d, i) => <li key={d.id} className={d.rest ? 'off' : ''}><small>{i + 1}</small><span>{d.rest ? 'wolne' : d.name || 'Trening'}</span><span className="dirset">{!d.rest && [...new Set(d.items.map((x) => direction(x.exerciseId)))].map((x) => <DirIcon key={x} d={x} small />)}</span></li>)}</ol>
+      </div>
     </div>
   );
 }
