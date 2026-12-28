@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
 import { makeItem, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, setMethods, setPresets } from '../src/methods.ts';
-import { ifAllGoesWell, judge, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
+import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
 
 const ex: Exercise = { id: 'curl', name: 'Curl', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 0.5 };
@@ -149,4 +149,15 @@ test('the numbers behind a forecast add up', () => {
   assert.equal(high.byRoom, false);
   assert.ok(Math.abs(high.then - 42 * (1 + high.grows)) < 1e-9);
   assert.equal(look(30, null).guess, 'start');
+});
+
+test('the likely weight grows session by session', () => {
+  const [r] = rules(block, [ex]).list, rule: Progression = { ...g, pct: 2.5, step: 0.5 };
+  const run = (kg: number, max: number | null, weeks: number, perWeek = 1) => { const p = paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28', kg, max); return { ...likely(kg, r.item, rule, ex, perWeek, weeks, p), all: ifAllGoesWell(kg, r.item, rule, ex, perWeek, weeks), hi: kg * p.at(weeks).hi }; };
+  const tight = run(40, 48, 8), roomy = run(30, 48, 8);
+  assert.ok(tight.kg > 42 && tight.kg < tight.hi && tight.kg < tight.all, String(tight.kg));
+  assert.ok(tight.first! <= 2, 'the first kilogram comes in days, not in two months');
+  assert.equal(roomy.done, 8, 'far below the max every session adds');
+  assert.equal(Math.round(roomy.kg * 100), Math.round(roomy.all * 100));
+  assert.ok(run(40, 48, 8, 3).kg <= run(40, 48, 8, 3).hi);
 });

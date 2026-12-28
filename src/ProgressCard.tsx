@@ -1,7 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
-import { TYPICAL_GAIN } from './forecast.ts';
-import { fmt, fmtDate, handsOf, maxFor, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, today, type MaxRef } from './logic.ts';
-import { ifAllGoesWell, judge, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
+import { fmt, fmtDate, handsOf, maxFor, maxHistory, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, today, type MaxRef } from './logic.ts';
+import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
 import { useStore } from './store.ts';
@@ -9,18 +8,19 @@ import { Field, go, NumInput, Sheet } from './ui.tsx';
 
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
 const half = (n: number) => fmt(Math.round(n * 2 + 1e-9) / 2);
-interface View extends Rule { g: Progression; kg: [Hand, number][]; paces: Pace[]; judged?: Judged; max: MaxRef | null; /** Place the weights come from. */ at: string }
+interface View extends Rule { g: Progression; kg: [Hand, number][]; paces: Pace[]; judged?: Judged; max: MaxRef | null; /** Exercises of the same direction that have a max, when this one has none. */ near: string[]; /** Place the weights come from. */ at: string }
 function useRules(block: Block): { list: View[]; still: string[] } {
   const s = useStore(), now = today(), { list, still } = rules(block, s.exercises);
   return { still, list: list.map((r) => {
     const at = placeOf(s.workouts, r.ex, s.settings.lastLocation), g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
-    const max = maxFor(s.workouts, r.ex, s.exercises, at, now);
+    const max = maxFor(s.workouts, r.ex, s.exercises, at, now), near = max ? [] : maxHistory(s.workouts, s.exercises).filter((x) => x.exerciseId !== r.ex.id && s.exercises.find((e) => e.id === x.exerciseId)?.direction === r.ex.direction).map((x) => `„${x.name}”`).slice(0, 2);
     const paces = kg.map(([h, k]) => paceOf(s.workouts, s.blocks, block, r, h, s.exercises, at, now, k, max?.kg[h])), grows = g.kind !== 'reps' && g.kind !== 'time' && !!progressionLabel(r.item, r.ex);
-    return { ...r, g, kg, paces, max, at, ...(grows && kg.length ? { judged: judge(kg[0][1], r, paces[0]) } : {}) };
+    return { ...r, g, kg, paces, max, near, at, ...(grows && kg.length ? { judged: judge(kg[0][1], r, paces[0]) } : {}) };
   }) };
 }
+const guess = (v: View, i: number, w: number) => likely(v.kg[i][1], v.item, v.g, v.ex, v.perWeek, w, v.paces[i]);
 /** Never more than the rule itself gives. */
-const ahead = (v: View, i: number, w: number, end: 'mid' | 'hi') => { const kg = v.kg[i][1], n = kg * v.paces[i].at(w)[end]; return v.g.kind === 'feel' ? n : Math.min(n, ifAllGoesWell(kg, v.item, v.g, v.ex, v.perWeek, w)); };
+const ahead = (v: View, i: number, w: number, end: 'mid' | 'hi') => (end === 'mid' ? guess(v, i, w).kg : Math.max(guess(v, i, w).kg, Math.min(v.kg[i][1] * v.paces[i].at(w).hi, ifAllGoesWell(v.kg[i][1], v.item, v.g, v.ex, v.perWeek, w))));
 const real = (v: View, w: number, end: 'mid' | 'hi' = 'mid') => v.kg.map(([h], i) => `${tag(h)}${half(ahead(v, i, w, end))}`).join(' · ');
 const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, kg]) => `${tag(h)}${half(ifAllGoesWell(kg, v.item, v.g, v.ex, v.perWeek, w))}`).join(' · '));
 
@@ -28,19 +28,21 @@ const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, 
 const maxNow = (v: View) => { const p = v.paces.filter((x) => x.why); return p.length ? `${p[0].why!.guess || v.max?.est ? 'ok. ' : ''}${v.paces.flatMap((x, i) => (x.why ? [`${tag(v.kg[i][0])}${fmt(Math.round(x.why.max * 10) / 10)}`] : [])).join(' · ')} kg` : ''; };
 /** Step by step, where the realistic weight comes from. */
 function RealWhy({ v }: { v: View }) {
-  const p = v.item.protocol, reps = p.type === 'max' ? v.g.goal ?? 10 : p.repsMax ?? p.reps ?? 5, sets = p.type === 'iso' ? `${p.secs ?? 10} s trzymania` : plural(reps, 'powtórzeniu', 'powtórzeniach', 'powtórzeniach'), pct = (n: number) => `${fmt(Math.round(n * 1000) / 10)}%`;
+  const p = v.item.protocol, reps = p.type === 'max' ? v.g.goal ?? 10 : p.repsMax ?? p.reps ?? 5, sets = p.type === 'iso' ? `${p.secs ?? 10} s trzymania` : plural(reps, 'powtórzeniu', 'powtórzeniach', 'powtórzeniach');
   return (
     <details className="realwhy"><summary>Skąd to?</summary><div>
       {v.kg.map(([h, kg], i) => {
-        const { why, own } = v.paces[i], mid = ahead(v, i, 8, 'mid'), rule = v.g.kind === 'feel' ? null : ifAllGoesWell(kg, v.item, v.g, v.ex, v.perWeek, 8), first = !!why?.byRoom, held = rule != null && rule <= mid + 0.01;
+        const { why, own } = v.paces[i], g8 = guess(v, i, 8), sure = kg * v.paces[i].at(8).mid, other = v.kg.find(([x]) => x !== h && v.max?.kg[x]);
         return why && (
           <div key={h} className="lines">
             {h !== 'B' && <b>{h === 'P' ? 'Prawa' : 'Lewa'}</b>}
-            <div><span>Maks<small>{why.guess ? `nie ma go przy tym ćwiczeniu, szacuję z ${why.guess === 'start' ? 'ciężaru na start' : 'serii roboczych'}` : `${v.max!.est ? `test ${fmt(v.max!.tested[h]!)} kg, ` : 'test '}${fmtDate(v.max!.date)}${v.max!.est ? ', poprawiony treningami od tego czasu' : ''}${v.ex.perLocation ? ` · ${v.at}` : ''}`}</small></span><b>{fmt(Math.round(why.max * 10) / 10)} kg</b></div>
+            <div><span>Maks<small>{why.guess ? `nie ma go przy tym ćwiczeniu, szacuję z ${why.guess === 'start' ? 'ciężaru na start' : 'serii roboczych, więc to najmniej, ile masz'}${other ? `. Wpisany jest tylko dla ${other[0] === 'P' ? 'prawej' : 'lewej'}` : v.near.length ? `. Maks masz przy: ${v.near.join(', ')}, a to osobne ćwiczenie` : ''}` : `${v.max!.est ? `test ${fmt(v.max!.tested[h]!)} kg, ` : 'test '}${fmtDate(v.max!.date)}${v.max!.est ? ', poprawiony treningami od tego czasu' : ''}${v.ex.perLocation ? ` · ${v.at}` : ''}`}</small></span><b>{fmt(Math.round(why.max * 10) / 10)} kg</b></div>
             <div><span>Tyle on dziś pozwala przy {sets}<small>we wszystkich seriach, z {p.type === 'iso' ? '1 sekundą' : '1 powtórzeniem'} w zapasie</small></span><b>{half(why.allows)} kg</b></div>
-            <div><span>Zaczynasz od<small>{Math.round((kg / why.max) * 100)}% maksa, {why.allows - kg >= 0.25 ? `czyli masz ok. ${half(why.allows - kg)} kg zapasu` : 'czyli bez zapasu: ciężar urośnie tylko razem z siłą'}</small></span><b>{fmt(kg)} kg</b></div>
-            <div><span>Przyrost siły w 8 tygodni<small>{first ? 'typowy przyrost maksa' : own ? why.stands ? 'z Twoich treningów: te serie na razie stoją' : 'z Twoich treningów w tych seriach' : 'typowy, bo mam jeszcze za mało Twoich treningów w tych seriach'}</small></span><b>+{pct(Math.max(0, first ? TYPICAL_GAIN : why.grows))}</b></div>
-            <div><span>Realnie za 8 tygodni<small>{held ? 'tyle daje sama zasada, szybciej nie dokładasz' : `${half(first ? why.allows : kg)} kg i do tego przyrost; w dobrym wypadku do ${half(ahead(v, i, 8, 'hi'))} kg`}</small></span><b>ok. {half(mid)} kg</b></div>
+            <div><span>Zaczynasz od<small>{Math.round((kg / why.max) * 100)}% maksa, {why.guess === 'sets' ? 'zapasu nie znam, pokaże go maks albo kolejne treningi' : why.allows - kg >= 0.25 ? `czyli masz ok. ${half(why.allows - kg)} kg zapasu` : 'czyli prawie bez zapasu'}</small></span><b>{fmt(kg)} kg</b></div>
+            <div><span>Pewny poziom za 8 tygodni<small>{own && !why.byRoom ? (why.stands ? 'te serie na razie stoją, więc tylko tyle' : 'z tempa Twoich treningów w tych seriach') : `${half(why.byRoom ? why.allows : kg)} kg i typowy przyrost siły; po kilku treningach policzę z Twoich`}</small></span><b>{half(sure)} kg</b></div>
+            <div><span>Udane dokładania<small>{ruleText(v.g, v.item.protocol)}. Do pewnego poziomu uda się każde, powyżej coraz rzadziej</small></span><b>ok. {Math.round(g8.done)} z {g8.tries}</b></div>
+            {g8.first && <div><span>Pierwsze dołożenie</span><b>za ok. {plural(g8.first, 'tydzień', 'tygodnie', 'tygodni')}</b></div>}
+            <div><span>Realnie za 8 tygodni<small>w dobrym wypadku do {half(ahead(v, i, 8, 'hi'))} kg</small></span><b>ok. {half(g8.kg)} kg</b></div>
           </div>
         );
       })}

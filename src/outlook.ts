@@ -22,10 +22,26 @@ export function rules(b: Block, exercises: Exercise[]): { list: Rule[]; still: s
   return { list, still: [...still].filter((n) => !list.some((r) => r.ex.name === n)) };
 }
 
+/** Sessions spent on climbing in reps or sets before the weight grows. */
+const climbOf = (item: PlanItem, g: Progression) => { const p = item.protocol; return g.kind === 'double' && p.repsMax ? Math.max(0, p.repsMax - (p.reps ?? p.repsMax)) : g.kind === 'sets' ? (topSets(g, p.sets) - p.sets) * g.sessions : 0; };
+/**
+ * Weight after some weeks, session by session: a full session adds what the rule says. Up to what the strength surely
+ * allows every session succeeds, and the higher above it, the more of them fail; at the upper bound all do.
+ */
+export function likely(kg: number, item: PlanItem, g: Progression, ex: Exercise, perWeek: number, weeks: number, pace: Pace): { kg: number; tries: number; done: number; /** Weeks until the first added weight. */ first: number | null } {
+  const need = climbOf(item, g) + g.sessions, start = kg, tries = Math.min(200, Math.floor((perWeek * weeks) / need + 1e-6));
+  let done = 0, first: number | null = null;
+  for (let n = 1; n <= tries; n++) {
+    const week = (n * need) / perWeek, line = pace.at(week), sure = start * line.mid, top = start * line.hi, add = addKg(kg, g, ex);
+    const p = pace.why?.stands ? (kg + add <= sure ? 1 : 0) : Math.min(1, Math.max(0, (top - kg - add) / Math.max(1e-9, top - sure)));
+    kg += add * p; done += p;
+    if (first == null && done >= 0.99) first = Math.ceil(week);
+  }
+  return { kg, tries, done, first };
+}
 /** Weight after some weeks if every single session succeeds. */
 export function ifAllGoesWell(kg: number, item: PlanItem, g: Progression, ex: Exercise, perWeek: number, weeks: number): number {
-  // Sessions spent on climbing in reps or sets before the weight grows.
-  const p = item.protocol, climb = g.kind === 'double' && p.repsMax ? Math.max(0, p.repsMax - (p.reps ?? p.repsMax)) : g.kind === 'sets' ? (topSets(g, p.sets) - p.sets) * g.sessions : 0;
+  const climb = climbOf(item, g);
   for (let n = Math.min(200, Math.floor((perWeek * weeks) / (climb + g.sessions) + 1e-6)); n > 0; n--) kg += addKg(kg, g, ex);
   return Math.round(kg * 100) / 100;
 }
