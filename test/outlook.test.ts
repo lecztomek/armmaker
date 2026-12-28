@@ -116,3 +116,13 @@ test('a rule set by hand that says the same as one on the list gets its name', (
   assert.equal(progressionName(item('a', 5, { progression: old }), ex), 'Klasyczna z oceną');
   assert.equal(progressionName(item('a', 5, { progression: { ...old, sessions: 4 } }), ex), 'Ustawiona ręcznie');
 });
+
+test('without a max the first weight tells how much room there is', () => {
+  const after = (reps: number, kg: number) => {
+    const [r] = rules({ ...block, days: [{ id: 'd', rest: false, name: '', items: [item('a', reps, { start: { kg: { B: kg } } })] }] }, [ex]).list;
+    return kg * paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28', kg).at(8).mid;
+  };
+  // Both are the usual share of 50 kg, so both lead to what 52.5 kg allows.
+  assert.ok(Math.abs(after(5, 50 * usualPct(item('a', 5).protocol) / 100) - 52.5 / 1.2) < 0.01);
+  assert.ok(Math.abs(after(8, 50 * usualPct(item('a', 8).protocol) / 100) - 52.5 / 1.3) < 0.01);
+});

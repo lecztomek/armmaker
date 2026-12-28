@@ -49,7 +49,7 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
       </div>}
       {!known && list.length > 0 && <small className="muted">Gdy podasz ciężar, dopiszesz maks albo zrobisz pierwszy trening, zobaczysz tu też, dokąd zasada doprowadzi za 8 tygodni.</small>}
       {still.length > 0 && <small className="muted">Bez dokładania: {still.join(', ')}. Żeby ciężar rósł, zmień rolę na „Progres” albo „Hipertrofia”.</small>}
-      {list.some((v) => v.judged) && <small className="muted">„Realnie” liczę z Twoich wyników i maksa. Jeśli zaczynasz dużo poniżej tego, na co pozwala maks, ciężar rośnie najpierw szybko, a potem już tylko w tempie maksa.</small>}
+      {list.some((v) => v.judged) && <small className="muted">„Realnie” liczę z Twoich wyników i maksa. Jeśli zaczynasz dużo poniżej tego, na co pozwala maks, ciężar rośnie najpierw szybko, a potem już tylko w tempie maksa. Gdy nie ma maksa z tego ćwiczenia, szacuję go z ciężaru na start; po dopisaniu maksa prognoza będzie dokładniejsza.</small>}
     </section>
   );
 }

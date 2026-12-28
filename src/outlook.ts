@@ -1,6 +1,6 @@
 import { grows, roleOf } from './analysis.ts';
 import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN, type Series } from './forecast.ts';
-import { addDays, addKg, fmt, plural, presetsFor, progressionOf, stepOf, topSets, variantKey } from './logic.ts';
+import { addDays, addKg, fmt, plural, presetsFor, progressionOf, stepOf, topSets, usualPct, variantKey } from './logic.ts';
 import type { Block, Exercise, Hand, PlanItem, Preset, Progression, Workout } from './types.ts';
 
 /** One rule of adding weight: the same sets of the same exercise count together, whatever the session. */
@@ -51,6 +51,9 @@ export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: 
   };
   const usual: Pace = { own: false, at: (w) => { const g = (TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
   const maxPace = grow(all.find((x) => x.kind === 'max' && x.exerciseId === r.ex.id && x.key.endsWith(`|${at0}`))) ?? usual, pace = grow(s) ?? maxPace;
+  // Without a max the first weight tells about it: it is picked as the usual share of the max for such sets.
+  const first = r.item.start?.kg?.[hand] ?? (s ? null : kg);
+  max ??= first ? (first * 100) / usualPct(r.item.protocol) : null;
   // Own results that stand still say more than the max does.
   if (!kg || !max || (pace.own && pace.at(8).mid < 1.02)) return pace;
   const room = (max * reach(r.item, progressionOf(r.item, r.ex))) / kg;
