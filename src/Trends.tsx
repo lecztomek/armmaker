@@ -3,8 +3,8 @@ import { ProgressChart } from './Chart.tsx';
 import { allSeries, at, forecast, ownSlope, phases, stagnation, type Forecast } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
-import { save, useStore } from './store.ts';
-import { Field, NumInput } from './ui.tsx';
+import { useStore } from './store.ts';
+import { go } from './ui.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
@@ -64,7 +64,7 @@ export function Trends({ pick }: { pick?: string }) {
         {gap != null && Math.abs(gap) >= 0.1 && <p>Różnica rąk: <b>{gap > 0 ? 'prawa' : 'lewa'} mocniejsza o {fmt(Math.abs(gap))} kg</b> ({one((Math.abs(gap) / Math.max(last.P!, last.L!)) * 100)}%)</p>}
         {series.kind === 'max' && ex && (
           <>
-            <div className="grid2">{series.hands.map((h) => <Field key={h} label={`Cel ${tag(h)}(kg)`}><NumInput label={`Cel ${h}`} value={ex.goals?.[h]} placeholder="–" onChange={(n) => save('exercises', { ...ex, goals: { ...ex.goals, [h]: n || null } })} /></Field>)}</div>
+            <button type="button" className="ghost" onClick={() => go('postep/cele')}>{series.hands.some((h) => goals[h]) ? 'Cele i realizacja' : 'Ustaw cel'}</button>
             {series.hands.filter((h) => goals[h] && last[h]).map((h) => {
               const f = forecasts.find((x) => x.hand === h), hit = f?.points.find((p) => p.mid >= goals[h]!);
               return <p key={h}>{tag(h)}{last[h]! >= goals[h]! ? <b>cel osiągnięty ✓</b> : <>do celu brakuje <b>{fmt(goals[h]! - last[h]!)} kg</b>{hit ? `, prognoza: ok. ${fmtDate(hit.date)}` : f ? ', poza zasięgiem prognozy' : ''}</>}</p>;

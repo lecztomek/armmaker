@@ -16,6 +16,8 @@ export interface Exercise {
   types?: ProtocolType[];
   /** Long-term max per hand (kg). */
   goals?: PerHand;
+  /** The deadline, where the goal started from, and goals already achieved. */
+  goalInfo?: { by?: string | null; since?: string; start?: PerHand; done?: { date: string; kg: PerHand }[] };
 }
 
 /** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; reps / time: more reps or seconds. */

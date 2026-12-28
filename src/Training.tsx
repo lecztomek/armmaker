@@ -52,7 +52,7 @@ export function PastSheet({ onClose }: { onClose: () => void }) {
   const [choice, setChoice] = useState<string | null>(null);
   const plan = plans.find((b) => b.id === planId), picked = choice ?? 'free';
   const add = () => {
-    const base = picked === 'free' || !plan
+    const base = picked === 'sparring' ? { kind: 'sparring' as const, blockId: plan?.id ?? null, blockName: plan?.name ?? '', dayIndex: null, title: 'Sparing', items: [], recoveryDays: 3, log: '' } : picked === 'free' || !plan
       ? { kind: 'free' as const, blockId: plan?.id ?? null, blockName: plan?.name ?? '', dayIndex: null, title: 'Wolny trening', items: [] } : fromDay(plan, Number(picked), s.exercises);
     const w: Workout = { ...base, id: uid(), date, location: place, startedAt: Date.now(), finishedAt: null, status: 'active', past: true };
     save('workouts', prefill(w, s.workouts, s.exercises));
@@ -66,6 +66,7 @@ export function PastSheet({ onClose }: { onClose: () => void }) {
       <div className="options" role="radiogroup" aria-label="Co to był za trening">
         {plan?.days.map((d, i) => !d.rest && <Option key={d.id} on={picked === String(i)} onPick={() => setChoice(String(i))} title={`${i + 1}. ${d.name || 'Trening'}`} hint={d.items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ')} />)}
         <Option on={picked === 'free'} onPick={() => setChoice('free')} title="Wolny trening" hint="Ćwiczenia wybierasz sam" />
+        <Option on={picked === 'sparring'} onPick={() => setChoice('sparring')} title="Sparing" hint="Ćwiczenia z tego dnia dodasz potem" />
       </div>
       <button type="button" className="primary wide" onClick={add}>Dalej: wpisz wyniki</button>
     </Sheet>
@@ -102,6 +103,7 @@ export function Home() {
   const idx = block ? nextDay(block.days, block.pos, last?.date ?? null, now) : -1;
   const next = block?.days[idx];
   const recovery = recoveryUntil(s.workouts, now);
+  const sparred = s.workouts.some((w) => w.kind === 'sparring' && w.date === now && w.status === 'done');
   const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
   const resting = !!recovery || !!next?.rest;
   const doneCount = block ? blockWorkouts(s.workouts, block).length : 0;
@@ -139,7 +141,7 @@ export function Home() {
       </section>
       <section className="card wizard">
         {step === 'what' ? (
-          <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, resting && (recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : 'Dziś wolne według planu.')].filter(Boolean).join(' ')}>
+          <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, sparred ? 'Dziś był sparing. Możesz dorzucić trening.' : resting && (recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : 'Dziś wolne według planu.')].filter(Boolean).join(' ')}>
             {block && trainIdx >= 0 && <Tile title={WHAT.plan} hint={`Następny: ${trainIdx + 1}. ${block.days[trainIdx].name || 'Trening'}`} main onClick={() => setWhat('plan')} />}
             <Tile title={WHAT.free} hint="Ćwiczenia wybierasz sam" onClick={() => setWhat('free')} />
             <Tile title={WHAT.test} hint="Próby na 1 powtórzenie" onClick={() => setWhat('test')} />
@@ -250,7 +252,16 @@ function PlaceAndDate({ w, onPlace, onDate }: { w: Workout; onPlace: (l: string)
 
 function Sparring({ w }: { w: Workout }) {
   const put = (patch: Partial<Workout>) => save('workouts', { ...w, ...patch });
-  const back = w.status === 'active' ? '' : 'historia';
+  const back = w.status === 'active' && !w.past ? '' : 'historia';
+  const finish = () => put({ status: 'done', finishedAt: w.finishedAt ?? Date.now() });
+  // A sparring day may also hold exercises: they are a session of their own, so they count in sets and progress.
+  const same = useStore().workouts.find((x) => x.date === w.date && (x.kind === 'training' || x.kind === 'free'));
+  const addExercises = () => {
+    const x: Workout = same ?? { id: uid(), kind: 'free', blockId: w.blockId, blockName: w.blockName, dayIndex: null, title: 'Ćwiczenia po sparingu', date: w.date, location: w.location, startedAt: Date.now(), finishedAt: null, status: 'active', items: [], ...(w.date < today() && { past: true }) };
+    finish();
+    if (!same) save('workouts', x);
+    go(`trening/${x.id}`);
+  };
   return (
     <main>
       <Header title="Sparing" back={back} />
@@ -259,7 +270,8 @@ function Sparring({ w }: { w: Workout }) {
         <h3>Dni regeneracji po sparingu</h3>
         <Stepper label="Dni regeneracji" value={w.recoveryDays} step={1} onChange={(n) => put({ recoveryDays: Math.round(n ?? 0) })} />
         <Field label="Notatki"><textarea value={w.log ?? ''} placeholder="Z kim, co działało, co boli" onChange={(e) => put({ log: e.target.value })} /></Field>
-        <button type="button" className="primary wide" onClick={() => { put({ status: 'done', finishedAt: w.finishedAt ?? Date.now() }); go(back); }}>Zapisz sparing</button>
+        <button type="button" className="primary wide" onClick={() => { finish(); go(back); }}>Zapisz sparing</button>
+        <button type="button" className="ghost wide" onClick={addExercises}>{same ? 'Zapisz i wróć do ćwiczeń z tego dnia' : 'Zapisz i dodaj ćwiczenia z tego dnia'}</button>
         <button type="button" className="danger" onClick={() => { if (confirm('Usunąć ten sparing?')) { remove('workouts', w.id); go(back); } }}>Usuń</button>
       </section>
     </main>
@@ -529,7 +541,7 @@ function Attempts({ item, step, onChange }: { item: WorkoutItem; step: number; o
               <div key={h}>
                 <h4>{handName(h)} <span>kg</span></h4>
                 <Stepper label={`Próba ${n + 1}, ${handName(h)}`} value={x.w[h]} step={step} placeholder="kg" onChange={(v) => setN(n, (y) => ({ ...y, w: { ...y.w, [h]: v } }))} />
-                <div className="verdict">
+                <div className="marks">
                   <button type="button" disabled={x.w[h] == null} aria-pressed={x.r[h] === 1} onClick={() => mark(n, h, 1)}>✓ zaliczone</button>
                   <button type="button" className="fail" disabled={x.w[h] == null} aria-pressed={x.r[h] === 0} onClick={() => mark(n, h, 0)}>✗</button>
                 </div>

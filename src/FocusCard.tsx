@@ -1,3 +1,4 @@
+import { withGoals } from './goals.ts';
 import type { Block, Exercise } from './types.ts';
 import { chosen, focusReport, toggleDirection, weakLinks, type Link } from './focus.ts';
 import { fmt, today } from './logic.ts';
@@ -51,7 +52,7 @@ function LinkRow({ l }: { l: Link }) {
       <span><b>{e.name}</b>
         <small>{(['P', 'L', 'B'] as const).filter((h) => l.last[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(l.last[h])}`).join(' · ')} kg{l.goalPct != null && `, ${Math.round(l.goalPct * 100)}% celu`}</small>
         {l.reasons.length > 0 && <small><em>{l.weak && 'słabe ogniwo: '}{l.reasons.join(' · ')}</em></small>}</span>
-      <label><small>cel (kg)</small><NumInput label={`Cel: ${e.name}`} value={goal} placeholder="–" onChange={(n) => save('exercises', { ...e, goals: both ? { B: n || null } : { P: n || null, L: n || null } })} /></label>
+      <label><small>cel (kg)</small><NumInput label={`Cel: ${e.name}`} value={goal} placeholder="–" onChange={(n) => save('exercises', withGoals(e, both ? { B: n || null } : { P: n || null, L: n || null }, today(), l.last))} /></label>
     </div>
   );
 }

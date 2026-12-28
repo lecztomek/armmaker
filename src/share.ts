@@ -24,7 +24,7 @@ export async function encodePlan(block: Block, exercises: Exercise[]): Promise<s
   const used = [...new Set(block.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))))].filter((id) => exercises.some((e) => e.id === id));
   const data = {
     v: 1, name: block.name, priorities: block.priorities, length: block.length,
-    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
+    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
     days: block.days.map((d) => ({
       name: d.name, rest: d.rest,
       items: d.rest ? [] : d.items.filter((i) => used.includes(i.exerciseId)).map(({ id: _id, exerciseId, ...i }) => ({ ...i, e: used.indexOf(exerciseId) })),
