@@ -26,3 +26,4 @@ Top priority: it must work great on a phone (check every UI change at phone size
 
 - Commit and push finished changes straight to `main`, without asking.
 - The repo is public: never commit the user's personal data (body measurements, records, training weights, health data, Excel files).
+- Backend: Firebase (own project, separate from robomaker-studio): Google sign-in, Firestore with offline persistence, each user reads and writes only `users/{uid}/**`.
