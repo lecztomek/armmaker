@@ -53,8 +53,8 @@ export interface PlanItem {
   /** Missing: DEFAULT_WARMUP; empty: none. */
   warmup?: WarmupStep[];
 }
-/** Kilograms per hand or a share of the max; `of`: the exercise the max is taken from, missing: see maxFor. */
-export interface Start { pct?: number | null; kg?: PerHand | null; of?: string | null }
+/** Kilograms per hand or a share of the exercise's own max. */
+export interface Start { pct?: number | null; kg?: PerHand | null }
 /** Share of the working weight; reps are seconds for isometrics. */
 export interface WarmupStep { pct: number; reps: number }
 export interface Day { id: string; rest: boolean; name: string; items: PlanItem[] }
@@ -74,8 +74,8 @@ export interface SetLog { done: boolean; r: PerHand; w: PerHand; /** When it was
 /** A copy of the plan item, so later plan edits never change history. */
 export interface WorkoutItem extends PlanItem {
   name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; effort?: Effort;
-  /** Indexes of warm-up steps already done. */
-  warmed?: number[];
+  /** Warm-up sets ticked off, `n` being the step in the plan. For the history only: never counted in progress, volume or suggestions. */
+  warm?: { n: number; reps: number; w: PerHand }[];
 }
 /** Only `training` comes from the cycle and moves it. The others still belong to the running block. */
 export interface Workout {

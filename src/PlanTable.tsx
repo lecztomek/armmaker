@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react';
 import type { Block, Day, Exercise, PlanItem, ProgressionKind, Role } from './types.ts';
 import { analyse, character, contribution, methodOf, methodsOf, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
 import { addLabel, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, startLabel, usualPct } from './logic.ts';
+import { KgLine } from './KgLine.tsx';
 import { NumInput } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
@@ -23,7 +24,7 @@ export function Analysis({ block, exercises, }: { block: Block; exercises: Exerc
   const top = Math.max(20, ...MUSCLES.map((k) => a.weeks[k].sets));
   return (
     <section className="card analysis">
-      <h2>Analiza planu: {character(a.split)}</h2>
+      <h2>Mięśnie w tygodniu: {character(a.split)}</h2>
       <SplitBar split={a.split} />
       <p className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]} {Math.round((a.split[k] / total(a.split)) * 100)}%</span>)}</p>
       <div className="weekbars">
@@ -39,7 +40,6 @@ export function Analysis({ block, exercises, }: { block: Block; exercises: Exerc
         })}
       </div>
       <p className="legend"><span><i className="zone" />w sam raz na tydzień</span><span><i className="strength side" />w sesjach blade = mięsień poboczny</span></p>
-      {a.notes.length ? <ul>{a.notes.map((n) => <li key={n.text} className={n.bad ? 'bad' : ''}>{n.text}</li>)}</ul> : <p>✓ Objętość i rozkład wyglądają dobrze.</p>}
       <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Pierwsze dwa ćwiczenia sesji liczą się w pełni, kolejne za 90, 80 i 70%, opcjonalne za połowę, rehab wcale. ★ przy mięśniu = rozwijany w tym planie.</small>
     </section>
   );
@@ -147,7 +147,7 @@ function ItemRow({ onHover, block, p, ex, day, act }: { onHover: () => void; blo
         <select aria-label={`${name}: typ`} value={methodOf(p.protocol)} onChange={(e) => { const m = e.target.value; if (m === OTHER) act.edit(day, p.id); else set((x) => ({ ...x, protocol: withMethod(x.protocol, m) })); }}>{methodsOf(ex, p.protocol).map((m) => <option key={m}>{m}</option>)}<option value={OTHER}>Inny…</option></select></td>
       <td><span className="style"><i className={style} />{STYLE_NAME[style]}</span></td>
       <td className="startcell">{hasWeight(p.protocol, ex) && (p.start?.kg ? <button type="button" title="Ciężar na start" onClick={() => act.edit(day, p.id)}>{startLabel(p, ex) || 'start: kg'}</button>
-        : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}</td>
+        : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}{ex && <KgLine p={p} ex={ex} block={block} />}</td>
       <td className="rest"><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></td>
       <td><select className={`role ${role}`} aria-label={`${name}: rola`} value={role} onChange={(e) => { const next = e.target.value as Role; set((x) => ({ ...x, role: next })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select>{role === 'progress' && kinds.length > 0 && <select className="prog" aria-label={`${name}: progresja`} title={progressionLabel({ ...p, role }, ex) || 'Bez progresji'} value={g.on ? g.kind : ''} onChange={(e) => { const kind = (e.target.value || null) as ProgressionKind | null; set((x) => setKind({ ...x, role }, kind, ex)); }}>
         {kinds.map((k) => <option key={k} value={k}>{g.on && k === g.kind ? shortProgression({ ...p, role }, ex) : KIND_NAME[k]}</option>)}<option value="">Bez progresji</option>

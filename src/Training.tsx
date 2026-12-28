@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
+import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
+  nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
 import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
+import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
 import { ExercisePhotos } from './photos.tsx';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
@@ -143,7 +144,7 @@ export function StartScreen({ preset }: { preset?: string }) {
           <>
             {locations.length > 1 && <Answer label="Gdzie" value={where!} onClick={() => setPlace(null)} />}
             <Step title="">
-              {chosen && <ItemList items={chosen.items} exercises={s.exercises} />}
+              {chosen && <ItemList block={block} place={String(location ?? '')} items={chosen.items} exercises={s.exercises} />}
               <button type="button" className="primary wide big" onClick={begin}>{what === 'test' ? 'Zacznij test maksów' : what === 'sparring' ? 'Dodaj sparing' : 'Zacznij trening'}</button>
             </Step>
           </>
@@ -174,15 +175,16 @@ function Option({ on, onPick, title, hint }: { on: boolean; onPick: () => void; 
   );
 }
 
-export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: Exercise[] }) {
+/** With `block` it also says what to lift next time. */
+export function ItemList({ items, exercises, block, place }: { items: PlanItem[]; exercises: Exercise[]; block?: Block; place?: string }) {
   return (
     <ul className="items">
-      {items.map((p) => (
+      {items.map((p) => { const ex = exercises.find((e) => e.id === p.exerciseId); return (
         <li key={p.id}>
-          <DirIcon small d={exercises.find((e) => e.id === p.exerciseId)?.direction} /><span>{p.key && '★ '}{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.optional && <em className="opt">opcjonalne</em>}</span>
+          <DirIcon small d={ex?.direction} /><span>{p.key && '★ '}{ex?.name ?? '(usunięte)'}{p.optional && <em className="opt">opcjonalne</em>}{block && ex && <KgLine p={p} ex={ex} block={block} place={place} />}</span>
           <b>{protocolLabel(p.protocol)}</b>
         </li>
-      ))}
+      ); })}
     </ul>
   );
 }
@@ -362,7 +364,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   useEffect(() => { if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
   const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
-  const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date, item.start?.of) : null;
+  const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date) : null;
   const begin = weighted && open ? firstWeight(s.workouts, w, item, s.exercises) : null;
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
@@ -401,17 +403,16 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   ))}
                 </div>
               )}
-              {max && <p className="muted maxref">Maks {max.own ? '' : `(${max.name}) `}{hands.filter((h) => max.kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(max.kg[h])}`).join(' · ')} kg z {fmtDate(max.date)}</p>}
+              {max && <p className="muted maxref">Maks {hands.filter((h) => max.kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(max.kg[h])}`).join(' · ')} kg z {fmtDate(max.date)}</p>}
               {begin && done === 0 && (
                 <div className="tips">
-                  <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}{!begin.sure && '. To orientacyjnie, zacznij ostrożnie.'}</> : 'Ciężar na start z planu'}</p>
-                  {hands.filter((h) => begin.kg[h] && !(begin.sure && item.w[h] === begin.kg[h])).map((h) => {
-                    const taken = item.w[h] === begin.kg[h];
-                    return <button type="button" key={h} className="tip" aria-pressed={taken} onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: taken ? null : begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span></button>;
+                  <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}</> : 'Ciężar na start z planu'}</p>
+                  {hands.filter((h) => begin.kg[h] && item.w[h] !== begin.kg[h]).map((h) => {
+                    return <button type="button" key={h} className="tip" onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>Przyjmij</span></button>;
                   })}
                 </div>
               )}
-              {weighted && !begin && !max && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani wcześniejszych serii w tym kierunku. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
+              {weighted && !begin && !max && !w.past && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani serii tego ćwiczenia{ex?.perLocation && ` w miejscu ${w.location}`}. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
               {tips.length > 0 && (
                 <div className="tips">
                   <p className="muted">Progresja w planie: {progressionLabel(item, ex)}</p>
@@ -430,18 +431,19 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
               )}
               {done === 0 && warmupOf(item, ex).length > 0 && hands.some((h) => item.w[h]) && (
                 <div className="warm">
-                  <h3>Rozgrzewka</h3>
+                  <h3>Rozgrzewka: dotknij, gdy zrobisz</h3>
                   {warmupOf(item, ex).map((x, n) => {
-                    const on = item.warmed?.includes(n) ?? false;
+                    const was = item.warm?.find((y) => y.n === n), kg = was?.w ?? Object.fromEntries(hands.filter((h) => item.w[h]).map((h) => [h, warmupKg(item.w[h]!, x.pct, step)])) as PerHand;
                     return (
-                      <button type="button" key={n} aria-pressed={on} onClick={() => onChange((i) => ({ ...i, warmed: on ? i.warmed!.filter((k) => k !== n) : [...(i.warmed ?? []), n] }))}>
-                        {hands.filter((h) => item.w[h]).map((h) => <span key={h}>{h !== 'B' && <small>{h} </small>}{fmt(warmupKg(item.w[h]!, x.pct, step))}</span>)}
-                        <small>{on ? '✓' : `×${x.reps}${isTimed(p) ? ' s' : ''}`}</small>
+                      <button type="button" key={n} aria-pressed={!!was} onClick={() => onChange((i) => ({ ...i, warm: [...(i.warm ?? []).filter((y) => y.n !== n), ...(was ? [] : [{ n, reps: x.reps, w: kg }])] }))}>
+                        {hands.filter((h) => kg[h]).map((h) => <span key={h}>{h !== 'B' && <small>{h} </small>}{fmt(kg[h])}</span>)}
+                        <small>{was ? '✓ zrobione' : `×${x.reps}${isTimed(p) ? ' s' : ''}`}</small>
                       </button>
                     );
                   })}
                 </div>
               )}
+              {done > 0 && warmText(item) && <p className="muted maxref">Rozgrzewka: {warmText(item)}</p>}
               <div className="sets">
                 {item.sets.map((x, n) => (
                   <div key={n} className={`set n${hands.length} ${x.done ? 'done' : ''}`}>

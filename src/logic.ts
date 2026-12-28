@@ -137,18 +137,11 @@ export function makeItem(plan: PlanItem, ex: Exercise): WorkoutItem {
   };
 }
 /** Weights from the last comparable session; items already started are left alone. */
-export interface MaxRef { exerciseId: string; name: string; own: boolean; date: string; location: string; kg: PerHand }
-/**
- * The last tested max a weight is compared with: of the chosen exercise, of the exercise itself or, as training and
- * tests may use different lifts, the latest one of the same direction. The same place goes first.
- */
-export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exercise[], location: string, date: string, of?: string | null): MaxRef | null {
-  if (!ex) return null;
-  const groups = maxHistory(ws.filter((w) => w.date <= date), exercises).filter((g) => handsOf(ex.twoHanded).some((h) => g.entries[0].kg[h]));
-  const best = (ok: (id: string) => boolean) => groups.filter((g) => ok(g.exerciseId))
-    .sort((a, b) => Number(b.location === location) - Number(a.location === location) || b.entries[0].date.localeCompare(a.entries[0].date))[0];
-  const g = (of && best((id) => id === of)) || best((id) => id === ex.id) || best((id) => { const e = exercises.find((x) => x.id === id); return !!e && isTestable(e, ws) && e.direction === ex.direction; });
-  return g ? { exerciseId: g.exerciseId, name: g.name, own: g.exerciseId === ex.id, date: g.entries[0].date, location: g.location, kg: g.entries[0].kg } : null;
+export interface MaxRef { date: string; kg: PerHand }
+/** The last tested max of this very exercise. Another handle or pulley means other kilograms, so nothing carries over from other exercises or, where it matters, places. */
+export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exercise[], location: string, date: string): MaxRef | null {
+  const g = ex && maxHistory(ws.filter((w) => w.date <= date), exercises).find((x) => x.exerciseId === ex.id && (!ex.perLocation || x.location === location));
+  return g ? { date: g.entries[0].date, kg: g.entries[0].kg } : null;
 }
 export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
 /** Starting weights set in the plan, in steps the equipment allows. */
@@ -166,37 +159,50 @@ export function planStart(all: Workout[], w: Workout, item: WorkoutItem, exercis
   const ex = exercises.find((e) => e.id === item.exerciseId);
   if (!item.start || !ex) return null;
   const begun = all.some((x) => x.id !== w.id && x.status === 'done' && x.blockId === w.blockId && newestFirst(w, x) < 0 && (!ex.perLocation || x.location === w.location) && x.items.some((i) => variantKey(i) === variantKey(item) && hasResult(i)));
-  return begun ? null : startKg(item, ex, maxFor(all, ex, exercises, w.location, w.date, item.start.of));
+  return begun ? null : startKg(item, ex, maxFor(all, ex, exercises, w.location, w.date));
 }
-export interface FirstWeight { kg: PerHand; pct: number; /** What it is counted from, in words. */ from: string; /** Counted from this very exercise and place, so it may be filled in; otherwise only offered. */ sure: boolean }
+export interface FirstWeight { kg: PerHand; pct: number; /** What it is counted from, in words; empty for kilograms set in the plan. */ from: string }
 /**
  * What to lift when these sets were never done here: the plan's share of the max (or the usual one for such sets).
- * The max is a tested one of this exercise, else estimated from its other sets, else a tested one of the same direction.
+ * The max is a tested one of this exercise, else estimated from its other sets; never from another exercise or pulley.
  */
 export function firstWeight(all: Workout[], w: Workout, item: WorkoutItem, exercises: Exercise[]): FirstWeight | null {
   const ex = exercises.find((e) => e.id === item.exerciseId);
   if (!ex || item.protocol.type === 'test' || !hasWeight(item.protocol, ex)) return null;
   const set = planStart(all, w, item, exercises), pct = item.start?.pct ?? usualPct(item.protocol);
-  const max = maxFor(all, ex, exercises, w.location, w.date, item.start?.of), here = (place: string) => !ex.perLocation || place === w.location;
-  const tested = max && `maksa${max.own ? '' : ` w: ${max.name}`}${max.location && max.location !== w.location ? ` (${max.location})` : ''}`;
-  if (set) return { kg: set, pct, from: item.start?.pct ? tested! : '', sure: true };
-  const { same, other } = findPrevious(all, w, item, ex.perLocation);
-  if (same) return null;
-  const count = (kg: PerHand, from: string, sure: boolean): FirstWeight | null => {
-    const v = startKg({ ...item, start: { pct } }, ex, { exerciseId: ex.id, name: ex.name, own: true, date: w.date, location: w.location, kg });
-    return v && { kg: v, pct, from, sure };
+  if (set) return { kg: set, pct, from: item.start?.pct ? 'maksa' : '' };
+  if (findPrevious(all, w, item, ex.perLocation).same) return null;
+  const count = (kg: PerHand, from: string): FirstWeight | null => {
+    const v = startKg({ ...item, start: { pct } }, ex, { date: w.date, kg });
+    return v && { kg: v, pct, from };
   };
-  if (max?.own && here(max.location)) return count(max.kg, tested!, true);
-  if (other && (other.item.protocol.type === 'reps' || other.item.protocol.type === 'max')) {
+  const max = maxFor(all, ex, exercises, w.location, w.date);
+  if (max) return count(max.kg, 'maksa');
+  // Other sets of this exercise. A hold of about 10 s is taken as 75% of the max.
+  const others = all.filter((x) => x.id !== w.id && x.status === 'done' && newestFirst(w, x) < 0 && (!ex.perLocation || x.location === w.location)).sort(newestFirst)
+    .flatMap((x) => x.items.filter((i) => i.exerciseId === ex.id && ['reps', 'max', 'iso'].includes(i.protocol.type) && hasResult(i)));
+  for (const i of others) {
     const kg = Object.fromEntries(handsOf(ex.twoHanded).flatMap((h) => {
       // Epley; beyond 12 repetitions it promises too much.
-      const v = other.item.sets.flatMap((s) => (s.done && s.w[h] && s.r[h] ? [s.w[h]! * (1 + Math.min(12, s.r[h]!) / 30)] : []));
+      const v = i.sets.flatMap((s) => (s.done && s.w[h] && s.r[h] ? [i.protocol.type === 'iso' ? s.w[h]! / 0.75 : s.w[h]! * (1 + Math.min(12, s.r[h]!) / 30)] : []));
       return v.length ? [[h, Math.max(...v)]] : [];
-    })) as PerHand, sure = here(other.workout.location);
-    const v = count(kg, `maksa szacowanego z serii ${protocolLabel(other.item.protocol)}${sure ? '' : ` (${other.workout.location})`}`, sure);
+    })) as PerHand, v = count(kg, `maksa szacowanego z serii ${protocolLabel(i.protocol)}`);
     if (v) return v;
   }
-  return max ? count(max.kg, tested!, false) : null;
+  return null;
+}
+/** Weight for the next training of this plan item: the first one, or the last one with the progression. */
+export function nextKg(all: Workout[], block: Block, item: PlanItem, exercises: Exercise[], location: string, date: string): PerHand | null {
+  const ex = exercises.find((e) => e.id === item.exerciseId);
+  if (!ex || !hasWeight(item.protocol, ex)) return null;
+  const it = makeItem(item, ex), w: Workout = { id: '', kind: 'training', blockId: block.id, blockName: '', dayIndex: null, title: '', date, location, startedAt: Infinity, finishedAt: null, status: 'active', items: [it] };
+  const first = firstWeight(all, w, it, exercises);
+  if (first) return first.kg;
+  const { same } = findPrevious(all, w, it, ex.perLocation);
+  if (!same) return null;
+  const kg = { ...lastWeights(same.item) };
+  for (const x of suggest(all, w, it, ex)) if (x.unit === 'kg') kg[x.hand] = x.to;
+  return kg;
 }
 export const startLabel = (item: PlanItem, ex?: Exercise): string => {
   const { start } = item, kg = handsOf(!!ex?.twoHanded).filter((h) => start?.kg?.[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(start!.kg![h])}`);
@@ -216,11 +222,16 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
       const { same } = hasWeight(it.protocol, ex) ? findPrevious(all, w, it, perLoc) : {};
       const first = firstWeight(all, w, it, exercises);
-      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...(first?.sure && first.kg) } };
+      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...first?.kg } };
     }),
   };
 }
 
+/** Warm-up as it was done, e.g. „P 15/21/25,5 · L 14/19,5/24 kg”. */
+export function warmText(item: WorkoutItem): string {
+  const list = [...(item.warm ?? [])].sort((a, b) => a.n - b.n);
+  return list.length ? `${handsOf(item.twoHanded).filter((h) => list.some((x) => x.w[h])).map((h) => `${h === 'B' ? '' : `${h} `}${list.map((x) => fmt(x.w[h])).join('/')}`).join(' · ')} kg` : '';
+}
 export function summary(item: WorkoutItem): string {
   const done = item.sets.filter((s) => s.done);
   if (item.skipped || !done.length) return 'pominięte';

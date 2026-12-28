@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DirRow } from './Dir.tsx';
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary, runText, today } from './logic.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary, warmText, runText, today } from './logic.ts';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
 import { Growth, PlanCards, RealityCard, useInsight, WeekChart } from './Insight.tsx';
@@ -25,7 +25,7 @@ export function History() {
           <span className="blockline"><b>{w.title}</b><span>{fmtDate(w.date)} · {w.location}</span></span>
           {w.kind === 'sparring' && <small>{[`regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</small>}
           {w.items.length > 0 && <DirRow list={w.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.direction)} />}
-          {w.items.map((i) => <small key={i.id} className={i.skipped ? 'skipped' : ''}><b>{i.name}</b> {summary(i)}</small>)}
+          {w.items.map((i) => <small key={i.id} className={i.skipped ? 'skipped' : ''}><b>{i.name}</b> {summary(i)}{warmText(i) && <em className="warmline">rozgrzewka {warmText(i)}</em>}</small>)}
         </button>
       ))}
     </main>

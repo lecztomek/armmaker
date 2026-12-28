@@ -1,19 +1,15 @@
 import { withGoals } from './goals.ts';
 import type { Block, Exercise } from './types.ts';
-import { chosen, focusReport, toggleDirection, weakLinks, type Link } from './focus.ts';
+import { chosen, toggleDirection, weakLinks, type Link } from './focus.ts';
 import { fmt, today } from './logic.ts';
 import { DIRECTIONS } from './seed.ts';
-import { status } from './status.ts';
 import { save, useStore } from './store.ts';
 import { NumInput } from './ui.tsx';
 
-const TREND = { up: '▲ wyniki rosną', flat: '■ wyniki stoją', down: '▼ wyniki spadają' };
-
-/** Weak links from the maxes, what the block should be about, and whether the plan delivers it. */
+/** Weak links from the maxes, and what the block should be about; RatingCard says whether the plan delivers it. */
 export function FocusCard({ block, onPriorities }: { block: Block; onPriorities: (p: string) => void }) {
-  const s = useStore(), now = today(), links = weakLinks(s.workouts, s.exercises, now);
-  const r = focusReport(block, s.exercises, links, block.status === 'active' ? status(s.workouts, block, s.exercises, now).lifts : []);
-  const weak = [...new Set(links.filter((l) => l.weak).map((l) => l.exercise.direction))], picked = chosen(block), met = r.goals.filter((g) => g.ok).length;
+  const s = useStore(), links = weakLinks(s.workouts, s.exercises, today());
+  const weak = [...new Set(links.filter((l) => l.weak).map((l) => l.exercise.direction))], picked = chosen(block);
   return (
     <section className="card focus">
       <h2>Na czym się skupiam</h2>
@@ -31,15 +27,6 @@ export function FocusCard({ block, onPriorities }: { block: Block; onPriorities:
           <button type="button" key={d} aria-pressed={picked.includes(d)} onClick={() => onPriorities(toggleDirection(block, d))}>{d}{weak.includes(d) && <small>słabe ogniwo</small>}</button>
         ))}
       </div>
-      {r.goals.length > 0 && <h3>Czy plan to realizuje: {met} z {r.goals.length}</h3>}
-      {r.goals.map((g) => (
-        <div key={g.direction} className={`goal ${g.ok ? 'ok' : 'bad'}`}>
-          <i aria-hidden="true">{g.ok ? '✓' : '!'}</i>
-          <span><b>{g.direction}</b><small>{[g.sets > 0 && `${fmt(g.sets)} serii i ${fmt(g.perWeek)}× na tydzień`, g.trend && TREND[g.trend]].filter(Boolean).join(' · ')}</small>
-            {g.issues.map((x) => <small key={x} className="issue">{x}</small>)}</span>
-        </div>
-      ))}
-      {r.hints.length > 0 && <ul>{r.hints.map((h) => <li key={h}>{h}</li>)}</ul>}
     </section>
   );
 }

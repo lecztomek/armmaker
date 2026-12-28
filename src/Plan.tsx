@@ -9,6 +9,7 @@ import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
+import { RatingCard } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
 function move<T>(list: T[], i: number, d: number): T[] {
@@ -153,6 +154,7 @@ export function BlockEditor({ id }: { id: string }) {
         {msg && <p role="status">{msg}</p>}
       </section>
       <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} />
+      <RatingCard block={b} />
       </div>
       <Analysis block={b} exercises={s.exercises} />
       </div>
@@ -164,7 +166,7 @@ export function BlockEditor({ id }: { id: string }) {
           <button type="button" className="item-head" onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={shown}>
             <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{shown ? '▴' : '▾'}</span>
           </button>
-          {!shown && !d.rest && <ItemList items={d.items} exercises={s.exercises} />}
+          {!shown && !d.rest && <ItemList block={b} items={d.items} exercises={s.exercises} />}
           {!d.rest && <SessionSummary block={b} day={d} exercises={s.exercises} />}
           {shown && (
             <>
@@ -173,7 +175,7 @@ export function BlockEditor({ id }: { id: string }) {
                 <>
                   <Field label="Nazwa dnia"><input value={d.name} placeholder="np. Pronacja" onChange={(e) => { const name = e.target.value; setDay(d.id, (x) => ({ ...x, name })); }} /></Field>
                   {d.items.map((p) => (
-                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList items={[p]} exercises={s.exercises} /><small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), startLabel(p, e), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
+                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList block={b} items={[p]} exercises={s.exercises} /><small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), startLabel(p, e), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
                   ))}
                   <button type="button" className="primary wide" onClick={() => setAdding(d.id)}>+ Dodaj ćwiczenie</button>
                 </>
