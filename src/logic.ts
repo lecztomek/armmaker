@@ -153,6 +153,13 @@ export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exerc
   const kg = Object.fromEntries(Object.entries(tested).map(([h, v]) => { const e = line && v ? estimateMax(line, h as Hand, work, date) : null; if (e?.same) est = true; return [h, e?.same ? Math.round(e.y * 10) / 10 : v]; })) as PerHand;
   return { date: on, kg, tested, est };
 }
+/** For forecasts only: without a max here, the newest one from another place still tells about the strength. */
+export function maxAnywhere(ws: Workout[], ex: Exercise, exercises: Exercise[], location: string, date: string): (MaxRef & { place: string }) | null {
+  const here = maxFor(ws, ex, exercises, location, date);
+  if (here || !ex.perLocation) return here && { ...here, place: location };
+  const place = maxHistory(ws.filter((w) => w.date <= date), exercises).find((x) => x.exerciseId === ex.id)?.location, there = place != null ? maxFor(ws, ex, exercises, place, date) : null;
+  return there && { ...there, place: place! };
+}
 export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
 /** Starting weights set in the plan, in steps the equipment allows. */
 export function startKg(item: PlanItem, ex: Exercise | undefined, max: MaxRef | null): PerHand | null {

@@ -80,3 +80,10 @@ test('a test confirms or corrects what the trainings promised', () => {
   assert.ok(c.expected > 62 && c.expected <= 67.2, String(c.expected));
   assert.deepEqual([c.verdict, run(50).verdict, run(80).verdict], ['as', 'less', 'more']);
 });
+
+test('trainings in another place move the max of the same exercise', () => {
+  const list = exercises.map((e) => ({ ...e, perLocation: true })), all = [...Array.from({ length: 12 }, (_, n) => ({ ...training(n, 40 + n * 0.5), location: 'Dom' })), maxWorkout(list[0], '2026-10-05', 'Krk', { P: 60, L: 60 })];
+  const e = estimateMax(allSeries(all, list).find((x) => x.kind === 'max')!, 'P', lifts(all, list), now)!;
+  assert.equal(e.same, true);
+  assert.ok(e.y > 60, String(e.y));
+});

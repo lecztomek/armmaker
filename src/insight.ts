@@ -77,6 +77,8 @@ export function estimateMax(s: Series, hand: Hand, all: Lift[], now: string): Es
   };
   const key = s.key.split('|'), place = key.at(-1), id = (l: Lift) => l.key.split('|')[0];
   return judge(all.filter((l) => id(l) === s.exerciseId && l.key.split('|').at(-1) === place).map((l) => ({ l, part: 1 })), true)
+    // Other places: kilograms differ there, but each line is compared only with itself, so its growth counts.
+    ?? judge(all.filter((l) => id(l) === s.exerciseId).map((l) => ({ l, part: 1 })), true)
     ?? judge(all.filter((l) => id(l) !== s.exerciseId).flatMap((l) => { const k = shared(s.main ?? [], l); return k >= 0.5 ? [{ l, part: TRANSFER * k }] : []; }), false);
 }
 /** The estimate with its way since the last test, week by week, for charts. */

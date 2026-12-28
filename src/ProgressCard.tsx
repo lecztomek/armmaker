@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
-import { fmt, fmtDate, handsOf, maxFor, maxHistory, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, today, type MaxRef } from './logic.ts';
+import { fmt, fmtDate, handsOf, maxAnywhere, maxHistory, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, today, type MaxRef } from './logic.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
@@ -8,12 +8,12 @@ import { Field, go, NumInput, Sheet } from './ui.tsx';
 
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
 const half = (n: number) => fmt(Math.round(n * 2 + 1e-9) / 2);
-interface View extends Rule { g: Progression; kg: [Hand, number][]; paces: Pace[]; judged?: Judged; max: MaxRef | null; /** Exercises of the same direction that have a max, when this one has none. */ near: string[]; /** Place the weights come from. */ at: string }
+interface View extends Rule { g: Progression; kg: [Hand, number][]; paces: Pace[]; judged?: Judged; max: (MaxRef & { place: string }) | null; /** Exercises of the same direction that have a max, when this one has none. */ near: string[]; /** Place the weights come from. */ at: string }
 function useRules(block: Block): { list: View[]; still: string[] } {
   const s = useStore(), now = today(), { list, still } = rules(block, s.exercises);
   return { still, list: list.map((r) => {
     const at = placeOf(s.workouts, r.ex, s.settings.lastLocation), g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
-    const max = maxFor(s.workouts, r.ex, s.exercises, at, now), near = max ? [] : maxHistory(s.workouts, s.exercises).filter((x) => x.exerciseId !== r.ex.id && s.exercises.find((e) => e.id === x.exerciseId)?.direction === r.ex.direction).map((x) => `„${x.name}”`).slice(0, 2);
+    const max = maxAnywhere(s.workouts, r.ex, s.exercises, at, now), near = max ? [] : maxHistory(s.workouts, s.exercises).filter((x) => x.exerciseId !== r.ex.id && s.exercises.find((e) => e.id === x.exerciseId)?.direction === r.ex.direction).map((x) => `„${x.name}”`).slice(0, 2);
     const paces = kg.map(([h, k]) => paceOf(s.workouts, s.blocks, block, r, h, s.exercises, at, now, k, max?.kg[h])), grows = g.kind !== 'reps' && g.kind !== 'time' && !!progressionLabel(r.item, r.ex);
     return { ...r, g, kg, paces, max, near, at, ...(grows && kg.length ? { judged: judge(kg[0][1], r, paces[0]) } : {}) };
   }) };
@@ -36,7 +36,7 @@ function RealWhy({ v }: { v: View }) {
         return why && (
           <div key={h} className="lines">
             {h !== 'B' && <b>{h === 'P' ? 'Prawa' : 'Lewa'}</b>}
-            <div><span>Maks<small>{why.guess ? `nie ma go przy tym ćwiczeniu, szacuję z ${why.guess === 'start' ? 'ciężaru na start' : 'serii roboczych, więc to najmniej, ile masz'}${other ? `. Wpisany jest tylko dla ${other[0] === 'P' ? 'prawej' : 'lewej'}` : v.near.length ? `. Maks masz przy: ${v.near.join(', ')}, a to osobne ćwiczenie` : ''}` : `${v.max!.est ? `test ${fmt(v.max!.tested[h]!)} kg, ` : 'test '}${fmtDate(v.max!.date)}${v.max!.est ? ', poprawiony treningami od tego czasu' : ''}${v.ex.perLocation ? ` · ${v.at}` : ''}`}</small></span><b>{fmt(Math.round(why.max * 10) / 10)} kg</b></div>
+            <div><span>Maks<small>{why.guess ? `nie ma go przy tym ćwiczeniu, szacuję z ${why.guess === 'start' ? 'ciężaru na start' : 'serii roboczych, więc to najmniej, ile masz'}${other ? `. Wpisany jest tylko dla ${other[0] === 'P' ? 'prawej' : 'lewej'}` : v.near.length ? `. Maks masz przy: ${v.near.join(', ')}, a to osobne ćwiczenie` : ''}` : `${v.max!.est ? `test ${fmt(v.max!.tested[h]!)} kg, ` : 'test '}${fmtDate(v.max!.date)}${v.max!.est ? ', poprawiony treningami od tego czasu' : ''}${v.ex.perLocation ? ` · ${v.max!.place}${v.max!.place !== v.at ? `. W miejscu ${v.at} nie ma maksa, więc biorę ten` : ''}` : ''}`}</small></span><b>{fmt(Math.round(why.max * 10) / 10)} kg</b></div>
             <div><span>Tyle on dziś pozwala przy {sets}<small>we wszystkich seriach, z {p.type === 'iso' ? '1 sekundą' : '1 powtórzeniem'} w zapasie</small></span><b>{half(why.allows)} kg</b></div>
             <div><span>Zaczynasz od<small>{Math.round((kg / why.max) * 100)}% maksa, {why.guess === 'sets' ? 'zapasu nie znam, pokaże go maks albo kolejne treningi' : why.allows - kg >= 0.25 ? `czyli masz ok. ${half(why.allows - kg)} kg zapasu` : 'czyli prawie bez zapasu'}</small></span><b>{fmt(kg)} kg</b></div>
             <div><span>Pewny poziom za 8 tygodni<small>{own && !why.byRoom ? (why.stands ? 'te serie na razie stoją, więc tylko tyle' : 'z tempa Twoich treningów w tych seriach') : `${half(why.byRoom ? why.allows : kg)} kg i typowy przyrost siły; po kilku treningach policzę z Twoich`}</small></span><b>{half(sure)} kg</b></div>
@@ -64,7 +64,7 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
         <div className="phead"><span>Ćwiczenie</span><span>Zasada</span><span>Najbliższy raz</span>{known && <><span>Za 8 tyg., gdy każda sesja się uda</span><span>Za 8 tyg. realnie</span></>}</div>
         {list.map((v) => (
           <div key={v.key}>
-            <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small>{maxNow(v) && <small className="maxnow">Maks teraz: <b>{maxNow(v)}</b></small>}</span>
+            <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small>{maxNow(v) && <small className="maxnow">Maks teraz: <b>{maxNow(v)}</b>{v.max && v.ex.perLocation && v.max.place !== v.at && ` (${v.max.place})`}</small>}</span>
             <span><button type="button" className="rule" aria-label={`Progresja: ${v.ex.name}`} onClick={() => onOpen(v.ids)}>{progressionName(v.item, v.ex)} ✎<small>{progressionLabel(v.item, v.ex) ? ruleText(v.g, v.item.protocol) : 'brak celu powtórzeń'}</small></button></span>
             {!v.kg.length ? <span><button type="button" className="rule" onClick={() => onStart(v.ids)}>Podaj ciężar</button></span> : <><span><i>Najbliższy raz</i>{`${v.kg.map(([h, n]) => `${tag(h)}${fmt(n)}`).join(' · ')} kg`}</span>
             <span><i>Za 8 tyg., gdy każda sesja się uda</i><span>{v.judged ? (ideal(v, 8) ? `${ideal(v, 8)} kg` : 'zależy od zapasu') : '–'}{v.judged?.week && <small>mało realne, stanie po ok. {v.judged.week} tyg.</small>}</span></span>

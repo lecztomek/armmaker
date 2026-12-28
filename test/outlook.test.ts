@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { makeItem, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
+import { makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
@@ -160,4 +160,15 @@ test('the likely weight grows session by session', () => {
   assert.equal(roomy.done, 8, 'far below the max every session adds');
   assert.equal(Math.round(roomy.kg * 100), Math.round(roomy.all * 100));
   assert.ok(run(40, 48, 8, 3).kg <= run(40, 48, 8, 3).hi);
+});
+
+test('a forecast takes the max from another place, although sets were done here', () => {
+  const bench = { ...ex, perLocation: true }, it = makeItem(item('a'), bench), now = '2026-12-28';
+  it.sets.forEach((x) => { x.done = true; x.w = { B: 40 }; });
+  const here: Workout = { ...maxWorkout(bench, '2026-12-22', 'Dom', { B: 1 }), kind: 'training', items: [it] }, ws = [here, maxWorkout(bench, '2026-12-01', 'Krk', { B: 50 })];
+  assert.equal(placeOf(ws, bench, 'Dom'), 'Dom');
+  assert.equal(maxFor(ws, bench, [bench], 'Dom', now), null, 'weights for a training stay with the place');
+  const m = maxAnywhere(ws, bench, [bench], 'Dom', now)!;
+  assert.deepEqual([m.place, m.tested.B], ['Krk', 50]);
+  assert.equal(maxAnywhere([...ws, maxWorkout(bench, '2026-11-01', 'Dom', { B: 45 })], bench, [bench], 'Dom', now)!.place, 'Dom');
 });
