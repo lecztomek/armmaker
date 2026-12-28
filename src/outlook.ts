@@ -37,7 +37,9 @@ export function placeOf(ws: Workout[], ex: Exercise, last: string): string {
   return done.some((w) => w.location === last) ? last : done[0]?.location ?? last;
 }
 
-export interface Pace { /** Growth as a multiple of today's weight, weeks ahead. */ at: (weeks: number) => { mid: number; hi: number }; own: boolean }
+export interface Pace { /** Growth as a multiple of today's weight, weeks ahead. */ at: (weeks: number) => { mid: number; hi: number }; own: boolean; why?: PaceWhy }
+/** The numbers behind a pace, for the user to check. */
+export interface PaceWhy { max: number; /** What the max is guessed from when this exercise has none: the first weights or the working sets. */ guess: 'start' | 'sets' | null; /** What it allows today on these sets. */ allows: number; /** Growth over the first 8 weeks, before the room is counted in. */ grows: number; /** The user's own sets stand still, so the room does not count. */ stands: boolean; /** The room under the max decides, not the pace of the sets. */ byRoom: boolean }
 /** Share of the max that all sets can reach with one repetition left; holds are counted in seconds, like in `mark`. */
 export function reach(item: PlanItem, g: Progression): number {
   const p = item.protocol, reps = p.type === 'max' ? g.goal ?? 10 : p.repsMax ?? p.reps ?? 5;
@@ -62,11 +64,14 @@ export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: 
   // Without a max the first weight tells about it: it is picked as the usual share of the max for such sets.
   // One exercise has one max, so the best of its sets in the plan speaks for the others too.
   const worth = (x: PlanItem, v?: number | null) => (v && x.protocol.type !== 'test' ? (v * 100) / usualPct(x.protocol) : 0);
+  const known = max != null;
   max ??= Math.max(worth(r.item, s ? null : kg), ...b.days.flatMap((d) => (d.rest ? [] : d.items)).filter((x) => x.exerciseId === r.ex.id).map((x) => worth(x, x.start?.kg?.[hand]))) || null;
-  // Own results that stand still say more than the max does.
-  if (!kg || !max || (pace.own && pace.at(8).mid < 1.02)) return pace;
-  const room = (max * reach(r.item, progressionOf(r.item, r.ex))) / kg;
-  return { own: pace.own, at: (w) => { const p = pace.at(w), m = usual.at(w); return { mid: Math.max(p.mid, room * m.mid), hi: Math.max(p.hi, room * m.hi) }; } };
+  if (!kg) return pace;
+  const share = reach(r.item, progressionOf(r.item, r.ex)), guess = known ? null : max ? 'start' as const : 'sets' as const;
+  max ??= kg / share;
+  const allows = max * share, room = allows / kg, grows = pace.at(8).mid - 1, /* Own results that stand still say more than the max does, unless they stand far below it: then it is the rule that was slow. */ stands = pace.own && grows < 0.02 && room < 1.15, why = { max, guess, allows, grows, stands, byRoom: !stands && guess !== 'sets' && room * usual.at(8).mid > 1 + grows };
+  if (stands || guess === 'sets') return { ...pace, why };
+  return { own: pace.own, why, at: (w) => { const p = pace.at(w), m = usual.at(w); return { mid: Math.max(p.mid, room * m.mid), hi: Math.max(p.hi, room * m.hi) }; } };
 }
 
 export interface Judged { verdict: 'fits' | 'fast' | 'self'; text: string; /** When the weight will probably stop. */ week?: number; /** A rule that keeps to the real pace. */ better?: Preset }

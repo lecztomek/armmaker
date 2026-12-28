@@ -140,3 +140,13 @@ test('a max from another place and a slowly growing one still show the room', ()
   assert.equal(placeOf([...ws, maxWorkout(bench, '2026-01-01', 'Dom', { B: 45 })], bench, 'Dom'), 'Dom');
   assert.ok(Math.abs(40 * paceOf(ws, [b], b, r, 'B', [bench], 'Krk', now, 40, 50).at(8).mid - 52.5 / 1.2) < 0.01);
 });
+
+test('the numbers behind a forecast add up', () => {
+  const [r] = rules(block, [ex]).list, look = (kg: number, max: number | null) => { const p = paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28', kg, max); return { ...p.why!, then: kg * p.at(8).mid }; };
+  const low = look(30, 48), high = look(42, 48);
+  assert.deepEqual([low.allows, low.byRoom, low.guess], [40, true, null]);
+  assert.ok(Math.abs(low.then - 40 * 1.05) < 1e-9);
+  assert.equal(high.byRoom, false);
+  assert.ok(Math.abs(high.then - 42 * (1 + high.grows)) < 1e-9);
+  assert.equal(look(30, null).guess, 'start');
+});
