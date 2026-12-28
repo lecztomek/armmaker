@@ -99,7 +99,14 @@ export function Dashboard() {
         <section className="card lastone">
           <Head title="Ostatni trening" note={fmtDate(last.date)} to={`trening/${last.id}`} />
           <div className={`verdict ${{ up: 'good', flat: 'wait', down: 'stuck' }[how.grade]}`}><i aria-hidden="true">{TREND[how.grade]}</i><span><b>{how.word}</b><small>{[last.title, how.planned ? `${how.done} z ${how.planned} serii` : plural(how.done, 'seria', 'serie', 'serii'), how.minutes && `${how.minutes} min`].filter(Boolean).join(' · ')}</small></span></div>
-          <div className="lines">{how.rows.map((r) => <div key={r.id} className={r.trend ?? ''}><span>{r.name}{r.pain && ' (ból)'}<small>{r.did}</small></span>{r.trend && <b aria-label={{ up: 'lepiej', flat: 'tak samo', down: 'słabiej' }[r.trend]}>{TREND[r.trend]}</b>}</div>)}</div>
+          <div className="lines">{how.rows.map((r) => {
+            const hits = r.sets.filter((x) => x === 'hit').length, all = hits === r.sets.length;
+            return (
+              <div key={r.id}><span>{r.name}{r.pain && ' (ból)'}<small>{r.did}{r.trend && r.trend !== 'flat' && ` · ${r.trend === 'up' ? 'lepiej' : 'słabiej'} niż ostatnio`}{!all && r.sets.length > 0 && ` · cel ${r.goal}`}</small></span>
+                {r.sets.length > 0 && <><b className={all ? 'hit' : 'short'} aria-label={`${hits} z ${r.sets.length} serii zgodnie z celem`}>{all ? '✓ ' : ''}{hits}/{r.sets.length}</b><span className="setbar" aria-hidden="true">{r.sets.map((x, n) => <i key={n} className={x} />)}</span></>}</div>
+            );
+          })}</div>
+          {how.rows.some((r) => r.sets.length > 0) && <p className="legend"><span><i className="hit" />cel zrobiony</span><span><i className="short" />za mało powtórzeń</span><span><i className="none" />nie zrobiona</span></p>}
         </section>
       )}
 

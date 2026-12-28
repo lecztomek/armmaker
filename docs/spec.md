@@ -160,3 +160,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Pulpit zaczyna się od planu:** nazwa, który tydzień, od kiedy, ile treningów i jak idzie; dopiero pod nim dzisiejsza sesja.
 - **Kółka:** cele (pulpit: zewnętrzne prawa, wewnętrzne lewa) i realizacja tygodnia. **Maksy to jeden wykres** ze wszystkimi ćwiczeniami naraz (kolor = kierunek, przerywana = lewa ręka), na pulpicie i w Maksach; wykres z prognozą zostaje tylko przy celach.
 - **Ostatni trening** na pulpicie: jednym zdaniem, jak wszedł (wobec poprzedniego razu, niepełny, z bólem), a pod nim co było zrobione.
+- **Pasek serii w ostatnim treningu:** jeden odcinek na zaplanowaną serię: zielony = cel zrobiony obiema rękami, bursztynowy = za mało powtórzeń lub sekund, szary = nie zrobiona. Pominięte ćwiczenia z planu też są na liście.

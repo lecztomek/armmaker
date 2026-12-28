@@ -2,7 +2,7 @@ import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { total } from './analysis.ts';
 import type { Phase } from './forecast.ts';
 import { weekly } from './insight.ts';
-import { addDays, adherence, findPrevious, fmt, handsOf, hasWeight, newestFirst, summary, topValue, variantKey } from './logic.ts';
+import { addDays, adherence, findPrevious, fmt, handsOf, hasWeight, newestFirst, protocolLabel, summary, topValue, variantKey } from './logic.ts';
 import { DOWN, mark, UP } from './status.ts';
 
 export interface Move { name: string; pct: number; text: string }
@@ -50,17 +50,31 @@ export function weekReview(ws: Workout[], blocks: Block[], exercises: Exercise[]
   return out;
 }
 
-export interface LastRow { id: string; name: string; /** What was done. */ did: string; trend: 'up' | 'flat' | 'down' | null; pain: boolean }
+export interface LastRow { id: string; name: string; /** What was done. */ did: string; trend: 'up' | 'flat' | 'down' | null; pain: boolean;
+  /** Set by set: goal reached, done with too little, not done. Empty for max tests. */ sets: SetMark[]; /** What was asked for, e.g. 3×5. */ goal: string }
+export type SetMark = 'hit' | 'short' | 'none'
 export interface LastTraining { word: string; grade: 'up' | 'flat' | 'down'; done: number; planned: number; minutes: number | null; rows: LastRow[] }
+/** Every planned set against its repetitions or seconds; both hands have to make it. */
+export function setMarks(i: WorkoutItem, planned = i.protocol.sets): SetMark[] {
+  const p = i.protocol, target = p.type === 'reps' ? p.reps : p.type === 'iso' || p.type === 'over' ? p.secs : null;
+  if (p.type === 'test') return [];
+  const did = i.sets.filter((x) => x.done && !i.skipped).map((x): SetMark => (!target || handsOf(i.twoHanded).every((h) => (x.r[h] ?? 0) >= target) ? 'hit' : 'short'));
+  return [...did, ...Array.from({ length: Math.max(0, planned - did.length) }, (): SetMark => 'none')];
+}
 /** How the last training went: how much of it was done and each exercise against the time before. */
 export function lastTraining(w: Workout, ws: Workout[], exercises: Exercise[]): LastTraining {
   const old = ws.filter((x) => x.id !== w.id && x.status === 'done' && newestFirst(w, x) < 0).sort(newestFirst), a = adherence([w]);
-  const rows = w.items.filter((i) => !i.skipped && i.sets.some((x) => x.done)).map((i): LastRow => {
-    const ex = exercises.find((e) => e.id === i.exerciseId), bare = !hasWeight(i.protocol, ex), { same } = i.protocol.type === 'test' ? {} : findPrevious(old, w, i, ex?.perLocation ?? false);
+  const did = (i: WorkoutItem) => !i.skipped && i.sets.some((x) => x.done), left = [...(w.plan ?? [])];
+  const rows = w.items.flatMap((i): LastRow[] => {
+    const at = left.findIndex((p) => p.exerciseId === i.exerciseId), planned = at >= 0 ? left.splice(at, 1)[0] : undefined;
+    if (!did(i) && (!planned || i.optional || i.protocol.type === 'test')) return [];
+    const ex = exercises.find((e) => e.id === i.exerciseId), bare = !hasWeight(i.protocol, ex), { same } = i.protocol.type === 'test' || !did(i) ? {} : findPrevious(old, w, i, ex?.perLocation ?? false);
     const moves = same ? handsOf(i.twoHanded).flatMap((h) => { const was = mark(same.item, h, bare), is = mark(i, h, bare); return was && is ? [is.score / was.score - 1] : []; }) : [];
     const pct = moves.length ? moves.reduce((n, x) => n + x, 0) / moves.length : null;
-    return { id: i.id, name: ex?.name ?? i.name, did: summary(i), trend: pct == null ? null : pct > UP ? 'up' : pct < DOWN ? 'down' : 'flat', pain: i.effort === 'pain' };
+    return [{ id: i.id, name: ex?.name ?? i.name, did: did(i) ? summary(i) : 'pominięte', sets: setMarks(i, planned?.protocol.sets), goal: protocolLabel(i.protocol), trend: pct == null ? null : pct > UP ? 'up' : pct < DOWN ? 'down' : 'flat', pain: i.effort === 'pain' }];
   });
+  // Taken out of the session altogether.
+  for (const p of left) if (!p.optional && p.protocol.type !== 'test') rows.push({ id: p.id, name: exercises.find((e) => e.id === p.exerciseId)?.name ?? '', did: 'pominięte', sets: Array.from({ length: p.protocol.sets }, () => 'none'), goal: protocolLabel(p.protocol), trend: null, pain: false });
   const count = (t: LastRow['trend']) => rows.filter((r) => r.trend === t).length, up = count('up'), down = count('down');
   const [word, grade]: [string, LastTraining['grade']] = w.kind === 'test' ? ['Test maksów', 'flat'] : rows.some((r) => r.pain) ? ['Trening z bólem', 'down']
     : a.planned > 0 && a.done / a.planned < 0.8 ? ['Trening niepełny', 'down'] : up > down ? ['Weszło lepiej niż poprzednio', 'up'] : down > up ? ['Weszło słabiej niż poprzednio', 'down']

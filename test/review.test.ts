@@ -47,5 +47,8 @@ test('the last training is told by how much was done and against the time before
   assert.equal(how(did('2026-12-23', 30)).word, 'Weszło tak jak poprzednio');
   assert.equal(how(did('2026-12-23', 27)).word, 'Weszło słabiej niż poprzednio');
   assert.equal(how(did('2026-12-23', 32, [5])).word, 'Trening niepełny');
+  assert.deepEqual(how(did('2026-12-23', 30, [5, 4])).rows[0].sets.slice(0, 3), ['hit', 'short', 'none']);
+  const gone = { ...did('2026-12-23', 30), plan: [item, block.days[1].items[1]] };
+  assert.deepEqual([lastTraining(gone, [gone], exercises).rows[1].did, new Set(lastTraining(gone, [gone], exercises).rows[1].sets)], ['pominięte', new Set(['none'])]);
   assert.equal(lastTraining(a, [a], exercises).word, 'Trening zrobiony', 'nothing to compare with');
 });
