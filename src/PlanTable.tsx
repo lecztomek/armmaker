@@ -23,7 +23,7 @@ export function Analysis({ block, exercises, }: { block: Block; exercises: Exerc
   const top = Math.max(20, ...MUSCLES.map((k) => a.weeks[k].sets));
   return (
     <section className="card analysis">
-      <h2>Analiza bloku: {character(a.split)}</h2>
+      <h2>Analiza planu: {character(a.split)}</h2>
       <SplitBar split={a.split} />
       <p className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]} {Math.round((a.split[k] / total(a.split)) * 100)}%</span>)}</p>
       <div className="weekbars">
@@ -40,7 +40,7 @@ export function Analysis({ block, exercises, }: { block: Block; exercises: Exerc
       </div>
       <p className="legend"><span><i className="zone" />w sam raz na tydzień</span><span><i className="strength side" />w sesjach blade = mięsień poboczny</span></p>
       {a.notes.length ? <ul>{a.notes.map((n) => <li key={n.text} className={n.bad ? 'bad' : ''}>{n.text}</li>)}</ul> : <p>✓ Objętość i rozkład wyglądają dobrze.</p>}
-      <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Pierwsze dwa ćwiczenia sesji liczą się w pełni, kolejne za 90, 80 i 70%, opcjonalne za połowę, rehab wcale. ★ przy mięśniu = rozwijany w tym bloku.</small>
+      <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Pierwsze dwa ćwiczenia sesji liczą się w pełni, kolejne za 90, 80 i 70%, opcjonalne za połowę, rehab wcale. ★ przy mięśniu = rozwijany w tym planie.</small>
     </section>
   );
 }

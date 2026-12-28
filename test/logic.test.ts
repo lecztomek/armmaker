@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, lastTrained, makeItem, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, lastTrained, makeItem, maxHistory, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Effort, Exercise, ProgressionKind, Protocol, Workout } from '../src/types.ts';
 
@@ -159,4 +159,13 @@ test('progression by reserve, in percent rounded to the step', () => {
   assert.equal(next([5, 5, 5, 5], 'pain'), 34);
   assert.equal(next([5, 5, 5, 5], 'ok', 10), 10.5, 'at least one step');
   assert.equal(next([5, 5, 5, 5], 'ok', 100, 5), 105, 'what the machine allows');
+});
+
+test('maxes typed in by hand join the tested ones, newest first', () => {
+  const e = { ...ex('wrist'), perLocation: false }, list = [maxWorkout(e, '2026-09-01', 'Dom', { P: 30, L: 28 }), maxWorkout(e, '2026-11-01', 'Krk', { P: 34, L: null }), maxWorkout(e, '2026-10-01', 'Dom', { P: 32, L: 29 })];
+  const [g] = maxHistory(list, [e]);
+  assert.deepEqual(g.entries.map((x) => [x.date, x.kg]), [['2026-11-01', { P: 34 }], ['2026-10-01', { P: 32, L: 29 }], ['2026-09-01', { P: 30, L: 28 }]]);
+  assert.deepEqual(g.best, { P: 34, L: 29 });
+  assert.equal(maxHistory(list, [{ ...e, perLocation: true }]).length, 2);
+  assert.equal(records(list, [e])[0].best.P!.kg, 34);
 });

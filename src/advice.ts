@@ -81,21 +81,21 @@ export function testAdvice(ws: Workout[], block: Block | undefined, exercises: E
       !i.skipped && i.sets.some((s) => s.done) && exercises.find((e) => e.id === i.exerciseId)?.direction === exercise.direction)).sort(newestFirst)[0];
     const rested = max(now, ...(lastWork ? [addDays(lastWork.date, DAYS_FRESH)] : []), ...(recovery ? [addDays(recovery, 1)] : []));
     const make = (level: TestAdvice['level'], reason: string, from = rested): TestAdvice => ({ exercise, priority, level, reason, from, last });
-    if (!last) return make('due', 'Priorytet bloku bez żadnego maksa: potrzebny punkt startowy');
+    if (!last) return make('due', 'Priorytet planu bez żadnego maksa: potrzebny punkt startowy');
     const age = daysBetween(last.date, now), gain = `ciężary robocze wzrosły o ${Math.round(last.growth * 100)}% od testu`;
     const notBefore = addDays(last.date, MIN_GAP);
     if (!block) return age >= NO_BLOCK_GAP ? make('optional', `Ostatni test ${age} dni temu`) : make('later', 'Kontrolnie', addDays(last.date, NO_BLOCK_GAP));
-    if (left <= 0 && age >= 14) return make(priority ? 'due' : 'optional', priority ? 'Koniec bloku: sprawdź, ile dał' : 'Koniec bloku: kontrola podtrzymania');
+    if (left <= 0 && age >= 14) return make(priority ? 'due' : 'optional', priority ? 'Koniec planu: sprawdź, ile dał' : 'Koniec planu: kontrola podtrzymania');
     if (priority) {
-      if (trained.length < half && daysBetween(last.date, start) > MIN_GAP) return make('due', 'Początek bloku, a ostatni test jest stary: potrzebny punkt startowy');
+      if (trained.length < half && daysBetween(last.date, start) > MIN_GAP) return make('due', 'Początek planu, a ostatni test jest stary: potrzebny punkt startowy');
       if (age >= MIN_GAP && last.growth >= GROWTH) return make('optional', `Możliwy nowy maks: ${gain}`);
-      if (age >= MIN_GAP && trained.length >= half && left > perCycle) return make('optional', 'Połowa bloku: sprawdź, czy idzie w dobrą stronę');
+      if (age >= MIN_GAP && trained.length >= half && left > perCycle) return make('optional', 'Połowa planu: sprawdź, czy idzie w dobrą stronę');
       return trained.length < half
-        ? make('later', 'Połowa bloku', max(notBefore, inTrainings(half - trained.length)))
-        : make('later', 'Koniec bloku', max(addDays(last.date, 14), inTrainings(left)));
+        ? make('later', 'Połowa planu', max(notBefore, inTrainings(half - trained.length)))
+        : make('later', 'Koniec planu', max(addDays(last.date, 14), inTrainings(left)));
     }
     if (age >= CONTROL_GAP) return make('optional', `Kontrolnie: ostatni test ${age} dni temu`);
-    return make('later', 'Koniec bloku', max(addDays(last.date, 14), inTrainings(left)));
+    return make('later', 'Koniec planu', max(addDays(last.date, 14), inTrainings(left)));
   };
   const rank = { due: 0, optional: 1, later: 2 };
   return [...untested, ...exercises.filter((e) => tested.has(e.id))].map(advise)

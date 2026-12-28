@@ -26,7 +26,7 @@ export function ImportPlan({ code }: { code: string }) {
         <p className="muted">{[block.priorities, plural(block.length, 'trening', 'treningi', 'treningów'), `cykl ${block.days.length}-dniowy`].filter(Boolean).join(' · ')}</p>
         <button type="button" className="primary wide" onClick={add}>Dodaj do moich planów</button>
         <button type="button" className="ghost wide" onClick={() => go('plan')}>Nie dodawaj</button>
-        <p className="muted">Dostajesz własną kopię. Twój obecny blok i treningi się nie zmienią.</p>
+        <p className="muted">Dostajesz własną kopię. Twój obecny plan i treningi się nie zmienią.</p>
       </section>
       {block.days.map((d, i) => (
         <section key={d.id} className={`card ${d.rest ? 'restday' : ''}`}>

@@ -74,6 +74,8 @@ export interface Workout {
   startedAt: number; finishedAt?: number | null; status: 'active' | 'done'; items: WorkoutItem[];
   /** What the plan said when the workout started; `items` is what was really done. */
   plan?: PlanItem[];
+  /** Written down after the fact: no timers, no suggestions. */
+  past?: boolean;
   /** Sparring only: days of rest planned after it, and notes. */
   recoveryDays?: number; log?: string;
 }

@@ -1,6 +1,6 @@
 import { StatusLine } from './StatusCard.tsx';
-import { useEffect, useState } from 'react';
-import type { Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
@@ -35,9 +35,46 @@ export function beginTest(exercises: Exercise[]) {
   go(`trening/${w.id}`);
 }
 
+const fromDay = (block: Block, i: number, exercises: Exercise[]) => {
+  const day = block.days[i];
+  return {
+    kind: 'training' as const, blockId: block.id, blockName: block.name, dayIndex: i, title: day.name || `Dzień ${i + 1}`, plan: day.items,
+    items: day.items.flatMap((p) => { const ex = exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p, ex, block) }, ex)] : []; }),
+  };
+};
+
+/** Writes down a training that already took place. */
+export function PastSheet({ onClose }: { onClose: () => void }) {
+  const s = useStore(), plans = s.blocks.filter((b) => b.days.some((d) => !d.rest));
+  const [date, setDate] = useState(today());
+  const [place, setPlace] = useState(s.settings.lastLocation);
+  const [planId, setPlanId] = useState((plans.find((b) => b.status === 'active') ?? plans[0])?.id ?? '');
+  const [choice, setChoice] = useState<string | null>(null);
+  const plan = plans.find((b) => b.id === planId), picked = choice ?? 'free';
+  const add = () => {
+    const base = picked === 'free' || !plan
+      ? { kind: 'free' as const, blockId: plan?.id ?? null, blockName: plan?.name ?? '', dayIndex: null, title: 'Wolny trening', items: [] } : fromDay(plan, Number(picked), s.exercises);
+    const w: Workout = { ...base, id: uid(), date, location: place, startedAt: Date.now(), finishedAt: null, status: 'active', past: true };
+    save('workouts', prefill(w, s.workouts, s.exercises));
+    go(`trening/${w.id}`);
+  };
+  return (
+    <Sheet title="Dopisz trening" onClose={onClose}>
+      <Field label="Data"><input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+      <div className="field"><span>Miejsce</span><Chips label="Miejsce" options={s.settings.locations.map((l) => [l, l] as const)} value={place} onChange={setPlace} /></div>
+      {plans.length > 0 && <Field label="Plan"><select value={planId} onChange={(e) => { setPlanId(e.target.value); setChoice(null); }}>{plans.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}<option value="">Bez planu</option></select></Field>}
+      <div className="options" role="radiogroup" aria-label="Co to był za trening">
+        {plan?.days.map((d, i) => !d.rest && <Option key={d.id} on={picked === String(i)} onPick={() => setChoice(String(i))} title={`${i + 1}. ${d.name || 'Trening'}`} hint={d.items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ')} />)}
+        <Option on={picked === 'free'} onPick={() => setChoice('free')} title="Wolny trening" hint="Ćwiczenia wybierasz sam" />
+      </div>
+      <button type="button" className="primary wide" onClick={add}>Dalej: wpisz wyniki</button>
+    </Sheet>
+  );
+}
+
 export function Home() {
   const s = useStore();
-  const [choosing, setChoosing] = useState(false);
+  const [choice, setChoice] = useState<string | null>(null);
   const block = s.blocks.find((b) => b.status === 'active');
   const active = s.workouts.filter((w) => w.status === 'active').sort(newestFirst);
   const last = s.workouts.filter((w) => w.status === 'done' && (w.kind === 'training' || w.kind === 'free')).sort(newestFirst)[0];
@@ -51,14 +88,7 @@ export function Home() {
     save('workouts', prefill(full, s.workouts, s.exercises));
     go(`trening/${full.id}`);
   };
-  const startDay = (i: number) => {
-    if (!block) return;
-    const day = block.days[i];
-    start({
-      kind: 'training', blockId: block.id, blockName: block.name, dayIndex: i, title: day.name || `Dzień ${i + 1}`, plan: day.items,
-      items: day.items.flatMap((p) => { const ex = s.exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p, ex, block) }, ex)] : []; }),
-    });
-  };
+  const startDay = (i: number) => { if (block) start(fromDay(block, i, s.exercises)); };
   const startOther = (kind: 'free' | 'sparring') => {
     const b = block;
     const title = { free: 'Wolny trening', sparring: 'Sparing' }[kind];
@@ -73,71 +103,61 @@ export function Home() {
   const doneCount = block ? blockWorkouts(s.workouts, block).length : 0;
   const trainIdx = block ? nextTrainingDay(block.days, idx) : -1;
 
+  // The next day of the plan is picked at once, so usually one tap starts the training.
+  const valid = choice != null && (Number.isNaN(Number(choice)) || (block?.days[Number(choice)] && !block.days[Number(choice)].rest));
+  const picked = valid ? choice : trainIdx >= 0 ? String(trainIdx) : 'free';
+  const begin = () => (picked === 'test' ? beginTest([]) : picked === 'free' || picked === 'sparring' ? startOther(picked) : startDay(Number(picked)));
+
   return (
     <main>
-      <Header title="Trening" />
+      <Header title="Trening"><button type="button" className="tag" onClick={() => go('ustawienia')}>Ustawienia</button></Header>
       {active.map((w) => (
         <button type="button" key={w.id} className="card resume" onClick={() => go(`trening/${w.id}`)}>
-          <span><b>{w.title}</b><small>w toku · {fmtDate(w.date)} · {w.location}</small></span><b>Wróć ›</b>
+          <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)} · {w.location}</small></span><b>Wróć ›</b>
         </button>
       ))}
-      {!block && (
-        <section className="card">
-          <h2>Brak aktywnego bloku</h2>
-          <p>Ułóż blok w planie i ustaw go jako aktywny.</p>
-          <button type="button" className="primary" onClick={() => go('plan')}>Przejdź do planu</button>
-        </section>
-      )}
-      {block && (
-        <section className="card next">
-          <button type="button" className="blockline" onClick={() => go(`raport/${block.id}`)}>
-            <span>{block.name}</span><span>{doneCount} / {block.length} ›</span>
-          </button>
-          <progress max={block.length} value={Math.min(doneCount, block.length)} aria-label="Postęp bloku" />
-          {doneCount >= block.length && <p className="notice">Blok ukończony. Zrób test maksów i zakończ blok w planie.</p>}
-          <StatusLine />
-          {due.length > 0 && <button type="button" className="notice" onClick={() => go('postep')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
-          {!day ? <><p>Ten blok nie ma jeszcze dni.</p><button type="button" className="primary" onClick={() => go(`plan/${block.id}`)}>Dodaj dni</button></> : (
-            <>
-              <h2>{recovery ? 'Regeneracja po sparingu' : day.rest ? 'Dziś wolne' : day.name || `Dzień ${idx + 1}`}</h2>
-              {recovery && <p>Wolne do {fmtDate(recovery)} włącznie. Cykl poczeka.</p>}
-              <p className="muted">Dzień {idx + 1} z {block.days.length} w cyklu{last && ` · ostatni trening ${ago(last.date, now)}`}</p>
-              {!resting && <ItemList items={day.items} exercises={s.exercises} />}
-              {resting && trainIdx >= 0 && <p>Następny: <b>{block.days[trainIdx].name || `Dzień ${trainIdx + 1}`}</b></p>}
-            </>
-          )}
-          {day && trainIdx >= 0 && (
-            <>
-              <h3>Gdzie trenujesz?</h3>
-              <Place s={s} place={place} />
-              <button type="button" className={resting ? 'ghost wide' : 'primary wide'} onClick={() => startDay(trainIdx)}>
-                {resting ? 'Trenuj mimo to' : 'Zacznij trening'}
-              </button>
-              <button type="button" className="link" onClick={() => setChoosing(true)}>Wybierz inny dzień cyklu</button>
-            </>
-          )}
-        </section>
-      )}
-      <section className="card">
-        <h2>Poza cyklem</h2>
-        <p className="muted">Liczy się do historii bloku, ale nie przesuwa kolejki treningów.</p>
-        <button type="button" className="ghost wide" onClick={() => startOther('free')}>Wolny trening</button>
-        <div className="actions two">
-          <button type="button" className="ghost" onClick={() => startOther('sparring')}>Sparing</button>
-          <button type="button" className="ghost" onClick={() => beginTest([])}>Test maksów</button>
-        </div>
-      </section>
-      {choosing && block && (
-        <Sheet title="Wybierz dzień" onClose={() => setChoosing(false)}>
-          <p className="muted">Cykl będzie kontynuowany od wybranego dnia.</p>
-          {block.days.map((d, i) => (
-            <button type="button" key={d.id} className="row" onClick={() => { save('blocks', { ...block, pos: i }); setChoosing(false); }}>
-              <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b><small>{d.items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ')}</small></span>
+      <section className="card next">
+        {block ? (
+          <>
+            <button type="button" className="blockline" onClick={() => go(`raport/${block.id}`)}>
+              <span>{block.name}</span><span>{doneCount} / {block.length} ›</span>
             </button>
+            <progress max={block.length} value={Math.min(doneCount, block.length)} aria-label="Postęp planu" />
+            {doneCount >= block.length && <button type="button" className="notice" onClick={() => go('plan')}><b>Plan ukończony ›</b><small>Zrób test maksów, a potem wybierz następny plan.</small></button>}
+            <StatusLine />
+          </>
+        ) : (
+          <button type="button" className="notice" onClick={() => go('plan')}><b>{s.blocks.length ? 'Wybierz aktywny plan ›' : 'Ułóż pierwszy plan ›'}</b><small>Bez niego możesz zrobić wolny trening albo test maksów.</small></button>
+        )}
+        {due.length > 0 && <button type="button" className="notice" onClick={() => go('maksy')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
+        {resting && trainIdx >= 0 && <p>{recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : 'Dziś wolne według planu.'} Możesz mimo to trenować.</p>}
+        <h2>Co dziś robisz?</h2>
+        {last && <p className="muted">Ostatni trening {ago(last.date, now)}</p>}
+        <div className="options" role="radiogroup" aria-label="Co dziś robisz">
+          {block?.days.map((d, i) => !d.rest && (
+            <Option key={d.id} on={picked === String(i)} onPick={() => setChoice(String(i))} title={`${i + 1}. ${d.name || 'Trening'}`} tag={i === trainIdx ? 'następny' : ''}
+              hint={d.items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ')}>
+              <ItemList items={d.items} exercises={s.exercises} />
+            </Option>
           ))}
-        </Sheet>
-      )}
+          <Option on={picked === 'free'} onPick={() => setChoice('free')} title="Wolny trening" hint="Ćwiczenia wybierasz sam"><p className="muted">Ćwiczenia dodasz w trakcie. Nie przesuwa kolejki dni w planie.</p></Option>
+          <Option on={picked === 'test'} onPick={() => setChoice('test')} title="Test maksów" hint="Próby na 1 powtórzenie" />
+          <Option on={picked === 'sparring'} onPick={() => setChoice('sparring')} title="Sparing" hint="Notatki i dni regeneracji" />
+        </div>
+        <h3>Gdzie?</h3>
+        <Place s={s} place={place} />
+        <button type="button" className="primary wide" onClick={begin}>{picked === 'test' ? 'Zacznij test maksów' : picked === 'sparring' ? 'Dodaj sparing' : 'Zacznij trening'}</button>
+      </section>
     </main>
+  );
+}
+
+function Option({ on, onPick, title, tag, hint, children }: { on: boolean; onPick: () => void; title: string; tag?: string; hint: string; children?: ReactNode }) {
+  return (
+    <div className={`option ${on ? 'on' : ''}`}>
+      <button type="button" role="radio" aria-checked={on} onClick={onPick}><i aria-hidden="true" /><span><b>{title}</b>{tag && <em>{tag}</em>}{!(on && children) && <small>{hint}</small>}</span></button>
+      {on && children}
+    </div>
   );
 }
 
@@ -238,10 +258,10 @@ function Session({ w }: { w: Workout }) {
   const toggle = (item: WorkoutItem, n: number) => {
     unlockSound();
     const done = !item.sets[n].done;
-    const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, done, at: done ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
+    const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
     setItem(item.id, (i) => ({ ...i, sets }));
     if (!done || !running) return;
-    if (item.restSec > 0) setRest({ start: Date.now(), secs: item.restSec });
+    if (item.restSec > 0 && !w.past) setRest({ start: Date.now(), secs: item.restSec });
     // MAX sets have no target, so results may still be missing: keep the card open.
     const missing = item.protocol.type === 'max' && handsOf(item.twoHanded).some((h) => sets.some((x) => x.r[h] == null));
     if (sets.every((x) => x.done) && !missing && !isTest(w)) {
@@ -264,9 +284,10 @@ function Session({ w }: { w: Workout }) {
     if (left && !confirm(`${plural(left, 'ćwiczenie nie jest dokończone', 'ćwiczenia nie są dokończone', 'ćwiczeń nie jest dokończonych')}${w.items.some((i) => i.key && !finishedItem(i)) ? `, w tym priorytetowe: ${w.items.filter((i) => i.key && !finishedItem(i)).map((i) => i.name).join(', ')}` : ''}. Zakończyć mimo to?`)) return;
     put({ status: 'done', finishedAt: Date.now() });
     const b = s.blocks.find((x) => x.id === w.blockId);
-    if (b && w.dayIndex != null && b.days.length) save('blocks', { ...b, pos: (w.dayIndex + 1) % b.days.length });
+    // A training written down later moves the plan only when nothing newer was done in it.
+    if (b && w.dayIndex != null && b.days.length && !(w.past && blockWorkouts(s.workouts, b).some((x) => x.date > w.date))) save('blocks', { ...b, pos: (w.dayIndex + 1) % b.days.length });
     setRest(null);
-    go(isTest(w) ? (b ? `raport/${b.id}` : 'postep') : '');
+    go(isTest(w) ? 'maksy' : w.past ? 'historia' : '');
   };
   const drop = () => {
     if (!confirm('Usunąć ten trening razem z wynikami?')) return;
@@ -301,10 +322,11 @@ function Session({ w }: { w: Workout }) {
       {w.items.map((i) => (
         <ItemCard key={i.id} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
           onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
+          onAll={() => { setItem(i.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.done ? y : { ...y, done: true, w: { ...x.w } })) })); }}
           onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={() => { unlockSound(); setHold(i.id); }} />
       ))}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
-      {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : 'Zakończ trening'}</button>}
+      {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
       {rest && <RestBar rest={rest} onChange={setRest} />}
       {picking && <ExercisePicker onPick={pick} onClose={() => setPicking(null)} />}
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol} onClose={() => setProtocol(null)} />}
@@ -316,9 +338,9 @@ function Session({ w }: { w: Workout }) {
   );
 }
 
-function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold }: {
+function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll }: {
   s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
-  onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: () => void;
+  onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: () => void; onAll: () => void;
 }) {
   const [more, setMore] = useState(false);
   useEffect(() => { if (!open) setMore(false); }, [open]);
@@ -328,7 +350,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
-  const tips = w.status === 'active' && open && !item.skipped && done === 0 ? suggest(s.workouts, w, item, ex) : [];
+  const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 ? suggest(s.workouts, w, item, ex) : [];
   return (
     <section className={`card item ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
@@ -406,7 +428,8 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   </div>
                 ))}
               </div>
-              {isTimed(p) && !complete && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {holdSecs(item)} s</button>}
+              {w.past && !complete && <button type="button" className="primary wide" onClick={onAll}>✓ Wszystkie serie zrobione</button>}
+              {isTimed(p) && !complete && !w.past && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {holdSecs(item)} s</button>}
             </>
           ))}
           <div className="actions">

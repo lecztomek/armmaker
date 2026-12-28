@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Block, Day, PlanItem } from './types.ts';
 import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, today, uid, usualPlan } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
-import { remove, save, useStore } from './store.ts';
+import { getState, remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
 import { ROLES, roleOf } from './analysis.ts';
 import { FocusCard } from './FocusCard.tsx';
@@ -17,7 +17,22 @@ function move<T>(list: T[], i: number, d: number): T[] {
   [out[i], out[j]] = [out[j], out[i]];
   return out;
 }
-const STATUS = { active: 'aktywny', planned: 'zaplanowany', done: 'zakończony' };
+/** One plan runs at a time. The one it replaces is finished if it was trained at all, else it goes back to the queue. */
+function activate(b: Block) {
+  const s = getState();
+  for (const x of s.blocks) if (x.status === 'active' && x.id !== b.id) {
+    const used = blockWorkouts(s.workouts, x).length > 0;
+    save('blocks', { ...x, status: used ? 'done' : 'planned', startedAt: used ? x.startedAt : null, finishedAt: used ? today() : null });
+  }
+  if (blockWorkouts(s.workouts, b).length >= b.length && confirm('Ten plan jest już przerobiony. Zacząć go od początku? Powstanie jego kopia, a stary raport zostanie.')) {
+    save('blocks', { ...copyOf(b, s.blocks), name: b.name, status: 'active', startedAt: today() });
+    save('blocks', { ...b, status: 'done', finishedAt: b.finishedAt ?? today() });
+  } else save('blocks', { ...b, status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
+}
+const copyOf = (b: Block, all: Block[]): Block => ({
+  ...b, id: uid(), name: `${b.name} (kopia)`, status: 'planned', pos: 0, startedAt: null, finishedAt: null, order: Math.max(...all.map((x) => x.order)) + 1,
+  days: b.days.map((d) => ({ ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) })),
+});
 
 export function Plan() {
   const s = useStore();
@@ -36,14 +51,15 @@ export function Plan() {
   };
   return (
     <main>
-      <Header title="Plan" />
+      <Header title="Plany" />
       {!blocks.length && (
         <section className="card">
-          <h2>Ułóż plan z bloków</h2>
-          <p>Możesz zacząć od swojego obecnego cyklu 6-dniowego i go poprawić albo od pustego bloku.</p>
+          <h2>Ułóż swój plan</h2>
+          <p>Możesz zacząć od swojego obecnego cyklu 6-dniowego i go poprawić albo od pustego.</p>
           <button type="button" className="primary wide" onClick={starter}>Wczytaj mój cykl 6-dniowy</button>
         </section>
       )}
+      {blocks.length > 0 && <p className="muted">Tu układasz plany. Z aktywnego wybierasz dni na ekranie Trening.</p>}
       {blocks.map((b, i) => (
         <section key={b.id} className={`card block ${b.status}`}>
           <button type="button" className="item-head" onClick={() => go(`plan/${b.id}`)}>
@@ -51,14 +67,16 @@ export function Plan() {
             <span className="state">›</span>
           </button>
           <div className="actions">
-            <span className={`badge ${b.status}`}>{STATUS[b.status]}{b.status === 'active' && ` ${blockWorkouts(s.workouts, b).length}/${b.length}`}</span>
+            <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
+              <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? `${blockWorkouts(s.workouts, b).length}/${b.length} treningów` : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
+            </button>
             <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>
             <button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
             <button type="button" className="ghost small" aria-label="Niżej" disabled={i === blocks.length - 1} onClick={() => swap(i, 1)}>↓</button>
           </div>
         </section>
       ))}
-      <button type="button" className="ghost wide" onClick={add}>+ Nowy blok</button>
+      <button type="button" className="ghost wide" onClick={add}>+ Nowy plan</button>
     </main>
   );
 }
@@ -72,7 +90,7 @@ export function BlockEditor({ id }: { id: string }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ day: string; item: string } | null>(null);
   const b = s.blocks.find((x) => x.id === id);
-  if (!b) return <main><Header title="Blok" back="plan" /><p className="empty">Nie ma takiego bloku.</p></main>;
+  if (!b) return <main><Header title="Plan" back="plan" /><p className="empty">Nie ma takiego planu.</p></main>;
   const put = (patch: Partial<Block>) => save('blocks', { ...b, ...patch });
   const setDay = (did: string, fn: (d: Day) => Day) => put({ days: b.days.map((d) => (d.id === did ? fn(d) : d)) });
   const setDays = (days: Day[]) => {
@@ -105,15 +123,8 @@ export function BlockEditor({ id }: { id: string }) {
     setDay, copyDay, removeDay, drop, moveDay: (i, d) => setDays(move(b.days, i, d)),
     add: setAdding, edit: (day, item) => setEditing({ day, item }), dragStart: (day, item) => { drag.current = { day, item }; },
   };
-  const activate = () => {
-    for (const x of s.blocks) if (x.status === 'active' && x.id !== b.id) save('blocks', { ...x, status: 'planned' });
-    put({ status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
-  };
   const copy = () => {
-    const c: Block = {
-      ...b, id: uid(), name: `${b.name} (kopia)`, status: 'planned', pos: 0, startedAt: null, finishedAt: null, order: Math.max(...s.blocks.map((x) => x.order)) + 1,
-      days: b.days.map((d) => ({ ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) })),
-    };
+    const c = copyOf(b, s.blocks);
     save('blocks', c);
     go(`plan/${c.id}`);
   };
@@ -131,20 +142,18 @@ export function BlockEditor({ id }: { id: string }) {
 
   return (
     <main className="planner">
-      <Header title={b.name || 'Blok'} back="plan" />
+      <Header title={b.name || 'Plan'} back="plan" />
       <div className="overview">
       <div className="column">
       <section className="card">
-        <Field label="Nazwa bloku"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
+        <Field label="Nazwa planu"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
         <Field label="Długość (liczba treningów)" hint={trainings ? `${plural(trainings, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym, razem około ${Math.round((b.length / trainings) * b.days.length / 7)} tyg.` : undefined}>
           <NumInput label="Długość" value={b.length} onChange={(n) => n && put({ length: Math.round(n) })} />
         </Field>
         <div className="actions">
-          {b.status !== 'active' && <button type="button" className="primary" onClick={activate}>Ustaw jako aktywny</button>}
-          {b.status === 'active' && <button type="button" className="ghost" onClick={() => put({ status: 'done', finishedAt: today() })}>Zakończ blok</button>}
           <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
           <button type="button" className="ghost" onClick={copy}>Kopiuj</button>
-          <button type="button" className="danger" onClick={() => { if (confirm('Usunąć blok? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
+          <button type="button" className="danger" onClick={() => { if (confirm('Usunąć plan? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
         </div>
         {msg && <p role="status">{msg}</p>}
       </section>

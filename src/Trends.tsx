@@ -39,20 +39,20 @@ export function Trends() {
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {ends.length > 0 && (
           <div className="facts">
-            <h3>Prognoza na koniec bloku</h3>
+            <h3>Prognoza na koniec planu</h3>
             {ends.map((p) => <div key={p.id}><span>{p.name}<small>{fmtDate(p.to)}, {p.focus(series.direction) === 'progress' ? 'rozwijasz ten kierunek' : p.focus(series.direction) === 'maintain' ? 'tylko utrzymanie' : 'tego kierunku nie ma w planie'}</small></span>
               <b>{forecasts.map((f) => { const v = at(f, p.to); return v ? `${tag(f.hand)}${one(v.mid)}` : ''; }).filter(Boolean).join(' · ')} kg</b></div>)}
           </div>
         )}
-        {forecasts.length > 0 && <p className="muted">{own ? 'Liczona z Twojego dotychczasowego tempa, które z czasem zwalnia.' : `Za mało Twoich wyników na własny trend, więc przyjmuję typowe ok. 5% na 8 tygodni rozwijania. Zmieni się po ${series.kind === 'max' ? 'kolejnym teście' : 'kilku sesjach'}.`}{role && role !== 'progress' && ' W obecnym bloku ten kierunek nie jest rozwijany, więc linia jest płaska.'}</p>}
-        {!forecasts.length && <p className="muted">Prognoza pojawi się, gdy będzie aktywny blok.</p>}
+        {forecasts.length > 0 && <p className="muted">{own ? 'Liczona z Twojego dotychczasowego tempa, które z czasem zwalnia.' : `Za mało Twoich wyników na własny trend, więc przyjmuję typowe ok. 5% na 8 tygodni rozwijania. Zmieni się po ${series.kind === 'max' ? 'kolejnym teście' : 'kilku sesjach'}.`}{role && role !== 'progress' && ' W obecnym planie ten kierunek nie jest rozwijany, więc linia jest płaska.'}</p>}
+        {!forecasts.length && <p className="muted">Prognoza pojawi się, gdy będzie aktywny plan.</p>}
         {gap != null && Math.abs(gap) >= 0.1 && <p>Różnica rąk: <b>{gap > 0 ? 'prawa' : 'lewa'} mocniejsza o {fmt(Math.abs(gap))} kg</b> ({one((Math.abs(gap) / Math.max(last.P!, last.L!)) * 100)}%)</p>}
         {series.kind === 'max' && ex && (
           <>
             <div className="grid2">{series.hands.map((h) => <Field key={h} label={`Cel ${tag(h)}(kg)`}><NumInput label={`Cel ${h}`} value={ex.goals?.[h]} placeholder="–" onChange={(n) => save('exercises', { ...ex, goals: { ...ex.goals, [h]: n || null } })} /></Field>)}</div>
             {series.hands.filter((h) => goals[h] && last[h]).map((h) => {
               const f = forecasts.find((x) => x.hand === h), hit = f?.points.find((p) => p.mid >= goals[h]!);
-              return <p key={h}>{tag(h)}{last[h]! >= goals[h]! ? <b>cel osiągnięty ✓</b> : <>do celu brakuje <b>{fmt(goals[h]! - last[h]!)} kg</b>{hit ? `, prognoza: ok. ${fmtDate(hit.date)}` : f ? ', poza zasięgiem zaplanowanych bloków' : ''}</>}</p>;
+              return <p key={h}>{tag(h)}{last[h]! >= goals[h]! ? <b>cel osiągnięty ✓</b> : <>do celu brakuje <b>{fmt(goals[h]! - last[h]!)} kg</b>{hit ? `, prognoza: ok. ${fmtDate(hit.date)}` : f ? ', poza zasięgiem zaplanowanych planów' : ''}</>}</p>;
             })}
           </>
         )}

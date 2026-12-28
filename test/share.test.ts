@@ -35,6 +35,6 @@ test('the receiver keeps own exercises with the same name', async () => {
 test('broken or hostile links are harmless', async () => {
   for (const bad of ['', 'abc', '%%%', code({ v: 2 }), code(null), code({ v: 1, name: 'x'.repeat(600_000) })]) assert.equal(await decodePlan(bad), null);
   const odd = (await decodePlan(code({ v: 1, name: {}, length: 'x', ex: [{ name: 5 }], days: [null, { items: [{ e: 0, protocol: { type: 'test', sets: 1e9 } }, { e: 9 }, 3] }] })))!;
-  assert.equal(odd.block.name, 'Blok');
+  assert.equal(odd.block.name, 'Plan');
   assert.deepEqual(odd.block.days.map((d) => d.items.map((i) => [i.protocol.type, i.protocol.sets])), [[], [['reps', 30]]]);
 });

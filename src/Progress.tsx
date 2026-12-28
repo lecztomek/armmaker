@@ -1,18 +1,21 @@
+import { useState } from 'react';
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, handsOf, newestFirst, plural, records, summary, today } from './logic.ts';
-import { testAdvice, type TestAdvice } from './advice.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary } from './logic.ts';
 import { StatusCard } from './StatusCard.tsx';
 import { Trends } from './Trends.tsx';
-import { beginTest } from './Training.tsx';
+import { PastSheet } from './Training.tsx';
 import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
 
 export function History() {
   const { workouts } = useStore();
+  const [adding, setAdding] = useState(false);
   const list = workouts.filter((w) => w.status === 'done').sort(newestFirst);
   return (
     <main>
       <Header title="Historia" />
+      <button type="button" className="primary wide" onClick={() => setAdding(true)}>+ Dopisz trening</button>
+      {adding && <PastSheet onClose={() => setAdding(false)} />}
       {!list.length && <p className="empty">Tu pojawią się zakończone treningi.</p>}
       {list.map((w) => (
         <button type="button" key={w.id} className="card history" onClick={() => go(`trening/${w.id}`)}>
@@ -27,67 +30,23 @@ export function History() {
 
 export function Records() {
   const s = useStore();
-  const rows = records(s.workouts, s.exercises);
   const blocks = s.blocks.filter((b) => blockWorkouts(s.workouts, b).length || s.workouts.some((w) => w.kind === 'test' && w.blockId === b.id)).sort((a, b) => b.order - a.order);
   return (
     <main>
       <Header title="Postęp" />
       <StatusCard />
       <Trends />
-      <TestPlan />
-      <h2 className="section">Maksy z testów</h2>
-      {!rows.length && <p className="empty">Zrób test maksów z ekranu Trening. Starsze rekordy też tak wpiszesz: zmień datę testu na dawną.</p>}
-      {rows.map((r) => (
-        <section key={r.exerciseId + r.location} className="card record">
-          <span><b>{r.name}</b><small>{[r.location, plural(r.tests, 'test', 'testy', 'testów')].filter(Boolean).join(' · ')}</small></span>
-          <div>{handsOf(!!r.best.B).map((h) => <span key={h}><small>{h === 'B' ? 'oburącz' : h}</small><b>{fmt(r.best[h]?.kg)}</b><small>{r.best[h] ? fmtDate(r.best[h].date).slice(0, 5) : 'kg'}</small></span>)}</div>
-        </section>
-      ))}
-      <h2 className="section">Raporty bloków</h2>
-      {!blocks.length && <p className="empty">Raport pojawi się po pierwszym treningu w bloku.</p>}
+      <h2 className="section">Raporty planów</h2>
+      {!blocks.length && <p className="empty">Raport pojawi się po pierwszym treningu w planie.</p>}
       {blocks.map((b) => <button type="button" key={b.id} className="row" onClick={() => go(`raport/${b.id}`)}><span><b>{b.name}</b><small>{blockWorkouts(s.workouts, b).length} / {b.length} treningów</small></span></button>)}
     </main>
-  );
-}
-
-/** When to test which max, and what to aim for. */
-function TestPlan() {
-  const s = useStore();
-  const now = today();
-  const all = testAdvice(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises, now);
-  if (!all.length) return null;
-  const current = all.filter((a) => a.level !== 'later'), later = all.filter((a) => a.level === 'later');
-  const ready = current.filter((a) => a.from <= now);
-  const goal = (a: TestAdvice) => a.last?.targets.map((t) => `${t.hand === 'B' ? '' : `${t.hand} `}${fmt(t.last)} → ${fmt(t.target)} kg`).join(' · ');
-  // More than three maxes in one go spoils the later ones.
-  const start = (ready.some((a) => a.level === 'due') ? ready.filter((a) => a.level === 'due') : ready).slice(0, 3);
-  return (
-    <>
-      <h2 className="section">Kiedy testować maks</h2>
-      {current.map((a) => (
-        <section key={a.exercise.id} className={`card advice ${a.level}`}>
-          <span className="blockline"><b>{a.exercise.name}</b><span>{a.level === 'due' ? 'zalecany' : 'opcjonalny'}</span></span>
-          <p>{a.reason}</p>
-          {a.last && <p>Cel: <b>{goal(a)}</b></p>}
-          <p className="muted">{a.from <= now ? 'Możesz testować dziś, jesteś wypoczęty w tym kierunku' : `Najlepiej od ${fmtDate(a.from)}, po odpoczynku od tego kierunku`}</p>
-        </section>
-      ))}
-      {start.length > 0 && <button type="button" className="primary wide" onClick={() => beginTest(start.map((a) => a.exercise))}>Zacznij test ({start.length})</button>}
-      {!current.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
-      {later.length > 0 && (
-        <section className="card facts">
-          <h2>Następne testy</h2>
-          {later.map((a) => <div key={a.exercise.id}><span>{a.exercise.name}<small>{a.reason.toLowerCase()}</small></span><b>ok. {fmtDate(a.from)}</b></div>)}
-        </section>
-      )}
-    </>
   );
 }
 
 export function BlockReport({ id }: { id: string }) {
   const s = useStore();
   const b = s.blocks.find((x) => x.id === id);
-  if (!b) return <main><Header title="Raport" back="postep" /><p className="empty">Nie ma takiego bloku.</p></main>;
+  if (!b) return <main><Header title="Raport" back="postep" /><p className="empty">Nie ma takiego planu.</p></main>;
   const done = blockWorkouts(s.workouts, b);
   const free = blockWorkouts(s.workouts, b, 'free').length, sparrings = blockWorkouts(s.workouts, b, 'sparring').length;
   const a = adherence(done);
@@ -95,11 +54,11 @@ export function BlockReport({ id }: { id: string }) {
   const r = blockReport(s.workouts, b, s.exercises);
   return (
     <main>
-      <Header title="Raport bloku" back="postep" />
+      <Header title="Raport planu" back="postep" />
       <section className="card">
         <h2>{b.name}</h2>
         <p className="muted">{[b.priorities, done.length && `${fmtDate(done.at(-1)!.date)} – ${fmtDate(done[0].date)}`].filter(Boolean).join(' · ')}</p>
-        <progress max={b.length} value={Math.min(done.length, b.length)} aria-label="Postęp bloku" />
+        <progress max={b.length} value={Math.min(done.length, b.length)} aria-label="Postęp planu" />
         <p>{[`${done.length} z ${b.length} treningów`, free && plural(free, 'wolny trening', 'wolne treningi', 'wolnych treningów'), sparrings && plural(sparrings, 'sparing', 'sparingi', 'sparingów')].filter(Boolean).join(' · ')}</p>
       </section>
       {a.workouts > 0 && (
@@ -113,9 +72,9 @@ export function BlockReport({ id }: { id: string }) {
         </section>
       )}
       <h2 className="section">Maksy: przed → po</h2>
-      {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="empty">Brak testów w tym bloku. Zrób test na początku i na końcu, a zobaczysz, co blok dał.</p>}
+      {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="empty">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}
       <h2 className="section">Ciężary robocze: początek → teraz</h2>
-      {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="empty">Brak treningów w tym bloku.</p>}
+      {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="empty">Brak treningów w tym planie.</p>}
     </main>
   );
 }

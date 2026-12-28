@@ -18,7 +18,7 @@ const EX: Record<string, [string, string, boolean, boolean, string]> = {
 };
 
 export function newBlock(order: number): Block {
-  return { id: uid(), name: 'Nowy blok', priorities: '', length: 24, days: [], pos: 0, status: 'planned', order };
+  return { id: uid(), name: 'Nowy plan', priorities: '', length: 24, days: [], pos: 0, status: 'planned', order };
 }
 
 /** The 6-day cycle from docs/spec.md, without weights. */

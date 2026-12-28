@@ -47,7 +47,7 @@ export function SettingsScreen() {
   };
   return (
     <main>
-      <Header title="Ustawienia" />
+      <Header title="Ustawienia" back="" />
       <section className="card">
         <h2>Miejsca treningu</h2>
         <p className="muted">Ćwiczenia na wyciągu mają osobną historię ciężarów w każdym miejscu.</p>

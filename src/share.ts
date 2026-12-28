@@ -71,7 +71,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
       }];
     };
     const days = list(raw.days, 60).map((d) => ({ id: uid(), name: str(d.name), rest: d.rest === true, items: list(d.items, 60).flatMap(item) }));
-    return { exercises, block: { id: uid(), name: str(raw.name) || 'Blok', priorities: str(raw.priorities), length: Math.round(num(raw.length, 1, 1000, 24)), days, pos: 0, status: 'planned', order: 0 } };
+    return { exercises, block: { id: uid(), name: str(raw.name) || 'Plan', priorities: str(raw.priorities), length: Math.round(num(raw.length, 1, 1000, 24)), days, pos: 0, status: 'planned', order: 0 } };
   } catch { return null; }
 }
 

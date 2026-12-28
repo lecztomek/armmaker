@@ -165,6 +165,32 @@ export function summary(item: WorkoutItem): string {
   }).join(' · ');
 }
 
+export interface MaxEntry { workout: Workout; item: WorkoutItem; date: string; kg: PerHand }
+export interface MaxGroup { exerciseId: string; name: string; location: string; best: PerHand; entries: MaxEntry[] }
+/** Every lifted max, newest first, grouped by exercise (and place where the pulley matters). */
+export function maxHistory(ws: Workout[], exercises: Exercise[]): MaxGroup[] {
+  const map = new Map<string, MaxGroup>();
+  for (const workout of ws.filter((w) => w.status === 'done').sort(newestFirst)) for (const item of workout.items) {
+    if (item.protocol.type !== 'test' || item.skipped) continue;
+    const kg: PerHand = Object.fromEntries(handsOf(item.twoHanded).flatMap((h) => { const v = topValue(item, h); return v ? [[h, v]] : []; }));
+    if (!Object.keys(kg).length) continue;
+    const ex = exercises.find((e) => e.id === item.exerciseId), location = ex?.perLocation ? workout.location : '', key = `${item.exerciseId}|${location}`;
+    const g = map.get(key) ?? { exerciseId: item.exerciseId, name: ex?.name ?? item.name, location, best: {}, entries: [] };
+    for (const h of Object.keys(kg) as Hand[]) g.best[h] = Math.max(g.best[h] ?? 0, kg[h]!);
+    g.entries.push({ workout, item, date: workout.date, kg });
+    map.set(key, g);
+  }
+  return [...map.values()];
+}
+/** A max typed in by hand, stored like any other test. */
+export function maxWorkout(ex: Exercise, date: string, location: string, kg: PerHand, block?: Block): Workout {
+  const item = makeItem({ id: '', exerciseId: ex.id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, intensity: '', note: '' }, ex);
+  const lifted = Object.fromEntries(Object.entries(kg).filter(([, n]) => n)) as PerHand;
+  item.sets = [{ done: true, w: lifted, r: Object.fromEntries(Object.keys(lifted).map((h) => [h, 1])) }];
+  const now = Date.now();
+  return { id: uid(), kind: 'test', blockId: block?.id ?? null, blockName: block?.name ?? '', dayIndex: null, title: 'Test maksów', date, location, startedAt: now, finishedAt: now, status: 'done', items: [item] };
+}
+
 export interface Best { kg: number; date: string; location: string }
 export interface RecordRow { exerciseId: string; name: string; location: string; best: Partial<Record<Hand, Best>>; tests: number }
 /** Best successful test attempt per exercise and hand; per location when weights are not comparable. */

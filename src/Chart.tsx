@@ -80,7 +80,7 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
       <figcaption className="legend">
         {series.hands.map((h) => <span key={h}><i className={`key ${h}`} />{NAME[h]}</span>)}
         {forecasts.length > 0 && <span><i className="key dash" />prognoza i jej zakres</span>}
-        {plan.length > 0 && <span>★ blok rozwija ten kierunek</span>}
+        {plan.length > 0 && <span>★ plan rozwija ten kierunek</span>}
       </figcaption>
     </figure>
   );

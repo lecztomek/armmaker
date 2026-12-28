@@ -1,3 +1,4 @@
+import { Maxes } from './Maxes.tsx';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { backend, isDemo } from './backend.ts';
@@ -11,8 +12,8 @@ import { BlockReport, History, Records } from './Progress.tsx';
 import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
 import './style.css';
 
-const TABS = [['', 'Trening', 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['cwiczenia', 'Baza', 'M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7'], ['ustawienia', 'Więcej', 'M5 12h.01M12 12h.01M19 12h.01']] as const;
-const TAB_OF: Record<string, string> = { trening: '', import: 'plan', raport: 'postep' };
+const TABS = [['', 'Trening', 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['cwiczenia', 'Baza', 'M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['maksy', 'Maksy', 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 5M17 6h3c0 3-1 4-3 5M12 14v5M8 20h8'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7']] as const;
+const TAB_OF: Record<string, string> = { trening: '', import: 'plan', raport: 'postep', ustawienia: '' };
 
 function Login() {
   const [err, setErr] = useState('');
@@ -38,6 +39,7 @@ function Screen({ route: [a, b] }: { route: string[] }) {
     case 'import': return <ImportPlan key={b} code={b ?? ''} />;
     case 'cwiczenia': return <Exercises />;
     case 'historia': return <History />;
+    case 'maksy': return <Maxes />;
     case 'postep': return <Records />;
     case 'raport': return <BlockReport id={b} />;
     case 'ustawienia': return <SettingsScreen />;

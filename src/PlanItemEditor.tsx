@@ -32,7 +32,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
   const setP = (patch: Partial<typeof p>) => onChange({ ...item, protocol: { ...p, ...patch } });
   return (
     <Sheet title={name} onClose={onClose}>
-      {block && <Chips label="Rola w bloku" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} />}
+      {block && <Chips label="Rola w planie" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} />}
       <Chips label="Gotowe zestawy" options={presetsOf(ex).map((x) => [x, x] as const)} value={protocolLabel(p)} onChange={(x) => onChange({ ...item, protocol: parseProtocol(x)! })} />
       <p>Charakter: <b>{STYLE_NAME[styleOf(item)]}</b></p>
       <Chips label="Rodzaj" options={TYPES.filter(([t]) => t === p.type || typesOf(ex).includes(t))} value={p.type} onChange={(t) => onChange(setType(item, t))} />
