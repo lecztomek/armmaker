@@ -66,8 +66,11 @@ const HORIZON = 240;
  * Logarithmic progress, y = a + b·ln(1 + weeks), where the clock only runs while the direction is
  * being developed. In blocks that merely maintain it the line stays flat.
  */
-export function forecast(s: Series, hand: Hand, plan: Phase[], now: string): Forecast | null {
+export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number } | null): Forecast | null {
   const pts = s.points.filter((p) => p.kg[hand] != null).map((p) => ({ date: p.date, y: p.kg[hand]! }));
+  const tested = pts.at(-1);
+  // Working sets since the last test move the starting point.
+  if (tested && est && est.date > tested.date) pts.push(est);
   const last = pts.at(-1), end = plan.at(-1)?.to;
   if (!last || !end || end <= now) return null;
   const stage = (d: string) => plan.find((p) => d >= p.from && d <= p.to);
@@ -96,9 +99,11 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string): For
     const g = enough ? b * (Math.log(1 + w0 + w) - Math.log(1 + w0)) : (TYPICAL_GAIN * last.y * Math.log(1 + w)) / Math.log(9);
     return Math.min(g, last.y * GAIN_CAP * (w / 8));
   };
-  const points: FPoint[] = [{ date: last.date, mid: last.y, lo: last.y, hi: last.y }];
+  const points: FPoint[] = tested && tested !== last ? [{ date: tested.date, mid: tested.y, lo: tested.y, hi: tested.y }] : [];
+  const unsure = tested !== last ? 0.02 : 0;
+  points.push({ date: last.date, mid: last.y, lo: last.y * (1 - unsure), hi: last.y * (1 + unsure) });
   const add = (d: string) => {
-    const g = gain(d), noise = last.y * Math.min(0.05, 0.01 * Math.sqrt(daysBetween(last.date, d) / 7));
+    const g = gain(d), noise = last.y * Math.min(0.05, unsure + 0.01 * Math.sqrt(daysBetween(last.date, d) / 7));
     points.push({ date: d, mid: last.y + g, lo: last.y + g * 0.5 - noise, hi: last.y + g * 1.5 + noise });
   };
   // Weekly, plus block borders so that every change of direction is visible.

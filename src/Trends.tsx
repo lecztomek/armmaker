@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ProgressChart } from './Chart.tsx';
 import { allSeries, at, forecast, phases, stagnation, type Forecast } from './forecast.ts';
+import { estimateMax, lifts } from './insight.ts';
 import { fmt, fmtDate, today } from './logic.ts';
 import { save, useStore } from './store.ts';
 import { Field, NumInput } from './ui.tsx';
@@ -8,9 +9,9 @@ import { Field, NumInput } from './ui.tsx';
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 
-export function Trends() {
+export function Trends({ pick }: { pick?: string }) {
   const s = useStore(), now = today();
-  const [key, setKey] = useState('');
+  const [key, setKey] = useState(pick ?? '');
   const plan = phases(s.workouts, s.blocks, s.exercises, now);
   const current = plan.find((p) => !p.future && p.to >= now && p.from <= now);
   const focus = (dir: string) => current?.focus(dir) === 'progress';
@@ -19,7 +20,8 @@ export function Trends() {
   if (!list.length) return null;
   const series = list.find((x) => x.key === key) ?? [...list].sort((a, b) => b.points.length - a.points.length)[0];
   const ex = s.exercises.find((e) => e.id === series.exerciseId);
-  const forecasts = series.hands.flatMap((h): Forecast | Forecast[] => forecast(series, h, plan, now) ?? []);
+  const work = lifts(s.workouts, s.exercises), est = series.hands.map((h) => ({ h, e: estimateMax(series, h, work, now) }));
+  const forecasts = series.hands.flatMap((h, i): Forecast | Forecast[] => forecast(series, h, plan, now, est[i].e) ?? []);
   const goals = series.kind === 'max' ? ex?.goals ?? {} : {};
   const last = Object.fromEntries(series.hands.map((h) => [h, series.points.filter((p) => p.kg[h] != null).at(-1)?.kg[h]]));
   const gap = last.P && last.L ? last.P - last.L : null;
@@ -37,6 +39,7 @@ export function Trends() {
         </select>
         <ProgressChart key={series.key} series={series} forecasts={forecasts} plan={plan} goals={goals} now={now} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
+        {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń tego samego kierunku od ostatniego testu, liczonych za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
         {ends.length > 0 && (
           <div className="facts">
             <h3>Prognoza na koniec planu</h3>

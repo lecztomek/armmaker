@@ -14,7 +14,7 @@ const UP = 0.01, DOWN = -0.03;
 
 interface Mark { score: number; label: string }
 /** One number per session, so that more repetitions at the same weight also count as progress. */
-function mark(i: WorkoutItem, h: Hand, bare: boolean): Mark | null {
+export function mark(i: WorkoutItem, h: Hand, bare: boolean): Mark | null {
   const test = i.protocol.type === 'test';
   const sets = i.sets.filter((s) => s.done && (!test || s.r[h] === 1) && (s.w[h] != null || ((bare || i.protocol.type === 'max') && s.r[h] != null)));
   if (!sets.length) return null;

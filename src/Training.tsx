@@ -1,5 +1,5 @@
 import { StatusLine } from './StatusCard.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
@@ -74,16 +74,20 @@ export function PastSheet({ onClose }: { onClose: () => void }) {
 
 export function Home() {
   const s = useStore();
-  const [choice, setChoice] = useState<string | null>(null);
+  // The start is a short wizard: what, which day, where. Answered steps fold into one line.
+  const [what, setWhat] = useState<What | null>(null);
+  const [day, setDay] = useState<number | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
+  const [past, setPast] = useState(false);
   const block = s.blocks.find((b) => b.status === 'active');
   const active = s.workouts.filter((w) => w.status === 'active').sort(newestFirst);
   const last = s.workouts.filter((w) => w.status === 'done' && (w.kind === 'training' || w.kind === 'free')).sort(newestFirst)[0];
   const now = today();
   const { locations, lastLocation } = s.settings;
-  const place = locations.includes(lastLocation) ? lastLocation : locations[0] ?? '';
+  const where = place ?? (locations.length < 2 ? locations[0] ?? '' : null);
 
   const start = (w: Pick<Workout, 'kind' | 'blockId' | 'blockName' | 'dayIndex' | 'title' | 'items' | 'plan' | 'recoveryDays' | 'log'>) => {
-    const full: Workout = { ...w, id: uid(), date: now, location: place, startedAt: Date.now(), finishedAt: null, status: 'active' };
+    const full: Workout = { ...w, id: uid(), date: now, location: where ?? '', startedAt: Date.now(), finishedAt: null, status: 'active' };
     unlockSound();
     save('workouts', prefill(full, s.workouts, s.exercises));
     go(`trening/${full.id}`);
@@ -96,17 +100,19 @@ export function Home() {
   };
 
   const idx = block ? nextDay(block.days, block.pos, last?.date ?? null, now) : -1;
-  const day = block?.days[idx];
+  const next = block?.days[idx];
   const recovery = recoveryUntil(s.workouts, now);
   const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
-  const resting = !!recovery || !!day?.rest;
+  const resting = !!recovery || !!next?.rest;
   const doneCount = block ? blockWorkouts(s.workouts, block).length : 0;
   const trainIdx = block ? nextTrainingDay(block.days, idx) : -1;
 
-  // The next day of the plan is picked at once, so usually one tap starts the training.
-  const valid = choice != null && (Number.isNaN(Number(choice)) || (block?.days[Number(choice)] && !block.days[Number(choice)].rest));
-  const picked = valid ? choice : trainIdx >= 0 ? String(trainIdx) : 'free';
-  const begin = () => (picked === 'test' ? beginTest([]) : picked === 'free' || picked === 'sparring' ? startOther(picked) : startDay(Number(picked)));
+  const chosen = what === 'plan' && day != null ? block?.days[day] : undefined;
+  const step = !what || (what === 'plan' && !block) ? 'what' : what === 'plan' && !chosen ? 'day' : where == null ? 'where' : 'go';
+  const setLocation = (l: string) => { save('settings', { ...s.settings, lastLocation: l, locations: [...new Set([...locations, l])] }); setPlace(l); };
+  const addPlace = () => { const name = prompt('Nazwa nowego miejsca')?.trim(); if (name) setLocation(name); };
+  const begin = () => (what === 'test' ? beginTest([]) : what === 'free' || what === 'sparring' ? startOther(what) : startDay(day!));
+  const names = (items: PlanItem[]) => items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ');
 
   return (
     <main>
@@ -130,45 +136,65 @@ export function Home() {
           <button type="button" className="notice" onClick={() => go('plan')}><b>{s.blocks.length ? 'Wybierz aktywny plan ›' : 'Ułóż pierwszy plan ›'}</b><small>Bez niego możesz zrobić wolny trening albo test maksów.</small></button>
         )}
         {due.length > 0 && <button type="button" className="notice" onClick={() => go('maksy')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
-        {resting && trainIdx >= 0 && <p>{recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : 'Dziś wolne według planu.'} Możesz mimo to trenować.</p>}
-        <h2>Co dziś robisz?</h2>
-        {last && <p className="muted">Ostatni trening {ago(last.date, now)}</p>}
-        <div className="options" role="radiogroup" aria-label="Co dziś robisz">
-          {block?.days.map((d, i) => !d.rest && (
-            <Option key={d.id} on={picked === String(i)} onPick={() => setChoice(String(i))} title={`${i + 1}. ${d.name || 'Trening'}`} tag={i === trainIdx ? 'następny' : ''}
-              hint={d.items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ')}>
-              <ItemList items={d.items} exercises={s.exercises} />
-            </Option>
-          ))}
-          <Option on={picked === 'free'} onPick={() => setChoice('free')} title="Wolny trening" hint="Ćwiczenia wybierasz sam"><p className="muted">Ćwiczenia dodasz w trakcie. Nie przesuwa kolejki dni w planie.</p></Option>
-          <Option on={picked === 'test'} onPick={() => setChoice('test')} title="Test maksów" hint="Próby na 1 powtórzenie" />
-          <Option on={picked === 'sparring'} onPick={() => setChoice('sparring')} title="Sparing" hint="Notatki i dni regeneracji" />
-        </div>
-        <h3>Gdzie?</h3>
-        <Place s={s} place={place} />
-        <button type="button" className="primary wide" onClick={begin}>{picked === 'test' ? 'Zacznij test maksów' : picked === 'sparring' ? 'Dodaj sparing' : 'Zacznij trening'}</button>
       </section>
+      <section className="card wizard">
+        {step === 'what' ? (
+          <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, resting && (recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : 'Dziś wolne według planu.')].filter(Boolean).join(' ')}>
+            {block && trainIdx >= 0 && <Tile title={WHAT.plan} hint={`Następny: ${trainIdx + 1}. ${block.days[trainIdx].name || 'Trening'}`} main onClick={() => setWhat('plan')} />}
+            <Tile title={WHAT.free} hint="Ćwiczenia wybierasz sam" onClick={() => setWhat('free')} />
+            <Tile title={WHAT.test} hint="Próby na 1 powtórzenie" onClick={() => setWhat('test')} />
+            <Tile title={WHAT.sparring} hint="Notatki i dni regeneracji" onClick={() => setWhat('sparring')} />
+          </Step>
+        ) : <Answer label="Co" value={WHAT[what!]} onClick={() => { setWhat(null); setDay(null); }} />}
+        {step === 'day' && block && (
+          <Step title="Który dzień?">
+            {block.days.map((d, i) => !d.rest && <Tile key={d.id} title={`${i + 1}. ${d.name || 'Trening'}`} tag={i === trainIdx ? 'następny' : ''} main={i === trainIdx} hint={names(d.items)} onClick={() => setDay(i)} />)}
+          </Step>
+        )}
+        {chosen && <Answer label="Dzień" value={`${day! + 1}. ${chosen.name || 'Trening'}`} onClick={() => setDay(null)} />}
+        {step === 'where' && (
+          <Step title="Gdzie?">
+            <div className="places">{locations.map((l) => <Tile key={l} title={l} tag={l === lastLocation ? 'ostatnio' : ''} main={l === lastLocation} onClick={() => setLocation(l)} />)}</div>
+            <button type="button" className="ghost wide" onClick={addPlace}>+ Inne miejsce</button>
+          </Step>
+        )}
+        {step === 'go' && (
+          <>
+            {locations.length > 1 && <Answer label="Gdzie" value={where!} onClick={() => setPlace(null)} />}
+            <Step title="">
+              {chosen && <ItemList items={chosen.items} exercises={s.exercises} />}
+              <button type="button" className="primary wide big" onClick={begin}>{what === 'test' ? 'Zacznij test maksów' : what === 'sparring' ? 'Dodaj sparing' : 'Zacznij trening'}</button>
+            </Step>
+          </>
+        )}
+      </section>
+      <button type="button" className="ghost wide" onClick={() => setPast(true)}>Dopisz trening z innego dnia</button>
+      {past && <PastSheet onClose={() => setPast(false)} />}
     </main>
   );
 }
 
-function Option({ on, onPick, title, tag, hint, children }: { on: boolean; onPick: () => void; title: string; tag?: string; hint: string; children?: ReactNode }) {
+type What = 'plan' | 'free' | 'test' | 'sparring';
+const WHAT: Record<What, string> = { plan: 'Trening z planu', free: 'Wolny trening', test: 'Test maksów', sparring: 'Sparing' };
+function Step({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Only a step opened by a tap scrolls; the first one is already on the screen.
+  useEffect(() => { if (ref.current && ref.current.previousElementSibling) ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
+  return <div className="step" ref={ref}>{title && <h2>{title}</h2>}{hint && <p className="muted">{hint}</p>}{children}</div>;
+}
+const Tile = ({ title, tag, hint, main, onClick }: { title: string; tag?: string; hint?: string; main?: boolean; onClick: () => void }) =>
+  <button type="button" className={`tile ${main ? 'main' : ''}`} onClick={onClick}><span><b>{title}</b>{tag && <em>{tag}</em>}{hint && <small>{hint}</small>}</span><i aria-hidden="true">›</i></button>;
+const Answer = ({ label, value, onClick }: { label: string; value: string; onClick: () => void }) =>
+  <button type="button" className="answer" onClick={onClick}><small>{label}</small><b>{value}</b><span>Zmień</span></button>;
+
+function Option({ on, onPick, title, hint }: { on: boolean; onPick: () => void; title: string; hint: string }) {
   return (
     <div className={`option ${on ? 'on' : ''}`}>
-      <button type="button" role="radio" aria-checked={on} onClick={onPick}><i aria-hidden="true" /><span><b>{title}</b>{tag && <em>{tag}</em>}{!(on && children) && <small>{hint}</small>}</span></button>
-      {on && children}
+      <button type="button" role="radio" aria-checked={on} onClick={onPick}><i aria-hidden="true" /><span><b>{title}</b><small>{hint}</small></span></button>
     </div>
   );
 }
 
-function Place({ s, place }: { s: State; place: string }) {
-  const pick = (lastLocation: string) => save('settings', { ...s.settings, lastLocation });
-  const add = () => {
-    const name = prompt('Nazwa nowego miejsca')?.trim();
-    if (name) save('settings', { ...s.settings, locations: [...new Set([...s.settings.locations, name])], lastLocation: name });
-  };
-  return <Chips label="Miejsce" options={[...s.settings.locations.map((l) => [l, l] as const), ['+', '+'] as const]} value={place} onChange={(l) => (l === '+' ? add() : pick(l))} />;
-}
 export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: Exercise[] }) {
   return (
     <ul className="items">

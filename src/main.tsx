@@ -40,7 +40,7 @@ function Screen({ route: [a, b] }: { route: string[] }) {
     case 'cwiczenia': return <Exercises />;
     case 'historia': return <History />;
     case 'maksy': return <Maxes />;
-    case 'postep': return <Records />;
+    case 'postep': return <Records tab={b} />;
     case 'raport': return <BlockReport id={b} />;
     case 'ustawienia': return <SettingsScreen />;
     default: return <Home />;

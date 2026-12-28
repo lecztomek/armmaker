@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
+import { allSeries, forecast, phases } from '../src/forecast.ts';
+import { drift, estimateMax, lifts, planResults, reality, weekly } from '../src/insight.ts';
+import { addDays, makeItem, maxWorkout } from '../src/logic.ts';
+
+const ex = (id: string, direction: string): Exercise => ({ id, name: id, direction, twoHanded: false, perLocation: false, step: 1, types: [], description: '', archived: false }) as unknown as Exercise;
+const exercises = [ex('curl', 'Cup'), ex('pron', 'Pronacja'), ex('pronMax', 'Pronacja')];
+const item = (exerciseId: string, sets: number, reps: number): PlanItem => ({ id: exerciseId, exerciseId, protocol: { type: 'reps', sets, reps, repsMax: null, secs: null }, restSec: 180, optional: false, intensity: '', note: '' }) as PlanItem;
+const plan: Block = { id: 'b', name: 'A', priorities: 'Cup', length: 12, pos: 0, order: 1, status: 'active', startedAt: '2026-10-05', days: [{ id: '1', name: 'x', rest: false, items: [item('curl', 4, 5), item('pron', 2, 10)] }, { id: '2', name: '', rest: true, items: [] }] } as unknown as Block;
+/** Every second day; the second exercise is always skipped. */
+const training = (n: number, kg: number): Workout => ({ id: `w${n}`, kind: 'training', blockId: 'b', blockName: 'A', dayIndex: 0, title: 'x', date: addDays('2026-10-05', n * 2), location: 'Dom', startedAt: n, finishedAt: n, status: 'done', items: plan.days[0].items.map((p, k) => {
+  const i = makeItem(p, exercises[k]);
+  return k ? { ...i, skipped: true } : { ...i, sets: i.sets.map(() => ({ done: true, r: { P: 5, L: 5 }, w: { P: kg, L: kg } })) };
+}) });
+const ws = Array.from({ length: 12 }, (_, n) => training(n, 40 + Math.floor(n / 3) * 2)), now = '2026-10-28', ph = phases(ws, [plan], exercises, now);
+
+test('sets are counted by week and kind next to what the plan defines', () => {
+  const w = weekly(ws, [plan], exercises, ph, now);
+  assert.equal(w[0].from, '2026-10-05');
+  assert.deepEqual(w[0].split, { strength: 16, mass: 0, endurance: 0 });
+  assert.equal(w[0].target, 21);
+});
+test('the drift from the definition is found', () => {
+  const r = reality(plan, ws, exercises, ph[0], now)!;
+  assert.deepEqual(r.trainings, { done: 12, planned: 12 });
+  assert.deepEqual(r.sets, { done: 48, planned: 72 });
+  assert.deepEqual(r.exercises.map((e) => [e.key, e.done, e.planned]), [['pron', 0, 24], ['curl', 48, 48]]);
+  assert.match(drift(r).join(' '), /pron.*siłę to 100% pracy, a w planie 67%/);
+});
+test('a plan that develops what it should is rated good, one that stalls is not', () => {
+  const rate = (list: Workout[]) => planResults(list, [plan], exercises, ph, lifts(list, exercises), allSeries(list, exercises), now)[0];
+  assert.equal(rate(ws).grade, 'good');
+  assert.equal(Math.round(rate(ws).gain!), 15);
+  assert.equal(rate(ws.map((_, n) => training(n, 40))).grade, 'stuck');
+  assert.equal(rate(ws.slice(0, 2)).grade, 'wait');
+});
+test('working sets since the last test move the estimated max and its forecast', () => {
+  const at = (id: string) => { const list = [...ws, maxWorkout(exercises.find((e) => e.id === id)!, '2026-10-05', 'Dom', { P: 60, L: 60 })]; return { s: allSeries(list, exercises).find((x) => x.kind === 'max')!, l: lifts(list, exercises) }; };
+  const same = at('curl'), e = estimateMax(same.s, 'P', same.l, now)!;
+  assert.ok(e.same && e.y > 62 && e.y <= 67.2, String(e.y));
+  assert.equal(estimateMax(at('pron').s, 'P', at('pron').l, now), null);
+  const f = forecast(same.s, 'P', [{ ...ph[0], to: '2026-12-01' }], now, e)!;
+  assert.equal(f.points[0].mid, 60);
+  assert.equal(f.points[1].mid, e.y);
+  assert.ok(f.points.at(-1)!.mid > e.y);
+});
