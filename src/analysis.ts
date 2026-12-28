@@ -69,7 +69,7 @@ export function sizeSet(i: PlanItem): number {
 /** What an exercise is good for; most sets of 5–8 reps build both. */
 export function gives(i: PlanItem): string {
   const strong = heavySet(i) >= 0.75, big = sizeSet(i) >= 0.75;
-  return strong && big ? 'siła + hipertr.' : strong ? 'siła' : big ? 'hipertrofia' : 'lekkie';
+  return strong && big ? 'siła + hip.' : strong ? 'siła' : big ? 'hipertrofia' : 'lekkie';
 }
 
 export type Split = Record<Style, number>;

@@ -22,7 +22,7 @@ export function RatingCard({ block }: { block: Block }) {
       <div className="column">
       <div className={`grade ${cls}`}><b>{fmt(r.score)}<small>/10</small></b><span><b>{r.word}</b><small>{r.first.length ? 'Zobacz, co poprawić i dlaczego' : 'Nie widzę nic do poprawy'}</small></span></div>
       {r.effect && <>
-        <div className="paces effect">{([['Siła', r.effect.strength], ['Masa', r.effect.mass]] as [string, number][]).map(([t, n]) => <div key={t}><span>{t}</span><b>{ten(n)}<small> / 10</small></b><span className="track"><i style={{ width: `${n * 100}%` }} /></span></div>)}</div>
+        <div className="paces effect">{([['Siła', r.effect.strength], ['Masa', r.effect.mass]] as [string, number][]).map(([t, n]) => <div key={t}><span>{t}</span><b>{ten(n)}<small> / 10</small></b><span className="track"><i className={t === 'Siła' ? 'strength' : 'mass'} style={{ width: `${n * 100}%` }} /></span></div>)}</div>
         <small className="muted">Ile z możliwego efektu daje plan w kierunkach, które rozwijasz.{r.aim === 'both' ? '' : r.aim === 'strength' ? ' Cel to siła, więc ona waży najwięcej.' : ' Cel to masa, więc ona waży najwięcej.'}</small>
       </>}
       {r.changes.length > 0 && r.effect && <><h3>Co da najwięcej</h3><div className="lines">{r.changes.map((c) => <div key={c.text}><span>{c.text}</span><b className="gains">{[['siła', c.strength, r.effect!.strength], ['masa', c.mass, r.effect!.mass]].map(([t, to, was]) => ten(Number(to)) === ten(Number(was)) ? null : <small key={t}>{t} {ten(Number(was))} → {ten(Number(to))}</small>)}</b></div>)}</div></>}
