@@ -13,7 +13,7 @@ export function applyTheme(t: Theme) {
 
 function download() {
   const s = getState();
-  const data = { app: 'armmaker', version: 1, exercises: s.exercises, blocks: s.blocks, workouts: s.workouts, settings: [s.settings] };
+  const data = { app: 'armmaker', version: 1, exercises: s.exercises, blocks: s.blocks, workouts: s.workouts, photos: s.photos, settings: [s.settings] };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
   a.download = `armmaker-backup-${today()}.json`;
@@ -23,6 +23,7 @@ function download() {
 async function restore(file: File): Promise<string> {
   let data: Record<string, unknown>;
   try { data = JSON.parse(await file.text()); } catch { return 'To nie jest poprawny plik JSON.'; }
+  if (data?.app === 'armmaker') data.photos ??= [];
   const ok = data?.app === 'armmaker' && COLLECTIONS.every((c) => Array.isArray(data[c]) && (data[c] as unknown[]).every((d) => typeof (d as { id?: unknown })?.id === 'string'));
   if (!ok) return 'To nie jest kopia z ArmMakera.';
   const n = (data.workouts as unknown[]).length;

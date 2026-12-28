@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { collection, deleteDoc, doc, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, setDoc } from 'firebase/firestore';
 
-export const COLLECTIONS = ['exercises', 'blocks', 'workouts', 'settings'] as const;
+export const COLLECTIONS = ['exercises', 'blocks', 'workouts', 'settings', 'photos'] as const;
 export type Col = (typeof COLLECTIONS)[number];
 export type Doc = { id: string };
 export interface User { uid: string; name: string }

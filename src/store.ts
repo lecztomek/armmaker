@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import { backend, COLLECTIONS, type Col, type Doc, type User } from './backend.ts';
-import type { Block, Exercise, Settings, Workout } from './types.ts';
+import type { Block, Exercise, Photo, Settings, Workout } from './types.ts';
 
 export interface State {
   user: User | null | undefined;
   ready: boolean; error: string;
-  exercises: Exercise[]; blocks: Block[]; workouts: Workout[]; settings: Settings;
+  exercises: Exercise[]; blocks: Block[]; workouts: Workout[]; photos: Photo[]; settings: Settings;
 }
 const DEFAULT_SETTINGS: Settings = { id: 'main', locations: ['Dom', 'Krk', 'Factory'], lastLocation: 'Dom' };
-const EMPTY = { ready: false, error: '', exercises: [], blocks: [], workouts: [], settings: DEFAULT_SETTINGS };
+const EMPTY = { ready: false, error: '', exercises: [], blocks: [], workouts: [], photos: [], settings: DEFAULT_SETTINGS };
 
 let state: State = { user: undefined, ...EMPTY };
 const listeners = new Set<() => void>();
@@ -30,14 +30,14 @@ backend.onUser((user) => {
   unsubscribe.forEach((u) => u());
   update({ user, ...EMPTY });
   if (!user) return;
-  const pending = new Set<Col>(COLLECTIONS);
+  const pending = new Set<Col>(COLLECTIONS.filter((c) => c !== 'photos')); // photos may arrive later
   unsubscribe = COLLECTIONS.map((col) => backend.subscribe(user.uid, col, (docs) => {
     pending.delete(col);
     update({ ...apply(col, docs), ready: !pending.size });
   }, fail));
 });
 
-interface Types { exercises: Exercise; blocks: Block; workouts: Workout; settings: Settings }
+interface Types { exercises: Exercise; blocks: Block; workouts: Workout; settings: Settings; photos: Photo }
 /** Updates the screen at once; the backend syncs in the background, also after being offline. */
 export function save<C extends Col>(col: C, d: Types[C]) {
   if (!state.user) return;
@@ -45,7 +45,7 @@ export function save<C extends Col>(col: C, d: Types[C]) {
   update(apply(col, [...rest, d]));
   backend.set(state.user.uid, col, d).catch(fail);
 }
-export function remove(col: 'exercises' | 'blocks' | 'workouts', id: string) {
+export function remove(col: Exclude<Col, 'settings'>, id: string) {
   if (!state.user) return;
   update({ [col]: (state[col] as Doc[]).filter((x) => x.id !== id) });
   backend.remove(state.user.uid, col, id).catch(fail);

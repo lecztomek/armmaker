@@ -13,19 +13,32 @@ export function useRoute(): string[] {
   return r;
 }
 
+/** Wide screens get the roomier plan editor. */
+export function useWide(): boolean {
+  const [wide, set] = useState(() => matchMedia('(min-width: 900px)').matches);
+  useEffect(() => {
+    const q = matchMedia('(min-width: 900px)'), on = () => set(q.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
 export function NumInput({ value, onChange, label, placeholder, className = '' }: {
   value: number | null | undefined; onChange: (n: number | null) => void; label: string; placeholder?: string; className?: string;
 }) {
   const show = (v: number | null | undefined) => (v == null ? '' : fmt(v));
-  const [text, setText] = useState(show(value));
-  useEffect(() => { setText((t) => (parseNum(t) === (value ?? null) ? t : show(value))); }, [value]);
+  // What is being typed, e.g. "27,". Dropped as soon as the value changes to something else (stepper, suggestion).
+  const [draft, setDraft] = useState<{ text: string; seen: number | null } | null>(null);
+  const now = value ?? null;
+  const text = draft && (draft.seen === now || parseNum(draft.text) === now) ? draft.text : show(value);
   return (
     <input className={`num ${className}`} inputMode="decimal" autoComplete="off" aria-label={label} placeholder={placeholder} value={text}
-      onFocus={(e) => e.target.select()} onBlur={() => setText(show(value))}
+      onFocus={(e) => e.target.select()} onBlur={() => setDraft(null)}
       onChange={(e) => {
         const t = e.target.value;
-        setText(t);
         const n = parseNum(t);
+        setDraft({ text: t, seen: now });
         if (n != null || !t.trim()) onChange(n);
       }} />
   );

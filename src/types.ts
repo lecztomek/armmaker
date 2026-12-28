@@ -10,10 +10,19 @@ export interface Exercise {
   twoHanded: boolean; step: number; archived?: boolean;
 }
 
+/** Add `step` kg after `sessions` successful sessions in a row; `goal` is the reps needed in every MAX set. */
+export interface Progression { on: boolean; step: number; sessions: number; goal?: number | null }
+
 export interface PlanItem {
   id: string; exerciseId: string; protocol: Protocol; restSec: number;
   optional: boolean; intensity: string; note: string;
+  /** Missing: the exercise's own step after one successful session. */
+  progression?: Progression;
+  /** Missing: DEFAULT_WARMUP; empty: none. */
+  warmup?: WarmupStep[];
 }
+/** Share of the working weight; reps are seconds for isometrics. */
+export interface WarmupStep { pct: number; reps: number }
 export interface Day { id: string; rest: boolean; name: string; items: PlanItem[] }
 export interface Block {
   id: string; name: string; priorities: string;
@@ -33,6 +42,8 @@ export interface SetLog { done: boolean; r: PerHand; w: PerHand; /** When it was
 /** A copy of the plan item, so later plan edits never change history. */
 export interface WorkoutItem extends PlanItem {
   name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string;
+  /** Indexes of warm-up steps already done. */
+  warmed?: number[];
 }
 /** Only `training` comes from the cycle and moves it. The others still belong to the running block. */
 export interface Workout {
@@ -45,3 +56,5 @@ export interface Workout {
   recoveryDays?: number; log?: string;
 }
 export interface Settings { id: 'main'; locations: string[]; lastLocation: string }
+/** `data` is a shrunken JPEG as a data URL. */
+export interface Photo { id: string; exerciseId: string; data: string }

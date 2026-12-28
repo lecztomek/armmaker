@@ -53,13 +53,14 @@ function App() {
     <>
       {s.error && <div className="error toast" role="alert"><span>{s.error}</span><button type="button" aria-label="Zamknij" onClick={dismissError}>✕</button></div>}
       {s.user && s.ready ? <Screen route={route} /> : <main className="loading">Wczytuję…</main>}
-      <nav className="tabs" aria-label="Główne menu">
+      {/* A session takes the whole screen. */}
+      {a !== 'trening' && <nav className="tabs" aria-label="Główne menu">
         {TABS.map(([id, label, d]) => (
           <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}
           </button>
         ))}
-      </nav>
+      </nav>}
     </>
   );
 }

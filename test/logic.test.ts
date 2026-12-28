@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, lastTrained, makeItem, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, summary, warmup } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, lastTrained, makeItem, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, suggest, summary, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Workout } from '../src/types.ts';
 
@@ -54,7 +54,8 @@ test('labels, numbers and summary', () => {
   assert.equal(plural(12, 'seria', 'serie', 'serii'), '12 serii');
   const w = workout('a', '2026-01-01', 'Dom', 1, 20.5);
   assert.equal(summary(w.items[0]), 'P 20,5 kg × 5/5/5 · L 19,5 kg × 5/5/5');
-  assert.equal(warmup(40, 0.5), '20×5, 28×3, 34×2');
+  assert.equal(warmupKg(31, 85, 0.5), 26.5);
+  assert.equal(warmupKg(31, 50, 1.25), 15);
 });
 
 test('records take the best successful attempt per place', () => {
@@ -97,4 +98,23 @@ test('adherence compares the plan with what was done', () => {
   w.items[2] = { ...w.items[2], exerciseId: 'other' };
   const a = adherence([w, workout('old', '2026-01-02', 'Dom', 0, 20)]);
   assert.deepEqual(a, { workouts: 1, planned: 10, done: 4, skipped: 2, optional: 1, optionalDone: 1, extra: 1, rest: 150, plannedRest: 120 });
+});
+
+test('progression follows the plan, per hand and per place', () => {
+  const kg = (all: Workout[], cur: Workout, n = 0) => suggest(all, cur, cur.items[n], ex(cur.items[n].exerciseId)).map((s) => [s.hand, s.from, s.to, s.ok]);
+  const a = workout('a', '2026-01-01', 'Dom', 1, 34), b = workout('b', '2026-01-07', 'Dom', 1, 34), cur = workout('c', '2026-01-13', 'Dom', 1);
+  assert.deepEqual(kg([a], cur), [['P', 34, 34.5, 1], ['L', 33, 33.5, 1]]);
+  b.items[0].sets[2].r.L = 4;
+  assert.deepEqual(kg([a, b], cur), [['P', 34, 34.5, 1], ['L', 33, 33, 0]], 'left missed a rep');
+  cur.items[0].progression = { on: true, step: 1, sessions: 2 };
+  assert.deepEqual(kg([a], cur), [['P', 34, 34, 1], ['L', 33, 33, 1]]);
+  assert.deepEqual(kg([a, b], cur), [['P', 34, 35, 2], ['L', 33, 33, 0]]);
+  cur.items[0].progression.on = false;
+  assert.deepEqual(kg([a, b], cur), []);
+  assert.deepEqual(kg([a], { ...cur, location: 'Krk' }, 1), [], 'other pulley');
+  const m = workout('m', '2026-01-01', 'Dom', 0, 12), now = workout('n', '2026-01-07', 'Dom', 0);
+  for (const s of m.items[1].sets) s.r = { P: 10, L: 9 };
+  assert.deepEqual(kg([m], now, 1), [], 'MAX needs a goal');
+  now.items[1].progression = { on: true, step: 0.5, sessions: 1, goal: 10 };
+  assert.deepEqual(kg([m], now, 1), [['P', 12, 12.5, 1], ['L', 11, 11, 0]]);
 });

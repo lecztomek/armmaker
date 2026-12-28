@@ -1,4 +1,4 @@
-import type { Block, Day, Exercise, Hand, PerHand, PlanItem, Protocol, SetLog, Workout, WorkoutItem } from './types.ts';
+import type { Block, Day, Exercise, Hand, PerHand, PlanItem, Progression, Protocol, SetLog, WarmupStep, Workout, WorkoutItem } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -81,7 +81,7 @@ export function usualPlan(ws: Workout[], block: Block | undefined, exerciseId: s
   const is = (i: PlanItem) => i.exerciseId === exerciseId && i.protocol.type !== 'test';
   const used = [...ws].sort(newestFirst).flatMap((w) => w.items).find(is);
   const p = used ?? block?.days.flatMap((d) => d.items).find(is);
-  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, intensity: p.intensity, note: p.note };
+  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, intensity: p.intensity, note: p.note, progression: p.progression, warmup: p.warmup };
 }
 
 export interface Previous { workout: Workout; item: WorkoutItem }
@@ -177,10 +177,13 @@ export function records(ws: Workout[], exercises: Exercise[]): RecordRow[] {
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, 'pl') || a.location.localeCompare(b.location, 'pl'));
 }
 
-/** Light warm-up steps for a working weight, rounded to the exercise's step. */
-export function warmup(kg: number, step: number): string {
+export const DEFAULT_WARMUP: WarmupStep[] = [{ pct: 50, reps: 5 }, { pct: 70, reps: 3 }, { pct: 85, reps: 2 }];
+export const warmupOf = (item: PlanItem): WarmupStep[] =>
+  (hasWeight(item.protocol) && item.protocol.type !== 'test' ? item.warmup ?? DEFAULT_WARMUP : []);
+/** Warm-up weight rounded to the exercise's step. */
+export function warmupKg(kg: number, pct: number, step: number): number {
   const s = step > 0 ? step : 0.5;
-  return [[0.5, 5], [0.7, 3], [0.85, 2]].map(([f, r]) => `${fmt(Math.round((kg * f) / s) * s)}×${r}`).join(', ');
+  return Math.round(Math.round((kg * pct) / 100 / s) * s * 1000) / 1000;
 }
 
 /** Most recent training (not test) before `cur` that matches; used as context while testing maxes. */
@@ -283,4 +286,38 @@ export function adherence(ws: Workout[]): Adherence {
   }
   const avg = (v: number[]) => (v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null);
   return { ...a, rest: avg(rest), plannedRest: avg(wanted) };
+}
+
+export const progressionOf = (item: PlanItem, ex?: Exercise): Progression => item.progression ?? { on: true, step: ex?.step || 0.5, sessions: 1, goal: null };
+
+export function progressionLabel(item: PlanItem, ex?: Exercise): string {
+  const g = progressionOf(item, ex);
+  if (!g.on || !hasWeight(item.protocol) || item.protocol.type === 'test' || (item.protocol.type === 'max' && !g.goal)) return '';
+  return `+${fmt(g.step)} kg po ${g.sessions === 1 ? 'udanej sesji' : `${g.sessions} udanych sesjach`}`;
+}
+
+export interface Suggestion { hand: Hand; from: number; to: number; ok: number; need: number }
+/**
+ * Next weight per hand, by the progression set in the plan. A session succeeds when every planned
+ * set was done with that weight and reached the target (the top of a rep range, or the MAX goal).
+ */
+export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exercise): Suggestion[] {
+  const g = progressionOf(item, ex), p = item.protocol;
+  if (!progressionLabel(item, ex)) return [];
+  const target = p.type === 'max' ? g.goal! : p.type === 'iso' ? p.secs ?? 0 : p.repsMax ?? p.reps ?? 0;
+  const key = variantKey(item);
+  const past = ws.filter((w) => w.id !== cur.id && w.status === 'done' && newestFirst(cur, w) < 0 && (!ex?.perLocation || w.location === cur.location))
+    .sort(newestFirst).flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i)));
+  if (!past.length) return [];
+  return handsOf(item.twoHanded).flatMap((hand) => {
+    const from = lastWeights(past[0])[hand];
+    if (from == null) return [];
+    let ok = 0;
+    for (const i of past) {
+      const good = i.sets.filter((s) => s.done && s.w[hand] === from && (s.r[hand] ?? 0) >= target).length;
+      if (good < i.protocol.sets || ok >= g.sessions) break;
+      ok++;
+    }
+    return [{ hand, from, to: ok >= g.sessions ? Math.round((from + g.step) * 1000) / 1000 : from, ok, need: g.sessions }];
+  });
 }

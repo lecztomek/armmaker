@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Block, Day, PlanItem } from './types.ts';
-import { blockWorkouts, plural, today, uid } from './logic.ts';
+import { blockWorkouts, plural, progressionLabel, today, uid } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
-import { Check, Field, go, Header, NumInput } from './ui.tsx';
+import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
@@ -61,6 +61,8 @@ export function Plan() {
 
 export function BlockEditor({ id }: { id: string }) {
   const s = useStore();
+  const wide = useWide();
+  const drag = useRef<{ day: string; item: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ day: string; item: string } | null>(null);
@@ -74,6 +76,25 @@ export function BlockEditor({ id }: { id: string }) {
     put({ days, pos: at >= 0 ? at : Math.min(b.pos, Math.max(0, days.length - 1)) });
   };
   const addDay = (rest: boolean) => { const d: Day = { id: uid(), name: '', rest, items: [] }; put({ days: [...b.days, d] }); if (!rest) setOpen(d.id); };
+  const copyDay = (d: Day) => {
+    const c: Day = { ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) };
+    put({ days: b.days.flatMap((x) => (x.id === d.id ? [x, c] : [x])) });
+  };
+  /** Moves an exercise to another day (or place), before the given one or to the end. */
+  const moveItem = (from: { day: string; item: string }, toDay: string, before?: string) => {
+    const item = b.days.find((d) => d.id === from.day)?.items.find((i) => i.id === from.item);
+    if (!item || before === item.id) return;
+    put({ days: b.days.map((d) => {
+      const items = d.items.filter((i) => i.id !== item.id);
+      if (d.id !== toDay) return { ...d, items };
+      const at = before ? items.findIndex((i) => i.id === before) : items.length;
+      return { ...d, rest: false, items: [...items.slice(0, at), item, ...items.slice(at)] };
+    }) });
+  };
+  const drop = (toDay: string, before?: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (drag.current) e.preventDefault(); },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); if (drag.current) moveItem(drag.current, toDay, before); drag.current = null; },
+  });
   const activate = () => {
     for (const x of s.blocks) if (x.status === 'active' && x.id !== b.id) save('blocks', { ...x, status: 'planned' });
     put({ status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
@@ -90,7 +111,7 @@ export function BlockEditor({ id }: { id: string }) {
   const trainings = b.days.filter((d) => !d.rest).length;
 
   return (
-    <main>
+    <main className="planner">
       <Header title={b.name || 'Blok'} back="plan" />
       <section className="card">
         <Field label="Nazwa bloku"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
@@ -105,21 +126,22 @@ export function BlockEditor({ id }: { id: string }) {
           <button type="button" className="danger" onClick={() => { if (confirm('Usunąć blok? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
         </div>
       </section>
-      <h2 className="section">Dni cyklu</h2>
-      {b.days.map((d, i) => (
-        <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
-          <button type="button" className="item-head" onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={open === d.id}>
-            <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{open === d.id ? '▴' : '▾'}</span>
+      <h2 className="section">Dni cyklu{wide && <small> · przeciągnij ćwiczenie, żeby zmienić kolejność lub dzień</small>}</h2>
+      <div className="days">
+      {b.days.map((d, i) => { const shown = wide || open === d.id; return (
+        <section {...drop(d.id)} key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
+          <button type="button" className="item-head" onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={shown}>
+            <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{wide ? '' : shown ? '▴' : '▾'}</span>
           </button>
-          {open !== d.id && !d.rest && <ItemList items={d.items} exercises={s.exercises} />}
-          {open === d.id && (
+          {!shown && !d.rest && <ItemList items={d.items} exercises={s.exercises} />}
+          {shown && (
             <>
               <Check label="Dzień wolny" checked={d.rest} onChange={(rest) => setDay(d.id, (x) => ({ ...x, rest }))} />
               {!d.rest && (
                 <>
                   <Field label="Nazwa dnia"><input value={d.name} placeholder="np. Pronacja" onChange={(e) => { const name = e.target.value; setDay(d.id, (x) => ({ ...x, name })); }} /></Field>
                   {d.items.map((p) => (
-                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><ItemList items={[p]} exercises={s.exercises} /><span>✎</span></button>
+                    <button type="button" key={p.id} className="editable" draggable={wide} onDragStart={() => { drag.current = { day: d.id, item: p.id }; }} {...drop(d.id, p.id)} onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList items={[p]} exercises={s.exercises} /><small>{progressionLabel(p, s.exercises.find((e) => e.id === p.exerciseId))}</small></span><span>✎</span></button>
                   ))}
                   <button type="button" className="primary wide" onClick={() => setAdding(d.id)}>+ Dodaj ćwiczenie</button>
                 </>
@@ -127,12 +149,14 @@ export function BlockEditor({ id }: { id: string }) {
               <div className="actions">
                 <button type="button" className="ghost" disabled={!i} onClick={() => setDays(move(b.days, i, -1))}>↑ Wyżej</button>
                 <button type="button" className="ghost" disabled={i === b.days.length - 1} onClick={() => setDays(move(b.days, i, 1))}>↓ Niżej</button>
+                <button type="button" className="ghost" onClick={() => copyDay(d)}>Kopiuj</button>
                 <button type="button" className="danger" onClick={() => (!d.items.length || confirm('Usunąć dzień z ćwiczeniami?')) && setDays(b.days.filter((x) => x.id !== d.id))}>Usuń</button>
               </div>
             </>
           )}
         </section>
-      ))}
+      ); })}
+      </div>
       <div className="actions two">
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
@@ -147,6 +171,10 @@ export function BlockEditor({ id }: { id: string }) {
       )}
       {editing && edited && (
         <PlanItemEditor item={edited} name={s.exercises.find((e) => e.id === edited.exerciseId)?.name ?? ''} onClose={() => setEditing(null)}
+          days={{
+            value: b.days.findIndex((d) => d.id === editing.day), names: b.days.map((d, i) => `${i + 1}. ${d.rest ? 'Wolne' : d.name || 'Trening'}`),
+            onChange: (i) => { moveItem(editing, b.days[i].id); setEditing({ ...editing, day: b.days[i].id }); },
+          }}
           onChange={(p) => setDay(editing.day, (d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? p : x)) }))}
           onMove={(n) => setDay(editing.day, (d) => ({ ...d, items: move(d.items, d.items.findIndex((x) => x.id === edited.id), n) }))}
           onRemove={() => { setDay(editing.day, (d) => ({ ...d, items: d.items.filter((x) => x.id !== edited.id) })); setEditing(null); }} />

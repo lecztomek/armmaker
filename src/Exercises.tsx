@@ -2,14 +2,29 @@ import { useState } from 'react';
 import type { Exercise } from './types.ts';
 import { uid } from './logic.ts';
 import { DIRECTIONS } from './seed.ts';
-import { save, useStore } from './store.ts';
+import { remove, save, useStore } from './store.ts';
+import { shrink } from './photos.tsx';
 import { Check, Field, Header, NumInput, Sheet } from './ui.tsx';
 
 export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial<Exercise>; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [e, set] = useState<Exercise>({
     id: uid(), name: '', direction: DIRECTIONS[0], description: '', perLocation: true, twoHanded: false, step: 0.5, ...initial,
   });
-  const commit = (x: Exercise) => { save('exercises', x); onSaved?.(x); if (!onSaved) onClose(); };
+  const saved = useStore().photos.filter((p) => p.exerciseId === e.id);
+  const [added, setAdded] = useState<string[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [photoError, setPhotoError] = useState('');
+  const addPhotos = async (files: File[]) => {
+    setPhotoError('');
+    try {
+      const data = await Promise.all(files.map(shrink));
+      setAdded((a) => [...a, ...data]);
+    } catch { setPhotoError('Nie udało się odczytać zdjęcia. Spróbuj z plikiem JPG lub PNG.'); }
+  };
+  const commit = (x: Exercise) => {
+    for (const data of added) save('photos', { id: uid(), exerciseId: x.id, data });
+    for (const id of removed) remove('photos', id);
+    save('exercises', x); onSaved?.(x); if (!onSaved) onClose(); };
   return (
     <Sheet title={initial.id ? 'Ćwiczenie' : 'Nowe ćwiczenie'} onClose={onClose}>
       <Field label="Nazwa"><input value={e.name} onChange={(v) => set({ ...e, name: v.target.value })} /></Field>
@@ -18,6 +33,14 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
       <Check label="Oburącz (jeden wynik zamiast P i L)" checked={e.twoHanded} onChange={(twoHanded) => set({ ...e, twoHanded })} />
       <Field label="Skok ciężaru (kg)"><NumInput label="Skok ciężaru" value={e.step} onChange={(n) => set({ ...e, step: n ?? 0 })} /></Field>
       <Field label="Opis" hint="Rączka, wysokość wyciągu, kąt, zakres ruchu, link do filmu"><textarea value={e.description} onChange={(v) => set({ ...e, description: v.target.value })} /></Field>
+      <div className="field"><span>Zdjęcia</span>
+        <div className="photos">
+          {saved.filter((p) => !removed.includes(p.id)).map((p) => <button type="button" key={p.id} aria-label="Usuń zdjęcie" onClick={() => setRemoved([...removed, p.id])}><img src={p.data} alt="" /><i>✕</i></button>)}
+          {added.map((d, n) => <button type="button" key={n} aria-label="Usuń zdjęcie" onClick={() => setAdded(added.filter((_, k) => k !== n))}><img src={d} alt="" /><i>✕</i></button>)}
+          <label className="add"><input type="file" accept="image/*" multiple aria-label="Dodaj zdjęcie" onChange={(v) => { const f = [...(v.target.files ?? [])]; v.target.value = ''; void addPhotos(f); }} />+</label>
+        </div>
+        {photoError && <small className="error" role="alert">{photoError}</small>}
+      </div>
       <button type="button" className="primary wide" disabled={!e.name.trim()} onClick={() => commit({ ...e, name: e.name.trim(), step: e.step || 0.5 })}>Zapisz</button>
       {initial.id && <button type="button" className="danger wide" onClick={() => commit({ ...e, archived: !e.archived })}>{e.archived ? 'Przywróć' : 'Ukryj z listy'}</button>}
     </Sheet>

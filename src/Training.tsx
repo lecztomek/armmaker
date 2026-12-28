@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import type { Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
   blockWorkouts, daysBetween, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
-  nextDay, nextTrainingDay, plural, prefill, protocolLabel, recoveryUntil, summary, today, uid, usualPlan, warmup,
+  nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
 import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
 import { ExerciseEditor } from './Exercises.tsx';
+import { ExercisePhotos } from './photos.tsx';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 
 const ago = (date: string, now: string) => {
@@ -121,7 +122,12 @@ export function Home() {
 }
 
 function Place({ s, place }: { s: State; place: string }) {
-  return <Chips label="Miejsce" options={s.settings.locations.map((l) => [l, l] as const)} value={place} onChange={(lastLocation) => save('settings', { ...s.settings, lastLocation })} />;
+  const pick = (lastLocation: string) => save('settings', { ...s.settings, lastLocation });
+  const add = () => {
+    const name = prompt('Nazwa nowego miejsca')?.trim();
+    if (name) save('settings', { ...s.settings, locations: [...new Set([...s.settings.locations, name])], lastLocation: name });
+  };
+  return <Chips label="Miejsce" options={[...s.settings.locations.map((l) => [l, l] as const), ['+', '+'] as const]} value={place} onChange={(l) => (l === '+' ? add() : pick(l))} />;
 }
 export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: Exercise[] }) {
   return (
@@ -296,6 +302,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const hands = handsOf(item.twoHanded), step = ex?.step || 0.5, p = item.protocol, test = p.type === 'test';
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
+  const tips = w.status === 'active' && open && !item.skipped && done === 0 ? suggest(s.workouts, w, item, ex) : [];
   return (
     <section className={`card item ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
@@ -309,6 +316,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
       {open && (
         <div className="item-body">
           <Context s={s} w={w} item={item} ex={ex} />
+          <ExercisePhotos exerciseId={item.exerciseId} name={item.name} />
           {item.note && <p className="note">{item.note}</p>}
           {ex?.description && <p className="note">{ex.description}</p>}
           {!item.skipped && (test ? <Attempts item={item} step={step} onChange={onChange} /> : (
@@ -323,8 +331,34 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   ))}
                 </div>
               )}
-              {hasWeight(p) && done === 0 && hands.some((h) => item.w[h]) && (
-                <p className="muted">Rozgrzewka: {hands.filter((h) => item.w[h]).map((h) => `${h === 'B' ? '' : `${h} `}${warmup(item.w[h]!, step)}`).join(' · ')}</p>
+              {tips.length > 0 && (
+                <div className="tips">
+                  <p className="muted">Progresja w planie: {progressionLabel(item, ex)}</p>
+                  {tips.map((t) => {
+                    const pre = t.hand === 'B' ? '' : `${t.hand}: `;
+                    if (t.to === t.from) return <p key={t.hand}>{pre}zostań przy {fmt(t.from)} kg <small>(udane sesje: {t.ok} z {t.need})</small></p>;
+                    const taken = item.w[t.hand] === t.to;
+                    return (
+                      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [t.hand]: taken ? t.from : t.to } }))}>
+                        {pre}{fmt(t.from)} → <b>{fmt(t.to)} kg</b><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {done === 0 && warmupOf(item).length > 0 && hands.some((h) => item.w[h]) && (
+                <div className="warm">
+                  <h3>Rozgrzewka</h3>
+                  {warmupOf(item).map((x, n) => {
+                    const on = item.warmed?.includes(n) ?? false;
+                    return (
+                      <button type="button" key={n} aria-pressed={on} onClick={() => onChange((i) => ({ ...i, warmed: on ? i.warmed!.filter((k) => k !== n) : [...(i.warmed ?? []), n] }))}>
+                        {hands.filter((h) => item.w[h]).map((h) => <span key={h}>{h !== 'B' && <small>{h} </small>}{fmt(warmupKg(item.w[h]!, x.pct, step))}</span>)}
+                        <small>{on ? '✓' : `×${x.reps}${isTimed(p) ? ' s' : ''}`}</small>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
               <div className="sets">
                 {item.sets.map((x, n) => (
@@ -342,11 +376,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   </div>
                 ))}
               </div>
-              <div className="actions">
-                {isTimed(p) && !complete && <button type="button" className="primary" onClick={onHold}>⏱ Timer {p.secs} s</button>}
-                <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>
-                {item.sets.length > 1 && !item.sets.at(-1)!.done && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: i.sets.slice(0, -1) }))}>− seria</button>}
-              </div>
+              {isTimed(p) && !complete && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {p.secs} s</button>}
             </>
           ))}
           <div className="actions">
@@ -357,6 +387,8 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
             <>
               <textarea aria-label="Notatka" placeholder="Notatka: technika, odczucia" defaultValue={item.log} onChange={(e) => { const log = e.target.value; onChange((i) => ({ ...i, log })); }} />
               <div className="actions">
+                {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}
+                {!test && !item.skipped && item.sets.length > 1 && !item.sets.at(-1)!.done && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: i.sets.slice(0, -1) }))}>− seria</button>}
                 {done === 0 && !test && <button type="button" className="ghost" onClick={onProtocol}>Zmień serie i powt.</button>}
                 {done === 0 && <button type="button" className="ghost" onClick={onReplace}>Zamień ćwiczenie</button>}
                 <button type="button" className="danger" onClick={() => (done === 0 || confirm('Usunąć ćwiczenie z wynikami?')) && onRemove()}>Usuń z treningu</button>

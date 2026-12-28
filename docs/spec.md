@@ -107,3 +107,7 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Poza cyklem**, ale przypisane do trwającego bloku i bez przesuwania kolejki: wolny trening, sparing (z dniami regeneracji), test maksów.
 - **Test maksów** pokazuje, kiedy i jak ostatnio ćwiczono dany ruch; raport bloku porównuje maksy przed i po.
 - **Do rozbudowy:** analiza progresu z uwzględnieniem rzeczywistych przerw, dni odpoczynku i trzymania się planu. Dane zapisywane od początku: godzina każdej serii i kopia planu w treningu.
+- **Progresja** ustawiana przy ćwiczeniu w bloku: o ile kg, po ilu udanych sesjach z rzędu (dla MAX: od ilu powtórzeń w każdej serii). Trening proponuje nowy ciężar osobno dla P i L, użytkownik zatwierdza.
+- **Zdjęcia ćwiczeń** zmniejszane w telefonie i trzymane w Firestore (kolekcja `photos`), bo Firebase Storage wymaga płatnego planu.
+- **Rozgrzewka** ustawiana w planie jako % ciężaru roboczego × powtórzenia; trening przelicza ją na kg dla każdej ręki.
+- **Dwa tryby:** realizacja treningu maksymalnie prosta i czytelna na telefonie; układanie planu może być rozbudowane, bo odbywa się głównie na komputerze.
