@@ -63,7 +63,7 @@ Ruchy: pronacja Devon, backpressure, side pressure, cup (wrist curl), riser, śc
 
 Każda seria: ciężar; powtórzenia lub czas izometrii; ręka (lewa, prawa, oburącz); typ (rozgrzewkowa, robocza, testowa); opcjonalnie RIR/RPE; notatka; poprawność techniczna.
 
-Rozgrzewka automatycznie proponowana na podstawie ciężaru roboczego. Wbudowany timer izometrii i przerw, z sygnałem dźwiękowym.
+Rozgrzewka automatycznie proponowana na podstawie ciężaru roboczego. Wbudowany timer izometrii i przerw, bez dźwięku.
 
 ## 7. Biblioteka ćwiczeń
 
@@ -179,6 +179,6 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Skąd prognoza ciężaru:** karta Progresja pokazuje obecny maks ćwiczenia, ciężar realny i najwyższy za 8 tygodni oraz „Skąd to?”: maks (test, szacunek z treningów lub z ciężaru na start) → ile pozwala przy tych powtórzeniach → od czego zaczynasz → pewny poziom → udane dokładania → wynik (`Pace.why`). Liczę sesja po sesji (`likely`): do pewnego poziomu każda sesja dokłada, wyżej udaje się coraz mniejsza część, przy górnej granicy żadna.
 - **Miejsca a prognozy:** ciężar w treningu bierze się tylko z danego miejsca, ale prognoza bez maksa w tym miejscu używa najnowszego z innego (`maxAnywhere`, z podpisem skąd), a treningi z innych miejsc przesuwają szacunek maksa swoim procentowym wzrostem.
 - **Czas, potem ciężar** (`hold`, tylko iso z ciężarem): co udaną sesję trzymanie dłuższe o `by` s (domyślnie 2) aż do `goal` (15 s), potem +kg i powrót do czasu z planu; jedna krótsza seria = ten sam krok jeszcze raz. Zapisana lista progresji dostaje nowe gotowe pozycje, ale nie te z niej usunięte (`offered`).
-- **Dźwięk:** sygnały timerów grają na tle muzyki z innych aplikacji (`audioSession = 'ambient'`), a dźwięk włącza się dopiero przy pierwszej odhaczonej serii lub timerze.
+- **Bez dźwięków:** apka nie używa dźwięku w ogóle, żeby nie zatrzymywać muzyki z innych aplikacji; timery widać na ekranie (na Androidzie także wibracja).
 - **Ocena ręki:** „Jak poszło?” jest wspólne, a „Każda ręka inaczej?” rozdziela je na prawą i lewą (`efforts`); wtedy każda ręka ma progresję po swojemu. Wspólna jest tylko liczba serii („Serie, potem ciężar”): decyduje słabsza ocena.
-- **Timer iso:** ręce po kolei (kolejność do zamiany), każda ze swoim czasem i ciężarem. „Puszczone wcześniej” zapisuje sekundy do tego momentu, wynik można poprawić przed „Zapisz serię”, więc jedna ręka może zaliczyć, a druga nie. Dźwięk timera wyłącza się w Ustawieniach (na urządzeniu).
+- **Timer iso:** ręce po kolei (kolejność do zamiany), każda ze swoim czasem i ciężarem. „Puszczone wcześniej” zapisuje sekundy do tego momentu, wynik można poprawić przed „Zapisz serię”, więc jedna ręka może zaliczyć, a druga nie.

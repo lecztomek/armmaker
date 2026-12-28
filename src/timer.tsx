@@ -2,40 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { fmt } from './logic.ts';
 import type { Hand, PerHand } from './types.ts';
 
-let ctx: AudioContext | null = null;
-/** Signals play on top of the music from other apps; without this an iPhone stops Spotify. Known only to Safari. */
-const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-if (session) try { session.type = 'ambient'; } catch { /* an older version */ }
-const SOUND = 'armmaker-sound';
-export const soundOn = () => localStorage.getItem(SOUND) !== 'off';
-/** Kept on the device: a phone may be silent while a computer is not. */
-export function setSound(on: boolean) {
-  localStorage.setItem(SOUND, on ? 'on' : 'off');
-  if (!on) { void ctx?.close(); ctx = null; }
-}
-/** Must be called from a tap: phones block sound until the user interacts. */
-export function unlockSound() {
-  if (!soundOn()) return;
-  ctx ??= new AudioContext();
-  if (ctx.state !== 'running') void ctx.resume();
-}
-function beep(freq: number, ms: number, delay = 0) {
-  if (!ctx) return;
-  const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
-  o.frequency.value = freq;
-  o.type = 'square';
-  g.gain.setValueAtTime(0.25, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
-  o.connect(g).connect(ctx.destination);
-  o.start(t);
-  o.stop(t + ms / 1000);
-}
+/** The app makes no sounds, so it never stops music from other apps; phones that can, vibrate. */
 function finishSignal() {
-  [0, 0.25, 0.5].forEach((d) => beep(1050, 200, d));
   navigator.vibrate?.([200, 80, 200, 80, 300]);
 }
 
-/** Keeps the screen on while mounted, so the timers can be heard. */
+/** Keeps the screen on while mounted, so the timers can be seen. */
 export function useWakeLock() {
   useEffect(() => {
     let lock: WakeLockSentinel | null = null, alive = true;
@@ -109,10 +81,9 @@ export function HoldTimer({ sides, title, onDone, onClose }: { sides: HoldSide[]
     const id = `${phase}${tick}`, before = last.current;
     if (before === id) return;
     last.current = id;
-    if (phase === 'hold' && !before.startsWith('hold')) { beep(1300, 500); navigator.vibrate?.(300); }
-    else if (phase !== 'end' && tick > 0 && tick <= 3) beep(700, 120);
+    if (phase === 'hold' && !before.startsWith('hold')) navigator.vibrate?.(300);
   }, [phase, tick]);
-  const begin = (k: number) => { unlockSound(); setHeld((x) => ({ ...x, [order[k].hand]: undefined })); setAt(k); setStart(Date.now()); };
+  const begin = (k: number) => { setHeld((x) => ({ ...x, [order[k].hand]: undefined })); setAt(k); setStart(Date.now()); };
   const next = at + 1 < order.length ? order[at + 1] : null, passed = got != null && got >= side.secs, two = order.length > 1;
   return (
     <div className={`hold ${phase} ${phase === 'end' && !passed ? 'short' : ''}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">

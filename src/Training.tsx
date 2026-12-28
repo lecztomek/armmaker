@@ -10,7 +10,7 @@ import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, Sheet, Stepper } from './ui.tsx';
-import { HoldTimer, type HoldSide, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
+import { HoldTimer, type HoldSide, RestBar, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
 import { ExercisePhotos } from './photos.tsx';
@@ -282,8 +282,6 @@ function Session({ w }: { w: Workout }) {
 
   const toggle = (item: WorkoutItem, n: number, r?: PerHand) => {
     const done = !item.sets[n].done;
-    // Sound is taken only when a timer is about to need it.
-    if (done && running && !w.past) unlockSound();
     const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, ...(r ? { r: { ...x.r, ...r } } : {}), done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
     setItem(item.id, (i) => ({ ...i, sets }));
     if (!done || !running) return;
@@ -350,7 +348,7 @@ function Session({ w }: { w: Workout }) {
         <ItemCard key={i.id} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
           onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
           onAll={() => { setItem(i.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.done ? y : { ...y, done: true, w: { ...x.w } })) })); }}
-          onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={() => { unlockSound(); setHold(i.id); }}
+          onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={() => setHold(i.id)}
           turn={supersetOf(w.items, i.id).map((x) => x.id)} joined={joinedNext(w.items, i.id)} />
       ))}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
