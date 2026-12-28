@@ -4,17 +4,19 @@ import { testAdvice } from './advice.ts';
 import { useGoals } from './Goals.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
-import { addDays, fmt, fmtDate, newestFirst, plural, runText, summary } from './logic.ts';
-import { weekReview } from './review.ts';
+import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural, runText } from './logic.ts';
+import { MaxesChart } from './MaxesChart.tsx';
+import { lastTraining, weekReview } from './review.ts';
 import { StatusLine } from './StatusCard.tsx';
 import { dropWorkout, ItemList, nextUp, PastSheet } from './Training.tsx';
-import { go, Head, Header } from './ui.tsx';
+import { go, Head, Header, Ring } from './ui.tsx';
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 const LONG = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
 const KIND = { training: 'trening', free: 'trening', test: 'test maksów', sparring: 'sparing' } as const;
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 
+const TREND = { up: '▲', flat: '=', down: '▼' };
 /** The first screen: what to do today and how things stand, each part leading to its own screen. */
 export function Dashboard() {
   const { s, now, plan, series } = useInsight(), goals = useGoals().views.filter((g) => g.state !== 'reached');
@@ -26,8 +28,9 @@ export function Dashboard() {
   const week = weekly(s.workouts, s.blocks, s.exercises, plan, now).at(-1), sets = week && week.from === monday ? total(week.split) : 0;
   const trained = done.filter((w) => w.date >= monday && w.date <= now && (w.kind === 'training' || w.kind === 'free')).length;
   const fights = done.filter((w) => w.date >= monday && w.date <= now && w.kind === 'sparring').length, review = weekReview(s.workouts, s.blocks, s.exercises, plan, now);
-  const current = plan.find((p) => p.id === block?.id), focus = (d: string) => Number(current?.focus(d) === 'progress');
-  const maxes = series.filter((x) => x.kind === 'max').sort((a, b) => focus(b.direction) - focus(a.direction) || b.points.at(-1)!.date.localeCompare(a.points.at(-1)!.date)).slice(0, 3);
+  const how = last && lastTraining(last, s.workouts, s.exercises);
+  const begun = block && (blockWorkouts(s.workouts, block).at(-1)?.date ?? block.startedAt);
+  const maxes = series.filter((x) => x.kind === 'max'), perWeek = block ? Math.max(1, Math.round((block.days.filter((d) => !d.rest).length * 7) / Math.max(1, block.days.length))) : 0;
   return (
     <main className="dash broad">
       <Header title="Pulpit" />
@@ -38,6 +41,14 @@ export function Dashboard() {
         </section>
       ))}
       {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
+
+      {block && (
+        <section className="card planline">
+          <Head title="Plan" to={`raport/${block.id}`} />
+          <p className="lead">{block.name}<small>{runText(s.workouts, block, now)}{begun && ` · od ${fmtDate(begun)}`}</small></p>
+          <StatusLine />
+        </section>
+      )}
 
       <section className="card today">
         <Head title="Dzisiaj" note={`${LONG[weekday]}, ${fmtDate(now)}`} />
@@ -59,35 +70,38 @@ export function Dashboard() {
           const d = addDays(monday, i), kinds = [...new Set(done.filter((w) => w.date === d).map((w) => KIND[w.kind]))], sparring = kinds.includes('sparing');
           return <span key={name} className={`${kinds.length ? 'on' : ''} ${d === now ? 'now' : ''}`} aria-label={`${name}: ${kinds.join(' i ') || 'nic'}`}><small>{name}</small><i>{!kinds.length ? '' : sparring ? (kinds.length > 1 ? 'S+' : 'S') : kinds.includes('trening') ? '✓' : 'M'}</i></span>;
         })}</div>
+        {block && <div className="rings">
+          <div><Ring parts={[{ part: trained / perWeek }]} label={`Treningi: ${trained} z ${perWeek}`}><b>{trained}</b><small>z {perWeek}</small></Ring><b>Treningi</b></div>
+          {!!week?.target && <div><Ring parts={[{ part: sets / week.target }]} label={`Serie: ${sets} z ${Math.round(week.target)}`}><b>{sets}</b><small>z {Math.round(week.target)}</small></Ring><b>Serie</b></div>}
+        </div>}
         <div className="lines">
-          <div><span>Treningi</span><b>{trained}</b></div>
+          {!block && <div><span>Treningi</span><b>{trained}</b></div>}
           {fights > 0 && <div><span>Sparingi</span><b>{fights}</b></div>}
-          <div><span>Serie{week?.target ? ' z planu' : ''}</span><b>{sets}{week?.target ? ` z ${Math.round(week.target)}` : ''}</b></div>
+          {!(block && week?.target) && <div><span>Serie</span><b>{sets}</b></div>}
           {sets > 0 && (['strength', 'mass', 'endurance'] as Style[]).filter((k) => week!.split[k]).map((k) => <div key={k}><span className="sub">w tym {STYLE_NAME[k]}</span><span>{week!.split[k]}</span></div>)}
         </div>
       </section>
 
       <section className="card">
-        <Head title="Plan" to={block ? `raport/${block.id}` : 'plan'} />
-        {block ? <><p className="lead">{block.name}<small>{runText(s.workouts, block, now)}</small></p><StatusLine /></> : <p className="muted">Nie ma aktywnego planu.</p>}
-      </section>
-
-      <section className="card">
         <Head title="Cele" to="cele" />
-        {goals.length > 0 ? <div className="lines">{goals.slice(0, 3).map((g) => (
-          <div key={g.exercise.id} className="goalline"><span>{g.exercise.name}<small>{g.hands.map((h) => `${tag(h.hand)}${fmt(h.last)} z ${fmt(h.goal)}`).join(' · ')} kg{g.state === 'late' ? ' · za wolno' : ''}</small></span><b>{Math.round(g.part * 100)}%</b><span className="track"><i style={{ width: `${Math.max(2, g.part * 100)}%` }} /></span></div>
+        {goals.length > 0 ? <div className="rings">{goals.slice(0, 4).map((g) => (
+          <div key={g.exercise.id}><Ring parts={g.hands.map((h) => ({ part: h.part, cls: h.hand }))} label={g.hands.map((h) => `${tag(h.hand)}${Math.round(h.part * 100)}%`).join(', ')}><b>{Math.round(g.part * 100)}%</b></Ring>
+            <b>{g.exercise.name}</b>{g.hands.map((h) => <small key={h.hand}>{tag(h.hand)}{fmt(h.last)} z {fmt(h.goal)} kg</small>)}{g.state === 'late' && <small>za wolno</small>}</div>
         ))}</div> : <p className="muted">Ustaw, jaki maks i do kiedy. Zobaczysz, czy zdążysz.</p>}
       </section>
 
       <section className="card">
         <Head title="Maksy" to="maksy" />
-        {maxes.length > 0 ? <div className="lines">{maxes.map((m) => (
-          <div key={m.key}><span>{m.name}<small>{fmtDate(m.points.at(-1)!.date)}</small></span><b className="pairnum">{m.hands.map((h) => {
-            const v = m.points.filter((q) => q.kg[h] != null).at(-1)?.kg[h];
-            return v == null ? null : <span key={h}><small>{h === 'B' ? '' : h}</small>{fmt(v)}</span>;
-          })}</b></div>
-        ))}</div> : <p className="muted">Dopisz maksy, a podpowiem ciężary w treningu.</p>}
+        {maxes.length > 0 ? <MaxesChart list={maxes} height={200} /> : <p className="muted">Dopisz maksy, a podpowiem ciężary w treningu.</p>}
       </section>
+
+      {last && how && (
+        <section className="card lastone">
+          <Head title="Ostatni trening" note={fmtDate(last.date)} to={`trening/${last.id}`} />
+          <div className={`verdict ${{ up: 'good', flat: 'wait', down: 'stuck' }[how.grade]}`}><i aria-hidden="true">{TREND[how.grade]}</i><span><b>{how.word}</b><small>{[last.title, how.planned ? `${how.done} z ${how.planned} serii` : plural(how.done, 'seria', 'serie', 'serii'), how.minutes && `${how.minutes} min`].filter(Boolean).join(' · ')}</small></span></div>
+          <div className="lines">{how.rows.map((r) => <div key={r.id} className={r.trend ?? ''}><span>{r.name}{r.pain && ' (ból)'}<small>{r.did}</small></span>{r.trend && <b aria-label={{ up: 'lepiej', flat: 'tak samo', down: 'słabiej' }[r.trend]}>{TREND[r.trend]}</b>}</div>)}</div>
+        </section>
+      )}
 
       {review && (
         <section className="card review">
@@ -100,13 +114,6 @@ export function Dashboard() {
             {review.down.length > 0 && <div className="down"><span>Słabiej<small>{review.down.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>{review.down.length}</b></div>}
             {review.pain.length > 0 && <div className="down"><span>Ból<small>{review.pain.join(', ')}</small></span><b>{review.pain.length}</b></div>}
           </div>
-        </section>
-      )}
-
-      {last && (
-        <section className={`card lastone ${review ? '' : 'alone'}`}>
-          <Head title={`Ostatnio: ${last.title}`} note={fmtDate(last.date)} to={`trening/${last.id}`} />
-          <div className="lines">{last.items.filter((i) => !i.skipped).map((i) => <div key={i.id}><span>{i.name}</span><span className="muted">{summary(i)}</span></div>)}</div>
         </section>
       )}
       {past && <PastSheet onClose={() => setPast(false)} />}

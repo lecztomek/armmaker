@@ -9,7 +9,7 @@ import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Field, Header, NumInput, Sheet } from './ui.tsx';
+import { Field, Header, NumInput, Ring, Sheet } from './ui.tsx';
 
 const LABEL: Record<GoalState, [cls: string, icon: string, text: string]> = {
   reached: ['good', '✓', 'Osiągnięty'], onTrack: ['good', '▲', 'Na dobrej drodze'], late: ['stuck', '◆', 'Za wolno na ten termin'], open: ['wait', '●', 'W trakcie'], noMax: ['wait', '…', 'Brak maksa'],
@@ -57,14 +57,14 @@ export function GoalsScreen() {
             <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
             <div className="aimbody"><div className="column">
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
-            {v.hands.map((h) => (
-              <div key={h.hand} className="goalbar">
+            <div className={`goalrings n${v.hands.length}`}>{v.hands.map((h) => (
+              <div key={h.hand}>
+                <Ring parts={[{ part: h.part, cls: h.hand }]} label={`${Math.round(h.part * 100)}% drogi do celu`}><b>{Math.round(h.part * 100)}%</b></Ring>
                 <span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><b>{fmt(h.last)} / {fmt(h.goal)} kg</b>
-                <div className="track" role="img" aria-label={`${Math.round(h.part * 100)}% drogi do celu`}><i className={h.hand} style={{ width: `${Math.max(2, h.part * 100)}%` }} /></div>
-                <small>{h.start != null ? `start ${fmt(h.start)}` : ''}</small><small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `${Math.round(h.part * 100)}%, brakuje ${fmt(h.goal - h.last)} kg`}</small>
-                {!h.reached && h.last != null && <p className="muted">{h.hit ? `Prognoza: ok. ${fmtDate(h.hit)}` : 'Prognoza nie sięga celu w najbliższych miesiącach'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, a w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && <>. Szansa w terminie: ok. {Math.round(h.chance * 100)}%</>}</p>}
+                <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `brakuje ${fmt(h.goal - h.last)} kg${h.start != null ? `, start ${fmt(h.start)}` : ''}`}</small>
+                {!h.reached && h.last != null && <small>{h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && `, szansa ok. ${Math.round(h.chance * 100)}%`}</small>}
               </div>
-            ))}
+            ))}</div>
             {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && <p className="notice">Obecny plan nie rozwija tego kierunku ({v.exercise.direction.toLowerCase()}), więc cel stoi.</p>}
             {v.state === 'noMax' && <button type="button" className="ghost" onClick={() => beginTest([v.exercise])}>Zacznij test maksów</button>}
             {v.state === 'reached' && <button type="button" className="primary" onClick={() => next(v)}>Ustaw wyższy cel</button>}

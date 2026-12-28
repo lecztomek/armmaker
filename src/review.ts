@@ -2,7 +2,7 @@ import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { total } from './analysis.ts';
 import type { Phase } from './forecast.ts';
 import { weekly } from './insight.ts';
-import { addDays, fmt, handsOf, hasWeight, newestFirst, topValue, variantKey } from './logic.ts';
+import { addDays, adherence, findPrevious, fmt, handsOf, hasWeight, newestFirst, summary, topValue, variantKey } from './logic.ts';
 import { DOWN, mark, UP } from './status.ts';
 
 export interface Move { name: string; pct: number; text: string }
@@ -48,4 +48,23 @@ export function weekReview(ws: Workout[], blocks: Block[], exercises: Exercise[]
   out.up = once(out.up.sort((x, y) => y.pct - x.pct)); out.down = once(out.down.sort((x, y) => x.pct - y.pct)).filter((x) => !out.up.some((y) => y.name === x.name));
   out.flat = out.flat.filter((x) => !out.up.some((y) => y.name === x) && !out.down.some((y) => y.name === x));
   return out;
+}
+
+export interface LastRow { id: string; name: string; /** What was done. */ did: string; trend: 'up' | 'flat' | 'down' | null; pain: boolean }
+export interface LastTraining { word: string; grade: 'up' | 'flat' | 'down'; done: number; planned: number; minutes: number | null; rows: LastRow[] }
+/** How the last training went: how much of it was done and each exercise against the time before. */
+export function lastTraining(w: Workout, ws: Workout[], exercises: Exercise[]): LastTraining {
+  const old = ws.filter((x) => x.id !== w.id && x.status === 'done' && newestFirst(w, x) < 0).sort(newestFirst), a = adherence([w]);
+  const rows = w.items.filter((i) => !i.skipped && i.sets.some((x) => x.done)).map((i): LastRow => {
+    const ex = exercises.find((e) => e.id === i.exerciseId), bare = !hasWeight(i.protocol, ex), { same } = i.protocol.type === 'test' ? {} : findPrevious(old, w, i, ex?.perLocation ?? false);
+    const moves = same ? handsOf(i.twoHanded).flatMap((h) => { const was = mark(same.item, h, bare), is = mark(i, h, bare); return was && is ? [is.score / was.score - 1] : []; }) : [];
+    const pct = moves.length ? moves.reduce((n, x) => n + x, 0) / moves.length : null;
+    return { id: i.id, name: ex?.name ?? i.name, did: summary(i), trend: pct == null ? null : pct > UP ? 'up' : pct < DOWN ? 'down' : 'flat', pain: i.effort === 'pain' };
+  });
+  const count = (t: LastRow['trend']) => rows.filter((r) => r.trend === t).length, up = count('up'), down = count('down');
+  const [word, grade]: [string, LastTraining['grade']] = w.kind === 'test' ? ['Test maksów', 'flat'] : rows.some((r) => r.pain) ? ['Trening z bólem', 'down']
+    : a.planned > 0 && a.done / a.planned < 0.8 ? ['Trening niepełny', 'down'] : up > down ? ['Weszło lepiej niż poprzednio', 'up'] : down > up ? ['Weszło słabiej niż poprzednio', 'down']
+      : up + count('flat') > 0 ? ['Weszło tak jak poprzednio', 'flat'] : ['Trening zrobiony', 'flat'];
+  const min = !w.past && w.finishedAt ? Math.round((w.finishedAt - w.startedAt) / 60000) : 0;
+  return { word, grade, done: a.planned ? a.done : rows.length && w.items.reduce((n, i) => n + (i.skipped ? 0 : i.sets.filter((x) => x.done).length), 0), planned: a.planned, minutes: min >= 5 && min <= 240 ? min : null, rows };
 }

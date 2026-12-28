@@ -74,6 +74,19 @@ export function Stepper({ value, onChange, step, label, placeholder, from, class
   );
 }
 
+/** Progress as a circle; a second, inner circle for the other hand. */
+export function Ring({ parts, label, children }: { parts: { part: number; cls?: string }[]; label: string; children: ReactNode }) {
+  return (
+    <div className="ring" role="img" aria-label={label}>
+      <svg viewBox="0 0 100 100">{parts.map(({ part, cls = '' }, i) => {
+        const r = 44 - i * 11, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, part));
+        return <g key={i} className={cls}><circle cx="50" cy="50" r={r} />{v > 0 && <circle cx="50" cy="50" r={r} className="v" strokeDasharray={`${Math.max(0.02, v) * c} ${c}`} transform="rotate(-90 50 50)" />}</g>;
+      })}</svg>
+      <span>{children}</span>
+    </div>
+  );
+}
+
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 }

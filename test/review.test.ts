@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { phases } from '../src/forecast.ts';
 import { addDays, makeItem, maxFor, maxWorkout, suggest } from '../src/logic.ts';
-import { weekReview } from '../src/review.ts';
+import { lastTraining, weekReview } from '../src/review.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Block, Workout } from '../src/types.ts';
 
@@ -38,4 +38,14 @@ test('missed repetitions keep the weight and say why', () => {
   const next = (reps: number[]) => { const cur: Workout = { ...did(now, 0), id: 'c', status: 'active', items: [makeItem({ ...item, role: 'progress' }, wrist)] }; return suggest([did(addDays(now, -3), 30, reps, { ...item, role: 'progress' })], cur, cur.items[0], wrist)[0]; };
   assert.ok(next([5, 5, 5]).to > 30);
   assert.deepEqual([next([5, 5, 4]).to, next([5, 5, 4]).why], [30, 'ostatnio 5/5/4, a cel to 5 w każdej serii']);
+});
+
+test('the last training is told by how much was done and against the time before', () => {
+  const plan = [item], a = { ...did('2026-12-20', 30), plan }, how = (w: Workout) => lastTraining({ ...w, plan }, [a, w], exercises);
+  const better = how(did('2026-12-23', 32));
+  assert.deepEqual([better.word, better.done, better.planned, better.rows[0].trend], ['Weszło lepiej niż poprzednio', item.protocol.sets, item.protocol.sets, 'up']);
+  assert.equal(how(did('2026-12-23', 30)).word, 'Weszło tak jak poprzednio');
+  assert.equal(how(did('2026-12-23', 27)).word, 'Weszło słabiej niż poprzednio');
+  assert.equal(how(did('2026-12-23', 32, [5])).word, 'Trening niepełny');
+  assert.equal(lastTraining(a, [a], exercises).word, 'Trening zrobiony', 'nothing to compare with');
 });

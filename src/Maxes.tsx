@@ -3,7 +3,8 @@ import type { Exercise, PerHand, Workout } from './types.ts';
 import { Thumb } from './Dir.tsx';
 import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
-import { MaxChart, useGoals } from './Goals.tsx';
+import { useInsight } from './Insight.tsx';
+import { MaxesChart } from './MaxesChart.tsx';
 import { estimateMax } from './insight.ts';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
@@ -13,7 +14,7 @@ const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
 /** All tested maxes, exercise by exercise, with older ones added or corrected by hand. */
 export function Maxes() {
-  const { s, now, plan, series, all, look } = useGoals();
+  const { s, now, series, all } = useInsight();
   const [picking, setPicking] = useState(false);
   const [form, setForm] = useState<{ ex: Exercise; entry?: MaxEntry } | null>(null);
   const list = maxHistory(s.workouts, s.exercises);
@@ -26,8 +27,8 @@ export function Maxes() {
   return (
     <main className="broad">
       <Header title="Maksy"><button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button><button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
-      {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opierają się wykresy i prognoza.</p>}
-      <div className="maxpage"><div className="maxgrid">{list.map((g) => {
+      {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
+      <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Wszystkie maksy</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={320} /></section>}<div className="maxgrid">{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
         const hands = handsOf('B' in g.best).filter((h) => g.best[h]), both = g.entries[0].kg, gap = both.P && both.L ? both.P - both.L : 0;
         const Entry = ({ e }: { e: MaxEntry }) => (
@@ -46,7 +47,6 @@ export function Maxes() {
               const est = own.hands.flatMap((h) => { const e = estimateMax(own, h, all, now); return e ? [{ h, e }] : []; });
               return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z innych ćwiczeń tego kierunku, ich przyrost liczę za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div></div>;
             })()}
-            {ex && own && own.points.length > 1 ? <MaxChart ex={ex} m={own} f={look(ex, own).f} plan={plan} now={now} /> : <p className="muted">Po drugim teście zobaczysz tu wykres i prognozę.</p>}
             {Math.abs(gap) >= 0.1 && <small className="muted">{gap > 0 ? 'Prawa' : 'Lewa'} mocniejsza o {fmt(Math.abs(gap))} kg ({Math.round((Math.abs(gap) / Math.max(both.P!, both.L!)) * 100)}%)</small>}
             {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}
             <div className="maxlist">{g.entries.slice(0, 2).map((e) => <Entry key={e.item.id} e={e} />)}
@@ -54,7 +54,7 @@ export function Maxes() {
             {ex && <button type="button" className="add" onClick={() => setForm({ ex })}>+ Dopisz wynik</button>}
           </section>
         );
-      })}</div>
+      })}</div></div>
       <aside className="column"><TestPlan /></aside></div>
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
