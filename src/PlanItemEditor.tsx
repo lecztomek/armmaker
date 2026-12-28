@@ -4,7 +4,7 @@ import { parseProtocol, presetsOf, ROLES, roleOf, STYLE_NAME, styleOf } from './
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet } from './ui.tsx';
 
-export const TYPES: [ProtocolType, string][] = [['reps', 'Serie × powt.'], ['max', 'MAX powt.'], ['iso', 'Iso (trzymanie)'], ['over', 'Overcoming'], ['free', 'Same serie']];
+export const TYPES: [ProtocolType, string][] = [['reps', 'Serie × powt.'], ['max', 'Do upadku (MAX)'], ['iso', 'Iso (trzymanie)'], ['over', 'Overcoming'], ['free', 'Same serie']];
 const TYPE_HINT: Record<ProtocolType, string> = {
   reps: 'np. 3×5: trzy serie robocze po 5 powtórzeń', max: 'Stały ciężar, tyle powtórzeń ile się da', iso: 'np. 4×10 s: trzymasz pozycję przez podany czas',
   over: 'np. Ch10: 10 s na maksa przeciw oporowi nie do ruszenia, bez ciężaru', free: 'Tylko odhaczasz serie', test: '',

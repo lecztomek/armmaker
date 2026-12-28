@@ -57,7 +57,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
       </div>
       {weighted && <Check label="Ciężar zależy od miejsca (inny wyciąg)" checked={e.perLocation} onChange={(perLocation) => set({ ...e, perLocation })} />}
       <Check label="Oburącz (jeden wynik zamiast P i L)" checked={e.twoHanded} onChange={(twoHanded) => set({ ...e, twoHanded })} />
-      {weighted && <Check label="Nadaje się do testu maksa" checked={isTestable(e, workouts)} onChange={(testable) => set({ ...e, testable })} />}
+      {weighted && <Check label="Sprawdzam na nim rekord (test na 1 powtórzenie)" checked={isTestable(e, workouts)} onChange={(testable) => set({ ...e, testable })} />}
       <Field label="Opis" hint="Rączka, wysokość wyciągu, kąt, zakres ruchu, link do filmu"><textarea value={e.description} onChange={(v) => set({ ...e, description: v.target.value })} /></Field>
       <div className="field"><span>Zdjęcia</span>
         <div className="photos">
@@ -90,7 +90,7 @@ export function Exercises() {
   const [q, setQ] = useState(''), [filter, setFilter] = useState<Filter>('all');
   const used = new Set(blocks.find((b) => b.status === 'active')?.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))));
   const pass = (e: Exercise, f: Filter) => (f === 'hidden' ? !!e.archived : !e.archived && (f === 'all' || (f === 'plan' ? used.has(e.id) : isTestable(e, workouts))));
-  const filters = ([['all', 'Wszystkie'], ['plan', 'W planie'], ['test', 'Do testu maksa'], ['hidden', 'Ukryte']] as const).filter(([f]) => f === 'all' || f === filter || exercises.some((e) => pass(e, f)));
+  const filters = ([['all', 'Wszystkie'], ['plan', 'W planie'], ['test', 'Do testu rekordu'], ['hidden', 'Ukryte']] as const).filter(([f]) => f === 'all' || f === filter || exercises.some((e) => pass(e, f)));
   const list = exercises.filter((e) => pass(e, filter) && `${e.name} ${e.direction}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <main>
@@ -100,7 +100,7 @@ export function Exercises() {
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
       <Grouped list={list} row={(e) => (
         <button type="button" key={e.id} className="row" onClick={() => setEdit(e)}>
-          <span><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test maksa', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
+          <span><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test rekordu', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
         </button>
       )} />
       {!list.length && <p className="empty">Nic nie pasuje.</p>}
