@@ -1,6 +1,7 @@
 import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, handsOf, newestFirst, plural, records, summary, today } from './logic.ts';
 import { testAdvice, type TestAdvice } from './advice.ts';
+import { StatusCard } from './StatusCard.tsx';
 import { Trends } from './Trends.tsx';
 import { beginTest } from './Training.tsx';
 import { useStore } from './store.ts';
@@ -31,6 +32,7 @@ export function Records() {
   return (
     <main>
       <Header title="Postęp" />
+      <StatusCard />
       <Trends />
       <TestPlan />
       <h2 className="section">Maksy z testów</h2>

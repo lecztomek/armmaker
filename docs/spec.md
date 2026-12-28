@@ -120,3 +120,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Waga ćwiczenia w sesji:** dwa pierwsze 100%, kolejne 90 / 80 / 70%, opcjonalne ×0,5, rehab 0. Ćwiczenie priorytetowe (★) jest na progres i powinno być na początku.
 - **Wygląd:** domyślnie jasny, szarości z przygaszonym różem i pastelami; ciemny motyw do wyboru.
 - **Analiza w planie to słupki, nie siatka liczb:** przy sesji słupek na mięsień (odcinek = ćwiczenie, blady = mięsień poboczny, wspólna skala bloku), na górze tydzień ze strefą „w sam raz”.
+- **Jak idzie (`status.ts`):** ocena z ostatnich 8 tygodni: najlepszy wynik ostatnich sesji (do 3) wobec wcześniejszych, ciężar razem z powtórzeniami; >+1% rośnie, <−3% spada, od 3 sesji. Werdykt liczą ćwiczenia na progres, utrzymanie ma się tylko trzymać, rehab pominięty. Podpowiada przyczynę: opuszczone treningi, zmęczenie, stagnacja.

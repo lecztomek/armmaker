@@ -1,3 +1,4 @@
+import { StatusLine } from './StatusCard.tsx';
 import { useEffect, useState } from 'react';
 import type { Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
@@ -94,6 +95,7 @@ export function Home() {
           </button>
           <progress max={block.length} value={Math.min(doneCount, block.length)} aria-label="Postęp bloku" />
           {doneCount >= block.length && <p className="notice">Blok ukończony. Zrób test maksów i zakończ blok w planie.</p>}
+          <StatusLine />
           {due.length > 0 && <button type="button" className="notice" onClick={() => go('postep')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
           {!day ? <><p>Ten blok nie ma jeszcze dni.</p><button type="button" className="primary" onClick={() => go(`plan/${block.id}`)}>Dodaj dni</button></> : (
             <>

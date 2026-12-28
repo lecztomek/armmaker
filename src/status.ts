@@ -1,0 +1,95 @@
+import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
+import { roleOf } from './analysis.ts';
+import { blockWorkouts, daysBetween, fmt, handsOf, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
+
+export type Trend = 'up' | 'flat' | 'down' | 'wait';
+export interface HandTrend { hand: Hand; trend: Trend; pct: number; from: string; to: string }
+export interface LiftStatus { key: string; name: string; detail: string; role: Role; star: boolean; test: boolean; sessions: number; trend: Trend; hands: HandTrend[]; /** Sessions in a row without a new best. */ since: number }
+export type Verdict = 'good' | 'mixed' | 'stuck' | 'down' | 'wait';
+export interface Status { verdict: Verdict; lifts: LiftStatus[]; notes: string[]; up: number; flat: number; down: number }
+
+const WINDOW = 56;
+/** Changes smaller than this are noise: one repetition more or less, a worse day. */
+const UP = 0.01, DOWN = -0.03;
+
+interface Mark { score: number; label: string }
+/** One number per session, so that more repetitions at the same weight also count as progress. */
+function mark(i: WorkoutItem, h: Hand): Mark | null {
+  const test = i.protocol.type === 'test';
+  const sets = i.sets.filter((s) => s.done && (!test || s.r[h] === 1) && (s.w[h] != null || (i.protocol.type === 'max' && s.r[h] != null)));
+  if (!sets.length) return null;
+  const kg = Math.max(...sets.map((s) => s.w[h] ?? 0));
+  if (test) return { score: kg, label: `${fmt(kg)} kg` };
+  const reps = sets.reduce((n, s) => n + (s.r[h] ?? 0), 0) / sets.length, r = fmt(Math.round(reps * 10) / 10);
+  if (!kg) return reps ? { score: reps, label: `${r} powt.` } : null;
+  const score = sets.reduce((n, s) => n + (s.w[h] ?? 0) * (1 + (s.r[h] ?? 0) / (isTimed(i.protocol) ? 60 : 30)), 0) / sets.length;
+  return { score, label: `${fmt(kg)} kg × ${r}${isTimed(i.protocol) ? ' s' : ''}` };
+}
+
+const best = (m: Mark[]) => m.reduce((a, b) => (b.score > a.score ? b : a));
+function handTrend(hand: Hand, marks: Mark[], test: boolean): HandTrend {
+  const n = marks.length, last = marks[n - 1]?.label ?? '';
+  if (n < (test ? 2 : 3)) return { hand, trend: 'wait', pct: 0, from: '', to: last };
+  // The best of the latest sessions against the best before them: one weak day changes nothing.
+  const k = test ? 1 : Math.min(3, Math.floor(n / 2)), was = best(marks.slice(test ? -2 : 0, -k)), is = best(marks.slice(-k)), pct = is.score / was.score - 1;
+  return { hand, trend: pct > UP ? 'up' : pct < DOWN ? 'down' : 'flat', pct, from: was.label, to: is.label };
+}
+
+/** Is the training of the last 8 weeks working? Judged on lifts meant to progress; the others only have to hold. */
+export function status(ws: Workout[], block: Block | undefined, exercises: Exercise[], now: string): Status {
+  const done = ws.filter((w) => w.status === 'done' && w.date <= now).sort(newestFirst).reverse();
+  const start = block ? blockWorkouts(ws, block).at(-1)?.date ?? block.startedAt ?? now : '';
+  const map = new Map<string, { item: WorkoutItem; date: string; place: string }[]>();
+  for (const w of done) for (const item of w.items) {
+    const ex = exercises.find((e) => e.id === item.exerciseId), test = item.protocol.type === 'test';
+    if (item.skipped || (!test && daysBetween(w.date, now) > WINDOW)) continue;
+    if (!handsOf(item.twoHanded).some((h) => mark(item, h))) continue;
+    const place = ex?.perLocation ? w.location : '', key = `${variantKey(item)}|${place}`;
+    map.set(key, [...(map.get(key) ?? []), { item, date: w.date, place }]);
+  }
+  const lifts: LiftStatus[] = [];
+  for (const [key, list] of map) {
+    const { item, date, place } = list.at(-1)!, ex = exercises.find((e) => e.id === item.exerciseId), test = item.protocol.type === 'test';
+    if (test && (date < start || daysBetween(date, now) > WINDOW)) continue;
+    const role = (!test && item.role) || roleOf({ ...item, role: undefined }, ex?.direction, block);
+    if (role === 'rehab') continue;
+    const marks = (h: Hand) => list.flatMap((x) => mark(x.item, h) ?? []);
+    const hands = handsOf(item.twoHanded).filter((h) => marks(h).length).map((h) => handTrend(h, marks(h), test));
+    const has = (t: Trend) => hands.some((h) => h.trend === t);
+    const since = Math.min(...hands.map((h) => { const m = marks(h.hand); let top = m[0].score, n = 0; for (const x of m.slice(1)) { if (x.score > top * (1 + UP)) { top = x.score; n = 0; } else n++; } return n; }));
+    lifts.push({
+      key, name: ex?.name ?? item.name, role, star: !!item.key, test, sessions: list.length, hands, since,
+      detail: [test ? 'maks' : protocolLabel(item.protocol), item.intensity, place].filter(Boolean).join(' · '),
+      trend: has('down') ? 'down' : has('up') ? 'up' : has('flat') ? 'flat' : 'wait',
+    });
+  }
+  const order: Trend[] = ['down', 'flat', 'up', 'wait'];
+  lifts.sort((a, b) => Number(b.role === 'progress') - Number(a.role === 'progress') || order.indexOf(a.trend) - order.indexOf(b.trend) || Number(b.star) - Number(a.star));
+
+  const main = lifts.filter((l) => l.role === 'progress'), count = (t: Trend) => main.filter((l) => l.trend === t).length;
+  const up = count('up'), flat = count('flat'), down = count('down'), judged = up + flat + down;
+  const verdict: Verdict = !judged ? 'wait' : up > flat + down ? 'good' : down >= 2 && down * 2 >= judged ? 'down' : flat + down > up && flat >= down ? 'stuck' : 'mixed';
+
+  const notes: string[] = [];
+  if (!judged) notes.push('Ocena pojawi się po 3 sesjach tego samego ćwiczenia z takim samym zapisem serii.');
+  const last = done.filter((w) => w.kind !== 'test').at(-1), gap = last ? daysBetween(last.date, now) : 0;
+  if (gap >= 10) notes.push(`Ostatni trening był ${gap} dni temu. Po przerwie zacznij trochę lżej.`);
+  let missed = false;
+  if (block) {
+    const days = Math.min(28, daysBetween(start, now) + 1), train = block.days.filter((d) => !d.rest).length;
+    const plan = Math.round((days * train) / Math.max(1, block.days.length)), real = done.filter((w) => w.kind !== 'test' && w.blockId === block.id && daysBetween(w.date, now) < days).length;
+    missed = days >= 12 && real < plan * 0.75;
+    if (missed) notes.push(`W ostatnich ${days} dniach: ${real} z około ${plan} zaplanowanych treningów. ${flat + down > up ? 'To może być główny powód.' : 'Regularność da najwięcej.'}`);
+  }
+  if (down >= 2 && !missed && gap < 10) notes.push('Kilka ćwiczeń spada naraz, a trenujesz regularnie: to wygląda na zmęczenie. Rozważ lżejszy tydzień, np. połowę serii.');
+  const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);
+  if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń.`);
+  const fading = lifts.filter((l) => l.role === 'maintain' && l.trend === 'down');
+  if (fading.length) notes.push(`Na utrzymanie, ale ${plural(fading.length, 'spada', 'spadają', 'spada')}: ${fading.map((l) => l.name).join(', ')}.`);
+  return { verdict, lifts, notes, up, flat, down };
+}
+
+export const VERDICT: Record<Verdict, [icon: string, text: string]> = {
+  good: ['▲', 'Idzie dobrze, jest progres'], mixed: ['◆', 'Różnie: część rośnie, część nie'], stuck: ['■', 'Stoisz w miejscu'], down: ['▼', 'Wyniki spadają'], wait: ['…', 'Za mało danych na ocenę'],
+};
+export const counts = (s: Status) => [s.up && plural(s.up, 'rośnie', 'rosną', 'rośnie'), s.flat && plural(s.flat, 'stoi', 'stoją', 'stoi'), s.down && plural(s.down, 'spada', 'spadają', 'spada')].filter(Boolean).join(' · ');
