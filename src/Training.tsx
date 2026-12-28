@@ -10,7 +10,7 @@ import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, Sheet, Stepper } from './ui.tsx';
-import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
+import { HoldTimer, type HoldSide, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
 import { ExercisePhotos } from './photos.tsx';
@@ -280,11 +280,11 @@ function Session({ w }: { w: Workout }) {
   const put = (patch: Partial<Workout>) => save('workouts', { ...w, ...patch });
   const setItem = (iid: string, fn: (i: WorkoutItem) => WorkoutItem) => put({ items: w.items.map((i) => (i.id === iid ? fn(i) : i)) });
 
-  const toggle = (item: WorkoutItem, n: number) => {
+  const toggle = (item: WorkoutItem, n: number, r?: PerHand) => {
     const done = !item.sets[n].done;
     // Sound is taken only when a timer is about to need it.
     if (done && running && !w.past) unlockSound();
-    const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
+    const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, ...(r ? { r: { ...x.r, ...r } } : {}), done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
     setItem(item.id, (i) => ({ ...i, sets }));
     if (!done || !running) return;
     const turn = isTest(w) ? null : nextInSuperset(w.items.map((i) => (i.id === item.id ? { ...i, sets } : i)), item.id);
@@ -361,8 +361,8 @@ function Session({ w }: { w: Workout }) {
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol}
         link={(() => { const next = w.items[w.items.indexOf(protocolItem) + 1]; return next && !isTest(w) ? { name: next.name, on: joinedNext(w.items, protocolItem.id), set: (on: boolean) => put({ items: linkNext(w.items, protocolItem.id, on, uid()) }) } : undefined; })()} onClose={() => setProtocol(null)} />}
       {holdItem && (
-        <HoldTimer secs={holdSecs(holdItem)} title={holdItem.name} onClose={() => setHold(null)}
-          onDone={() => { const n = holdItem.sets.findIndex((x) => !x.done); if (n >= 0) toggle(holdItem, n); setHold(null); }} />
+        <HoldTimer sides={holdSides(holdItem)} title={`${holdItem.name} · seria ${holdItem.sets.findIndex((x) => !x.done) + 1}`} onClose={() => setHold(null)}
+          onDone={(r) => { const n = holdItem.sets.findIndex((x) => !x.done); if (n >= 0) toggle(holdItem, n, r); setHold(null); }} />
       )}
     </main>
   );
@@ -482,7 +482,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                 ))}
               </div>
               {w.past && !complete && <button type="button" className="primary wide" onClick={onAll}>✓ Wszystkie serie zrobione</button>}
-              {isTimed(p) && !complete && !w.past && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {holdSecs(item)} s</button>}
+              {isTimed(p) && !complete && !w.past && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {[...new Set(holdSides(item).map((x) => x.secs))].join(' / ')} s</button>}
             </>
           ))}
           <div className="actions">
@@ -507,9 +507,9 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
     </section>
   );
 }
-/** The planned time, or the longer one accepted for the next set. */
-const holdSecs = (i: WorkoutItem) => Math.max(0, ...Object.values(i.sets.find((x) => !x.done)?.r ?? {}).map((n) => n ?? 0)) || (i.protocol.secs ?? 10);
 const handName = (h: Hand) => ({ P: 'Prawa', L: 'Lewa', B: 'Oburącz' })[h];
+/** The planned time of each hand, or the longer one accepted for the next set. */
+const holdSides = (i: WorkoutItem): HoldSide[] => { const set = i.sets.find((x) => !x.done); return handsOf(i.twoHanded).map((hand) => ({ hand, name: handName(hand), secs: set?.r[hand] || (i.protocol.secs ?? 10), kg: i.w[hand] })); };
 
 /** What happened last time; while testing also when the exercise and its direction were last trained. */
 function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; ex?: Exercise }) {

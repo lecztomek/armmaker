@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { backend, COLLECTIONS } from './backend.ts';
 import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
+import { setSound, soundOn } from './timer.tsx';
 import { MethodsMenu, PresetsMenu } from './Methods.tsx';
 import { Chips, go, Header, initial } from './ui.tsx';
 
@@ -38,6 +39,7 @@ export function SettingsScreen({ tab }: { tab?: string }) {
   const s = useStore();
   const [name, setName] = useState('');
   const [theme, setTheme] = useState(getTheme);
+  const [sound, setSnd] = useState(soundOn);
   const [msg, setMsg] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const { locations } = s.settings;
@@ -71,6 +73,11 @@ export function SettingsScreen({ tab }: { tab?: string }) {
       <section className="card">
         <h2>Wygląd</h2>
         <Chips label="Motyw" options={[['light', 'Jasny'], ['dark', 'Ciemny'], ['auto', 'Jak telefon']]} value={theme} onChange={(t) => { setTheme(t); applyTheme(t); }} />
+      </section>
+      <section className="card">
+        <h2>Dźwięk timera</h2>
+        <Chips label="Dźwięk timera" options={[['on', 'Włączony'], ['off', 'Wyłączony']]} value={sound ? 'on' : 'off'} onChange={(v) => { setSound(v === 'on'); setSnd(v === 'on'); }} />
+        <p className="muted">Sygnały grają na tle muzyki. Na iPhonie milkną, gdy telefon jest wyciszony przełącznikiem. Jeśli mimo to zatrzymują muzykę, wyłącz je: timer dalej odlicza na ekranie.</p>
       </section>
       <section className="card">
         <h2>Kopia zapasowa</h2>
