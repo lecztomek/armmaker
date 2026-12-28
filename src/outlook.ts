@@ -1,7 +1,7 @@
 import { grows, roleOf } from './analysis.ts';
-import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN } from './forecast.ts';
-import { addDays, addKg, fmt, plural, progressionOf, stepOf, topSets, variantKey } from './logic.ts';
-import type { Block, Exercise, Hand, PlanItem, Progression, Workout } from './types.ts';
+import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN, type Series } from './forecast.ts';
+import { addDays, addKg, fmt, plural, presetsFor, progressionOf, stepOf, topSets, variantKey } from './logic.ts';
+import type { Block, Exercise, Hand, PlanItem, Preset, Progression, Workout } from './types.ts';
 
 /** One rule of adding weight: the same sets of the same exercise count together, whatever the session. */
 export interface Rule { key: string; ids: string[]; item: PlanItem; ex: Exercise; days: number[]; perWeek: number }
@@ -13,7 +13,7 @@ export function rules(b: Block, exercises: Exercise[]): { list: Rule[]; still: s
     const role = roleOf(x, ex, b), item = { ...x, role };
     if (!grows(role) || !progressionOf(item, ex).on) { still.add(ex.name); continue; }
     // Rules set differently on purpose stay apart.
-    const key = `${variantKey(x)}|${JSON.stringify(x.progression ?? '')}`, r = map.get(key) ?? { key, ids: [], item, ex, days: [], perWeek: 0 };
+    const g = progressionOf(item, ex), key = [variantKey(x), g.kind, g.pct ?? `${g.step} kg`, stepOf(g, ex), g.sessions, g.kind !== 'weight' || x.protocol.type === 'max' ? g.goal ?? '' : '', !!g.spare].join('|'), r = map.get(key) ?? { key, ids: [], item, ex, days: [], perWeek: 0 };
     r.ids.push(x.id); if (!r.days.includes(i)) r.days.push(i);
     r.perWeek += 7 / b.days.length;
     map.set(key, r);
@@ -31,26 +31,41 @@ export function ifAllGoesWell(kg: number, item: PlanItem, g: Progression, ex: Ex
 }
 
 export interface Pace { /** Growth as a multiple of today's weight, weeks ahead. */ at: (weeks: number) => { mid: number; hi: number }; own: boolean }
-/** The pace this user really gets on these sets; without results a typical one. */
-export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: Hand, exercises: Exercise[], place: string, now: string): Pace {
-  const all = allSeries(ws, exercises), key = `${variantKey(r.item)}|${r.ex.perLocation ? place : ''}`, s = all.find((x) => x.key === key);
+/** Share of the max that all sets can reach with one repetition left; holds are counted in seconds, like in `mark`. */
+export function reach(item: PlanItem, g: Progression): number {
+  const p = item.protocol, reps = p.type === 'max' ? g.goal ?? 10 : p.repsMax ?? p.reps ?? 5;
+  return p.type === 'iso' ? 1 / (1 + ((p.secs ?? 10) + 1) / 60) : 1 / (1 + (reps + 1) / 30);
+}
+/**
+ * The pace this user really gets on these sets; without results the pace of the max. Sets that start well under
+ * what the max allows have room, so they first catch up with it: `max` is what the max is worth today.
+ */
+export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: Hand, exercises: Exercise[], place: string, now: string, kg = 0, max: number | null = null): Pace {
+  const all = allSeries(ws, exercises), at0 = r.ex.perLocation ? place : '', s = all.find((x) => x.key === `${variantKey(r.item)}|${at0}`);
   // This plan is taken as the running one, and this exercise as developed.
   const plan = phases(ws, blocks.map((x) => (x.id === b.id ? { ...x, status: 'active' as const } : x.status === 'active' ? { ...x, status: 'done' as const } : x)), exercises, now)
     .map((p) => (p.id === b.id ? { ...p, focus: () => 'progress' as const } : p));
-  const f = s && forecast(s, hand, plan, now, null, ownSlope(all, s, plan)), start = f && at(f, now);
-  if (!f || !start) return { own: false, at: (w) => { const g = (TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
-  return { own: f.basis === 'own', at: (w) => { const z = at(f, addDays(now, w * 7))!; return { mid: z.mid / start.mid, hi: z.hi / start.mid }; } };
+  const grow = (x: Series | undefined): Pace | null => {
+    const f = x && forecast(x, hand, plan, now, null, ownSlope(all, x, plan)), start = f && at(f, now);
+    return f && start ? { own: f.basis === 'own', at: (w) => { const z = at(f, addDays(now, w * 7))!; return { mid: z.mid / start.mid, hi: z.hi / start.mid }; } } : null;
+  };
+  const usual: Pace = { own: false, at: (w) => { const g = (TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
+  const maxPace = grow(all.find((x) => x.kind === 'max' && x.exerciseId === r.ex.id && x.key.endsWith(`|${at0}`))) ?? usual, pace = grow(s) ?? maxPace;
+  // Own results that stand still say more than the max does.
+  if (!kg || !max || (pace.own && pace.at(8).mid < 1.02)) return pace;
+  const room = (max * reach(r.item, progressionOf(r.item, r.ex))) / kg;
+  return { own: pace.own, at: (w) => { const p = pace.at(w), m = maxPace.at(w); return { mid: Math.max(p.mid, room * m.mid), hi: Math.max(p.hi, room * m.hi) }; } };
 }
 
-export interface Judged { verdict: 'fits' | 'fast' | 'self'; text: string; /** When the weight will probably stop. */ week?: number; /** A rule that keeps to the real pace. */ better?: Progression }
+export interface Judged { verdict: 'fits' | 'fast' | 'self'; text: string; /** When the weight will probably stop. */ week?: number; /** A rule that keeps to the real pace. */ better?: Preset }
 /** Compares the rule with the real pace over 8 weeks. */
 export function judge(kg: number, r: Rule, pace: Pace): Judged {
   const g = progressionOf(r.item, r.ex), plan = (x: Progression, w: number) => ifAllGoesWell(kg, r.item, x, r.ex, r.perWeek, w), top = (w: number) => kg * pace.at(w).hi;
   if (g.kind === 'feel') return { verdict: 'self', text: 'Dopasuje się sama: dokładasz tylko z zapasem' };
   if (plan(g, 8) <= top(8)) return { verdict: 'fits', text: 'Realna' };
-  const week = Array.from({ length: 8 }, (_, i) => i + 1).find((w) => plan(g, w) > top(w)) ?? 8, step = stepOf(g, r.ex);
-  // The smallest step first, then rarer; a rule for reps under it stays.
-  const better = Array.from({ length: 12 }, (_, i): Progression => ({ ...g, pct: null, step, sessions: i + 1 })).find((x) => plan(x, 8) <= top(8));
+  const week = Array.from({ length: 8 }, (_, i) => i + 1).find((w) => plan(g, w) > top(w)) ?? 8;
+  // The fastest ready one that holds.
+  const better = presetsFor(r.item, r.ex).filter((p) => p.rule.kind !== 'feel' && p.rule.kind !== 'reps' && p.rule.kind !== 'time' && (p.rule.kind !== 'double' || r.item.protocol.repsMax) && plan(p.rule, 8) <= top(8)).sort((x, y) => plan(y.rule, 8) - plan(x.rule, 8))[0];
   return { verdict: 'fast', week, text: `Za szybka: ciężar pewnie stanie po ok. ${plural(week, 'tygodniu', 'tygodniach', 'tygodniach')}`, ...(better ? { better } : {}) };
 }
 export const ruleText = (g: Progression, p?: { type: string; sets?: number; repsMax?: number | null }): string => {

@@ -34,7 +34,9 @@ export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean }
+export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
+/** A named rule on the list to pick from. */
+export interface Preset { id: string; name: string; rule: Progression }
 
 /** What the exercise is in the block for. progress: strength grows; size: muscle grows (hypertrophy). Both get heavier over time. */
 export type Role = 'progress' | 'size' | 'maintain' | 'rehab';
@@ -97,6 +99,6 @@ export interface Workout {
 }
 /** A kind of sets, e.g. 5, 8–12, Iso10 or Ch10, with everything a plan takes from it unless the exercise says otherwise. */
 export interface Method extends Omit<Protocol, 'sets'> { id: string; restSec: number; /** Weight for the first time, % of the max. */ pct: number | null; /** Missing: the usual one for this kind. */ progression?: Progression | null }
-export interface Settings { id: 'main'; locations: string[]; lastLocation: string; methods?: Method[] }
+export interface Settings { id: 'main'; locations: string[]; lastLocation: string; methods?: Method[]; progressions?: Preset[] }
 /** `data` is a shrunken JPEG as a data URL. */
 export interface Photo { id: string; exerciseId: string; data: string }

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { makeItem, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
-import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
+import { makeItem, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
+import { DEFAULT_METHODS, DEFAULT_PRESETS, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, paceOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
 
@@ -31,7 +31,7 @@ test('a rule faster than people grow is told so, with one that holds', () => {
   assert.equal(Math.round(pace.at(8).mid * 1000), 1050);
   const j = judge(40, r, pace);
   assert.equal(j.verdict, 'fast');
-  const calm = { ...r, item: { ...r.item, progression: j.better! } };
+  const calm = { ...r, item: { ...r.item, progression: j.better!.rule } };
   assert.equal(judge(40, calm, pace).verdict, 'fits');
   assert.equal(judge(40, { ...r, item: { ...r.item, progression: { ...g, kind: 'feel' } } }, pace).verdict, 'self');
 });
@@ -82,4 +82,37 @@ test('a full session that went through only just can hold the weight back', () =
   assert.deepEqual([run(false, 'hard'), run(true, 'hard'), run(true, 'ok')], [[41, undefined], [40, undefined], [41, undefined]]);
   assert.deepEqual([run(true, 'hard', 'sets'), run(true, 'ok', 'sets')], [[40, 3], [40, 4]]);
   assert.match(ruleText({ ...g, spare: true }), /jeśli nie ledwo/);
+});
+
+test('sets far below the max have room to grow fast, sets at its limit do not', () => {
+  const [r] = rules(block, [ex]).list, pace = (kg: number) => kg * paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28', kg, 50).at(8).mid;
+  assert.ok(Math.abs(pace(35) - 50 * 1.05 / 1.2) < 0.01, String(pace(35)));
+  assert.ok(Math.abs(pace(45) - 45 * 1.05) < 0.01, 'above what the max tells only the usual pace is left');
+});
+
+test('one rule written in two ways is one row', () => {
+  const p = (progression: Progression) => ({ ...block, days: [day('1', [item('a')]), day('2', [item('b', 5, { progression })])] });
+  const { preset: _, ...same } = progressionOf(item('a'), ex);
+  assert.equal(rules(p({ ...same, round: 0.5, spare: false }), [ex]).list.length, 1);
+  assert.equal(rules(p({ ...same, sessions: 3 }), [ex]).list.length, 2);
+});
+
+test('a progression is picked from the list and follows it', () => {
+  const picked = pickPreset(item('a'), 'sets', ex);
+  assert.equal(picked.progression!.preset, 'sets');
+  assert.equal(pickPreset(picked, 'classic', ex).progression, undefined, 'the usual one is not written down');
+  assert.equal(progressionOf(pickPreset(item('a'), null, ex), ex).on, false);
+  assert.deepEqual(pickPreset(item('a'), 'double', ex).protocol.repsMax, 8);
+  try {
+    setPresets(DEFAULT_PRESETS.map((p) => (p.id === 'sets' ? { ...p, name: 'Moja', rule: { ...p.rule, goal: 6 } } : p)));
+    assert.deepEqual([progressionOf(picked, ex).goal, progressionName(picked, ex)], [6, 'Moja']);
+    setPresets(DEFAULT_PRESETS.filter((p) => p.id !== 'sets'));
+    assert.deepEqual([progressionOf(picked, ex).kind, progressionName(picked, ex)], ['sets', 'Ustawiona ręcznie'], 'taken off the list, the exercise keeps its rule');
+  } finally { setPresets(); }
+});
+
+test('a rule set by hand that says the same as one on the list gets its name', () => {
+  const old: Progression = { on: true, kind: 'weight', step: 0.5, pct: 2.5, sessions: 1, goal: null, spare: true };
+  assert.equal(progressionName(item('a', 5, { progression: old }), ex), 'Klasyczna z oceną');
+  assert.equal(progressionName(item('a', 5, { progression: { ...old, sessions: 4 } }), ex), 'Ustawiona ręcznie');
 });

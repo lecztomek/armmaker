@@ -1,7 +1,7 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, ProtocolType, WarmupStep } from './types.ts';
-import { fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, progressionLabel, protocolLabel, setKind, warmupOf } from './logic.ts';
+import { fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, progressionLabel, progressionName, protocolLabel, warmupOf } from './logic.ts';
 import { gives, grows, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, switchMethod } from './analysis.ts';
-import { ProgressionFields } from './ProgressionFields.tsx';
+import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet, Stepper } from './ui.tsx';
 
@@ -50,7 +50,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
   return (
     <Sheet title={name} onClose={onClose}>
       {block && <div className="field"><Chips label="Rola w planie" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} /><small>{ROLE_HINT[role]}</small></div>}
-      {role === 'size' && !isGrowthSet(item) && <p className="notice">{protocolLabel(p)} daje mało masy. <button type="button" className="ghost" onClick={() => onChange(setKind({ ...item, role, restSec: 120, protocol: { type: 'reps', sets: p.sets, reps: 8, repsMax: 12, secs: null } }, 'double', ex))}>Ustaw {p.sets}×8–12</button></p>}
+      {role === 'size' && !isGrowthSet(item) && <p className="notice">{protocolLabel(p)} daje mało masy. <button type="button" className="ghost" onClick={() => { const { progression: _, ...rest } = item; onChange({ ...rest, role, restSec: 120, protocol: { type: 'reps', sets: p.sets, reps: 8, repsMax: 12, secs: null } }); }}>Ustaw {p.sets}×8–12</button></p>}
       <div className="field"><span>Liczba serii</span><Stepper label="Liczba serii" step={1} value={p.sets} onChange={(n) => n && setP({ sets: Math.min(30, Math.max(1, Math.round(n))) })} /></div>
       <div className="field"><span>Typ</span><Chips label="Typ" options={methodsOf(ex, p).map((x) => [x, x] as const)} value={methodOf(p)} onChange={(x) => onChange(switchMethod(item, x))} />
         <small>{TYPE_HINT[p.type]} · {gives(item)}</small></div>
@@ -76,8 +76,8 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
         </>
       )}
       {!grows(role) ? <p className="muted">Bez progresji. Żeby ją ustawić, wybierz rolę „Progres” albo „Hipertrofia”.</p>
-        : onProgression ? <button type="button" className="editable" onClick={onProgression}><span className="grow"><b>Progresja</b><small>{progressionLabel({ ...item, role }, ex) || 'brak'}</small></span><span>✎</span></button>
-        : <ProgressionFields item={{ ...item, role }} ex={ex} onChange={onChange} />}
+        : onProgression ? <button type="button" className="editable" onClick={onProgression}><span className="grow"><b>Progresja</b><small>{progressionName({ ...item, role }, ex)}{progressionLabel({ ...item, role }, ex) && ` · ${progressionLabel({ ...item, role }, ex)}`}</small></span><span>✎</span></button>
+        : <><h2>Progresja</h2><ProgressionPicker item={{ ...item, role }} ex={ex} onChange={onChange} /></>}
       <Check label="★ Priorytetowe w tej sesji" checked={!!item.key} onChange={(key) => onChange({ ...item, key, optional: key ? false : item.optional })} />
       <Check label="Opcjonalne" checked={item.optional} onChange={(optional) => onChange({ ...item, optional, key: optional ? false : item.key })} />
       <Field label="Uwagi"><textarea value={item.note} onChange={(e) => onChange({ ...item, note: e.target.value })} /></Field>

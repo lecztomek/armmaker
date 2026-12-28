@@ -1,4 +1,4 @@
-import type { Method, Protocol } from './types.ts';
+import type { Method, Preset, Progression, Protocol } from './types.ts';
 
 /** What is done in each set; how many sets is a separate choice. */
 export const methodName = (p: Omit<Protocol, 'sets'>): string =>
@@ -8,7 +8,7 @@ const reps = (id: string, n: number, repsMax: number | null, restSec: number, pc
 /** Kinds of sets everybody starts with; the user changes them in the settings. */
 export const DEFAULT_METHODS: Method[] = [
   reps('r5', 5, null, 180, 80), reps('r8', 8, null, 150, 70), reps('r10', 10, null, 120, 65), reps('r812', 8, 12, 120, 65),
-  { id: 'max', type: 'max', reps: null, repsMax: null, secs: null, restSec: 120, pct: 70, progression: { on: true, kind: 'weight', step: 0.5, pct: 2.5, sessions: 1, goal: 10 } },
+  { id: 'max', type: 'max', reps: null, repsMax: null, secs: null, restSec: 120, pct: 70 },
   { id: 'iso10', type: 'iso', reps: null, repsMax: null, secs: 10, restSec: 120, pct: 75 },
   { id: 'ch10', type: 'over', reps: null, repsMax: null, secs: 10, restSec: 120, pct: null },
   { id: 'free', type: 'free', reps: null, repsMax: null, secs: null, restSec: 90, pct: null },
@@ -18,3 +18,28 @@ let list = DEFAULT_METHODS;
 export const setMethods = (own?: Method[] | null) => { list = own?.length ? own : DEFAULT_METHODS; };
 export const methods = (): Method[] => list;
 export const methodFor = (p: Omit<Protocol, 'sets'>): Method | undefined => list.find((m) => methodName(m) === methodName(p));
+
+const rule = (r: Partial<Progression>): Progression => ({ on: true, kind: 'weight', step: 0.5, pct: 2.5, sessions: 1, goal: null, ...r });
+/** Ready progressions to pick from; the first one of a kind is the usual one for sets that grow this way. */
+export const DEFAULT_PRESETS: Preset[] = [
+  { id: 'classic', name: 'Klasyczna', rule: rule({ goal: 10 }) },
+  { id: 'careful', name: 'Klasyczna z oceną', rule: rule({ goal: 10, spare: true }) },
+  { id: 'slow', name: 'Klasyczna wolna', rule: rule({ goal: 10, pct: null, step: 0.5, sessions: 2 }) },
+  { id: 'double', name: 'Powtórzenia, potem ciężar', rule: rule({ kind: 'double' }) },
+  { id: 'sets', name: 'Serie, potem ciężar', rule: rule({ kind: 'sets', goal: 5 }) },
+  { id: 'feel', name: 'Jak ciężko poszło', rule: rule({ kind: 'feel' }) },
+  { id: 'reps', name: 'Więcej powtórzeń', rule: rule({ kind: 'reps', step: 1, pct: null }) },
+  { id: 'time', name: 'Dłuższe trzymanie', rule: rule({ kind: 'time', step: 5, pct: null }) },
+];
+let ready = DEFAULT_PRESETS;
+export const setPresets = (own?: Preset[] | null) => { ready = own?.length ? own : DEFAULT_PRESETS; };
+export const presets = (): Preset[] => ready;
+const same = (a: Progression, b: Progression) =>
+  a.kind === b.kind && (a.pct ?? 0) === (b.pct ?? 0) && (!!a.pct || a.step === b.step) && (a.round || 0.5) === (b.round || 0.5) && a.sessions === b.sessions && !!a.spare === !!b.spare && (a.goal ?? null) === (b.goal ?? null);
+/** A rule picked from the list follows the list; one set by hand before the list existed is recognized when it says the same. */
+export function current(g: Progression): Progression {
+  const p = g.preset ? ready.find((x) => x.id === g.preset) : ready.find((x) => same(g.kind === 'weight' && g.goal == null ? { ...g, goal: x.rule.goal } : g, x.rule));
+  if (p) return { ...p.rule, on: g.on, preset: p.id };
+  const { preset: _, ...own } = g;
+  return own;
+}

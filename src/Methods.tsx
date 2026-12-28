@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import type { Method, PlanItem, ProtocolType } from './types.ts';
-import { DEFAULT_METHODS, methodName, methods } from './methods.ts';
-import { fmt, hasWeight, kindsOf, progressionLabel, progressionOf, uid } from './logic.ts';
+import type { Method, PlanItem, Preset, Progression, ProtocolType } from './types.ts';
+import { current, DEFAULT_METHODS, DEFAULT_PRESETS, methodName, methods, presets } from './methods.ts';
+import { fmt, hasWeight, kindsOf, progressionName, progressionOf, uid } from './logic.ts';
 import { ruleText } from './outlook.ts';
+import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { ProgressionFields } from './ProgressionFields.tsx';
 import { TYPE_HINT, TYPES } from './PlanItemEditor.tsx';
 import { save, useStore } from './store.ts';
@@ -11,7 +12,7 @@ import { Chips, Field, NumInput, Sheet } from './ui.tsx';
 const LONG = (m: Method) => (m.type === 'reps' ? `${methodName(m)} powtórzeń` : m.type === 'max' ? 'MAX: do upadku' : m.type === 'iso' ? `Iso${m.secs ?? '?'}: trzymanie ${m.secs ?? '?'} s` : m.type === 'over' ? `Ch${m.secs ?? '?'}: overcoming ${m.secs ?? '?'} s` : 'Same serie');
 /** The kind of sets as if it stood in a plan, so that the same rules apply. */
 const asItem = (m: Method): PlanItem => ({ id: m.id, exerciseId: '', protocol: { type: m.type, sets: 3, reps: m.reps ?? null, repsMax: m.repsMax ?? null, secs: m.secs ?? null }, restSec: m.restSec, optional: false, note: '', ...(m.progression ? { progression: m.progression } : {}) });
-const ruleOf = (m: Method) => { const i = asItem(m), g = progressionOf(i); return !kindsOf(i).length || !g.on ? 'bez progresji' : progressionLabel(i) ? ruleText(g, m) : 'podaj cel powtórzeń'; };
+const ruleOf = (m: Method) => { const i = asItem(m), g = progressionOf(i); return !kindsOf(i).length || !g.on ? 'bez progresji' : g.preset ? progressionName(i) : ruleText(g, m); };
 
 /** Kinds of sets with their rest, starting weight and progression: the general rules every plan takes. */
 export function MethodsMenu() {
@@ -20,7 +21,7 @@ export function MethodsMenu() {
   const inPlans = (m: Method) => s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days).flatMap((d) => (d.rest ? [] : d.items)).filter((i) => methodName(i.protocol) === methodName(m));
   return (
     <section className="card methods">
-      <h2>Rodzaje treningu i progresja</h2>
+      <h2>Rodzaje treningu</h2>
       <p className="muted">Z tej listy wybierasz serie w planie. Przerwa, ciężar na start i progresja działają we wszystkich planach, chyba że przy ćwiczeniu ustawisz inaczej.</p>
       <div className="mtable">
         <div className="phead"><span>Rodzaj</span><span>Przerwa</span><span>Start</span><span>Progresja</span></div>
@@ -55,10 +56,48 @@ function MethodSheet({ m: first, taken, onSave, onRemove, onClose }: { m: Method
         {hasWeight(asItem(m).protocol) && <Field label="Start (% maksa)"><NumInput label="Start, % maksa" value={m.pct} onChange={(n) => setM({ ...m, pct: n })} /></Field>}
       </div>
       <h2>Progresja</h2>
-      <ProgressionFields item={asItem(m)} onChange={(i) => setM({ ...m, repsMax: i.protocol.repsMax ?? null, progression: i.progression ?? null })} />
+      <ProgressionPicker item={asItem(m)} usualName="zwykła dla takich serii" onChange={(i) => setM({ ...m, repsMax: i.protocol.repsMax ?? null, progression: i.progression ?? null })} />
       {taken(m) && <p className="error">Taki rodzaj już jest na liście.</p>}
       <div className="actions"><button type="button" className="primary" disabled={missing || taken(m)} onClick={() => onSave(m)}>Zapisz</button>{onRemove && <button type="button" className="danger" onClick={onRemove}>Usuń z listy</button>}</div>
       <small className="muted">Usunięcie albo zmiana liczby powtórzeń nie rusza ćwiczeń, które już są w planach.</small>
+    </Sheet>
+  );
+}
+
+/** The list of progressions to pick from: set once here, only picked elsewhere. */
+export function PresetsMenu() {
+  const s = useStore(), [edit, setEdit] = useState<Preset | null>(null), list = presets();
+  const put = (next: Preset[]) => save('settings', { ...s.settings, progressions: next });
+  /** Whatever uses it keeps the rule as it is now, only without the link to the list. */
+  const drop = (id: string) => {
+    const keep = <T extends { progression?: Progression | null }>(x: T): T => (x.progression?.preset === id ? { ...x, progression: { ...current(x.progression), preset: undefined } } : x);
+    for (const b of s.blocks) if (b.days.some((d) => d.items.some((x) => x.progression?.preset === id))) save('blocks', { ...b, days: b.days.map((d) => ({ ...d, items: d.items.map(keep) })) });
+    save('settings', { ...s.settings, ...(s.settings.methods ? { methods: s.settings.methods.map(keep) } : {}), progressions: list.filter((x) => x.id !== id) });
+  };
+  return (
+    <section className="card methods">
+      <h2>Progresje</h2>
+      <p className="muted">Z tej listy wybierasz progresję przy ćwiczeniu i przy rodzaju treningu. Zmiana tutaj działa wszędzie, gdzie jest wybrana.</p>
+      <div className="mtable two">
+        {list.map((p) => <button type="button" key={p.id} onClick={() => setEdit(p)}><span><b>{p.name}</b></span><span className="rule">{ruleText(p.rule, { type: 'reps', repsMax: null, sets: 3 }).replace('do ? powt.', 'do górnej liczby powt.')}</span><em aria-hidden="true">✎</em></button>)}
+      </div>
+      <div className="actions"><button type="button" className="ghost" onClick={() => setEdit({ id: uid(), name: '', rule: { ...DEFAULT_PRESETS[0].rule } })}>+ Nowa progresja</button>
+        {s.settings.progressions && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić listę początkową? Twoje zmiany na liście znikną.')) put(DEFAULT_PRESETS); }}>Przywróć początkowe</button>}</div>
+      {edit && <PresetSheet p={edit} onClose={() => setEdit(null)}
+        onSave={(p) => { put(list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]); setEdit(null); }}
+        onRemove={list.length > 1 && list.some((x) => x.id === edit.id) ? () => { drop(edit.id); setEdit(null); } : undefined} />}
+    </section>
+  );
+}
+
+function PresetSheet({ p: first, onSave, onRemove, onClose }: { p: Preset; onSave: (p: Preset) => void; onRemove?: () => void; onClose: () => void }) {
+  const [p, setP] = useState(first);
+  return (
+    <Sheet title={p.name || 'Nowa progresja'} onClose={onClose}>
+      <Field label="Nazwa"><input value={p.name} placeholder="np. Klasyczna +1 kg" onChange={(e) => setP({ ...p, name: e.target.value })} /></Field>
+      <ProgressionFields rule={p.rule} onChange={(rule) => setP({ ...p, rule: { ...rule, on: true } })} />
+      <div className="actions"><button type="button" className="primary" disabled={!p.name.trim()} onClick={() => onSave({ ...p, name: p.name.trim() })}>Zapisz</button>{onRemove && <button type="button" className="danger" onClick={onRemove}>Usuń z listy</button>}</div>
+      {onRemove && <small className="muted">Po usunięciu ćwiczenia, które ją mają, zostają przy tej samej zasadzie.</small>}
     </Sheet>
   );
 }

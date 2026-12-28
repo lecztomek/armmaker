@@ -1,8 +1,8 @@
-import { methodFor } from './methods.ts';
+import { current, methodFor, presets } from './methods.ts';
 import { supersetOf } from './superset.ts';
 import { allSeries } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
-import type { Effort, Block, Day, Exercise, Hand, PerHand, PlanItem, Progression, ProgressionKind, Protocol, ProtocolType, SetLog, WarmupStep, Workout, WorkoutItem } from './types.ts';
+import type { Effort, Block, Day, Exercise, Hand, PerHand, PlanItem, Preset, Progression, ProgressionKind, Protocol, ProtocolType, SetLog, WarmupStep, Workout, WorkoutItem } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -156,7 +156,7 @@ export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exerc
 export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
 /** Starting weights set in the plan, in steps the equipment allows. */
 export function startKg(item: PlanItem, ex: Exercise | undefined, max: MaxRef | null): PerHand | null {
-  const { start } = item, step = stepOf(item.progression ?? methodFor(item.protocol)?.progression ?? undefined, ex);
+  const { start } = item, step = stepOf(progressionOf(item, ex), ex);
   if (!start || !hasWeight(item.protocol, ex)) return null;
   const kg = Object.fromEntries(handsOf(!!ex?.twoHanded).flatMap((h) => {
     const v = start.pct ? max?.kg[h] && Math.round(((max.kg[h]! * start.pct) / 100 / step)) * step : start.kg?.[h];
@@ -451,18 +451,34 @@ export function addKg(kg: number, g: Progression, ex?: Exercise): number {
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
 /** The progression set in the plan. Without one: from the settings of this kind of sets, else the default kind, but nothing for exercises without weight. */
 export function progressionOf(item: PlanItem, ex?: Exercise): Progression {
-  const kinds = kindsOf(item, ex), g = item.progression, can = kinds.length > 0 && (!item.role || item.role === 'progress' || item.role === 'size');
-  const kind = g ? g.kind ?? (item.protocol.repsMax ? 'double' : 'weight') : kinds[0];
-  if (g && kinds.includes(kind)) return { ...g, kind, on: g.on && can };
-  const own = methodFor(item.protocol)?.progression;
-  if (!g && own && kinds.includes(own.kind ?? kinds[0])) return { ...own, kind: own.kind ?? kinds[0], on: own.on && can };
-  return { on: can && (g?.on ?? hasWeight(item.protocol, ex)), kind: kinds[0], step: firstStep(kinds[0], ex), pct: isKg(kinds[0]) ? DEFAULT_PCT : null, sessions: 1, goal: null };
+  const kinds = kindsOf(item, ex), can = kinds.length > 0 && (!item.role || item.role === 'progress' || item.role === 'size');
+  const full = (g: Progression) => { const c = current(g); return { ...c, kind: c.kind ?? (item.protocol.repsMax ? 'double' : 'weight') }; };
+  const g = item.progression && full(item.progression), own = methodFor(item.protocol)?.progression, usual = own && full(own);
+  if (g && kinds.includes(g.kind)) return { ...g, on: g.on && can };
+  if (!g && usual && kinds.includes(usual.kind)) return { ...usual, on: usual.on && can };
+  const on = can && (g?.on ?? hasWeight(item.protocol, ex)), first = presets().find((p) => p.rule.kind === kinds[0]);
+  if (first) return { ...first.rule, on, preset: first.id };
+  return { on, kind: kinds[0], step: firstStep(kinds[0], ex), pct: isKg(kinds[0]) ? DEFAULT_PCT : null, sessions: 1, goal: null };
+}
+/** What the exercise gets when nothing was picked for it. */
+export const usualRule = (item: PlanItem, ex?: Exercise): Progression => { const { progression: _, ...rest } = item; return progressionOf(rest, ex); };
+/** Ready progressions that make sense for these sets. */
+export const presetsFor = (item: PlanItem, ex?: Exercise): Preset[] => presets().filter((p) => kindsOf(item, ex).includes(p.rule.kind!));
+/** Its name on the list. */
+export const progressionName = (item: PlanItem, ex?: Exercise): string => { const g = progressionOf(item, ex); return !g.on ? 'Bez progresji' : presets().find((p) => p.id === g.preset)?.name ?? 'Ustawiona ręcznie'; };
+/** Picks a ready progression, or none. The usual one is not written down, so it follows the settings. */
+export function pickPreset(item: PlanItem, id: string | null, ex?: Exercise): PlanItem {
+  const p = presets().find((x) => x.id === id), usual = usualRule(item, ex), { progression: _, ...rest } = item;
+  if (!p) return usual.on ? { ...rest, progression: { ...usual, on: false } } : rest;
+  if (usual.on && usual.preset === p.id) return rest;
+  const q = item.protocol, range = p.rule.kind === 'double' && q.type === 'reps' && !q.repsMax;
+  return { ...rest, protocol: range ? { ...q, repsMax: (q.reps ?? 5) + 3 } : q, progression: { ...p.rule, on: true, preset: p.id } };
 }
 /** The most sets of the growing kind; at least what the plan has. */
 export const topSets = (g: Progression, base: number) => Math.max(base, g.goal ?? base + 2);
 /** Switches the kind of progression in the plan; null turns it off. */
 export function setKind(item: PlanItem, kind: ProgressionKind | null, ex?: Exercise): PlanItem {
-  const g = progressionOf(item, ex);
+  const { preset: _, ...g } = progressionOf(item, ex);
   if (!kind) return { ...item, progression: { ...g, on: false } };
   const p = item.protocol, goal = kind === 'sets' ? p.sets + 2 : null, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
   return {

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { backend, COLLECTIONS } from './backend.ts';
 import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { MethodsMenu } from './Methods.tsx';
+import { MethodsMenu, PresetsMenu } from './Methods.tsx';
 import { Chips, go, Header, initial } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
@@ -49,8 +49,8 @@ export function SettingsScreen({ tab }: { tab?: string }) {
   return (
     <main className="broad">
       <Header title="Ustawienia" />
-      <Chips label="Ustawienia" options={[['rodzaje', 'Rodzaje treningu'], ['', 'Konto']]} value={tab === 'rodzaje' ? 'rodzaje' : ''} onChange={(t) => go(t ? `ustawienia/${t}` : 'ustawienia')} />
-      {tab === 'rodzaje' ? <MethodsMenu /> : <div className="halfs">
+      <Chips label="Ustawienia" options={[['rodzaje', 'Rodzaje treningu'], ['progresje', 'Progresje'], ['', 'Konto']]} value={tab === 'rodzaje' || tab === 'progresje' ? tab : ''} onChange={(t) => go(t ? `ustawienia/${t}` : 'ustawienia')} />
+      {tab === 'rodzaje' ? <MethodsMenu /> : tab === 'progresje' ? <PresetsMenu /> : <div className="halfs">
       <section className="card">
         <h2>Konto</h2>
         <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>
