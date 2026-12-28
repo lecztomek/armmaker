@@ -80,7 +80,7 @@ test('hypertrophy is a role of its own', () => {
   const wrist = block.days[1].items[0], as = (role: 'progress' | 'size', reps: number): Block => ({ ...block, aim: 'strength', priorities: '', days: [{ ...block.days[1], items: [{ ...wrist, role, protocol: { type: 'reps', sets: 4, reps } }] }, block.days[2]] });
   const min = (b: Block) => analyse(b, exercises).weeks['Zginacze nadgarstka'].min;
   assert.deepEqual([min(as('progress', 5)), min(as('size', 10))], [5, 10], 'size needs more sets, whatever the plan is for');
-  assert.match(text(as('size', 3), 'mass'), /rola „Hipertrofia”, a 4×3 buduje głównie siłę/);
+  assert.match(text(as('size', 3), 'mass'), /rola „Hipertrofia”, a 4×3 daje mało masy/);
   assert.doesNotMatch(text(as('size', 10), 'mass'), /rola „Hipertrofia”/);
   assert.ok(progressionLabel({ ...wrist, role: 'size', protocol: { type: 'reps', sets: 3, reps: 8, repsMax: 12 } }, exercises.find((e) => e.id === 'wrist')).startsWith('do 12 powt., potem'));
   assert.ok(!rate(as('size', 10)).changes.some((c) => /po 5 powtórzeń/.test(c.text)));

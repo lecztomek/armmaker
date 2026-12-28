@@ -51,7 +51,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
   return (
     <Sheet title={name} onClose={onClose}>
       {block && <div className="field"><Chips label="Rola w planie" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} /><small>{ROLE_HINT[role]}</small></div>}
-      {role === 'size' && !isGrowthSet(item) && <p className="notice">{protocolLabel(p)} buduje głównie siłę. <button type="button" className="ghost" onClick={() => onChange(setKind({ ...item, role, restSec: 120, protocol: { type: 'reps', sets: p.sets, reps: 8, repsMax: 12, secs: null } }, 'double', ex))}>Ustaw {p.sets}×8–12</button></p>}
+      {role === 'size' && !isGrowthSet(item) && <p className="notice">{protocolLabel(p)} daje mało masy. <button type="button" className="ghost" onClick={() => onChange(setKind({ ...item, role, restSec: 120, protocol: { type: 'reps', sets: p.sets, reps: 8, repsMax: 12, secs: null } }, 'double', ex))}>Ustaw {p.sets}×8–12</button></p>}
       <div className="field"><span>Liczba serii</span><Stepper label="Liczba serii" step={1} value={p.sets} onChange={(n) => n && setP({ sets: Math.min(30, Math.max(1, Math.round(n))) })} /></div>
       <div className="field"><span>Typ</span><Chips label="Typ" options={methodsOf(ex, p).map((x) => [x, x] as const)} value={methodOf(p)} onChange={(x) => onChange({ ...item, protocol: withMethod(p, x) })} />
         <small>{TYPE_HINT[p.type]} · {gives(item)}</small></div>

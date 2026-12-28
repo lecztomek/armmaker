@@ -62,7 +62,7 @@ export function heavySet(i: PlanItem): number {
 export function sizeSet(i: PlanItem): number {
   const p = i.protocol, secs = p.secs ?? 10;
   if (p.type === 'free') return 0.5;
-  if (p.type === 'over' || p.type === 'iso') return secs <= 12 ? 0.5 : secs <= 60 ? 1 : 0.7;
+  if (p.type === 'over' || p.type === 'iso') return secs <= 12 ? 0.3 : secs <= 30 ? 0.5 : 0.6; // holds build little muscle, least in a shortened position
   const r = repsOf(i);
   return r <= 3 ? 0.5 : r < 5 ? 0.7 : r < 6 ? 0.85 : r <= 30 ? 1 : 0.5;
 }

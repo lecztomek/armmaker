@@ -109,5 +109,5 @@ test('one set counts for strength and for size', () => {
   assert.deepEqual(of({ reps: 5 }), { strong: 3, big: 2.5 });
   assert.deepEqual(of({ reps: 10 }), { strong: 1.5, big: 3 });
   assert.deepEqual(of({ reps: 2 }), { strong: 3, big: 1.5 });
-  assert.deepEqual(of({ type: 'iso', secs: 10 }), { strong: 3, big: 1.5 });
+  assert.deepEqual(of({ type: 'iso', secs: 10 }), { strong: 3, big: 1 });
 });

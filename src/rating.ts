@@ -40,8 +40,8 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
     ]);
     const wrong = live.filter((x) => x.role === 'size' && !isGrowthSet(x.i));
     add('mass', 'Masa', aim === 'mass' ? 5 : aim === 'strength' ? 1 : 3, effect.mass - 0.1 * Math.min(3, wrong.length), effect.muscles.map((m) => `${low(m.name)} ${ten(m.score)}`).join(', '), [
-      ...thin.map((m) => `${m.name}: ${one(m.sets)} serii na tydzień${m.sets - m.dose >= 1 ? `, ale krótkie trzymania i lekkie serie dają mniej masy, więc liczy się ${one(m.dose)}` : ''}. Masa rośnie od liczby serii: celuj w ${m.min}–${m.max}, po 6–15 powtórzeń, blisko upadku.`),
-      ...wrong.map((x) => `${x.ex.name}: rola „Hipertrofia”, a ${protocolLabel(x.i.protocol)} buduje głównie siłę. Ustaw co najmniej 6 powtórzeń, np. 8–12, albo zmień rolę na „Progres”.`),
+      ...thin.map((m) => `${m.name}: ${one(m.sets)} serii na tydzień${m.sets - m.dose >= 1 ? `, ale trzymania i lekkie serie dają mniej masy, więc liczy się ${one(m.dose)}` : ''}. Masa rośnie od liczby serii: celuj w ${m.min}–${m.max}, po 6–15 powtórzeń, blisko upadku.`),
+      ...wrong.map((x) => `${x.ex.name}: rola „Hipertrofia”, a ${protocolLabel(x.i.protocol)} daje mało masy. Ustaw co najmniej 6 powtórzeń, np. 8–12, albo zmień rolę na „Progres”.`),
     ]);
   }
 
