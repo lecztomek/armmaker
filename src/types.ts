@@ -48,9 +48,13 @@ export interface PlanItem {
   role?: Role;
   /** Missing: the exercise's own step after one successful session. */
   progression?: Progression;
+  /** Weight for the first time in the plan; later the progression decides. */
+  start?: Start | null;
   /** Missing: DEFAULT_WARMUP; empty: none. */
   warmup?: WarmupStep[];
 }
+/** Kilograms per hand or a share of the max; `of`: the exercise the max is taken from, missing: see maxFor. */
+export interface Start { pct?: number | null; kg?: PerHand | null; of?: string | null }
 /** Share of the working weight; reps are seconds for isometrics. */
 export interface WarmupStep { pct: number; reps: number }
 export interface Day { id: string; rest: boolean; name: string; items: PlanItem[] }

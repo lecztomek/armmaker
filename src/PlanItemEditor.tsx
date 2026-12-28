@@ -1,5 +1,5 @@
-import type { Block, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
-import { addKg, DEFAULT_PCT, fmt, hasWeight, isTimed, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, stepOf, warmupOf } from './logic.ts';
+import type { Block, Exercise, Hand, PerHand, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
+import { addKg, DEFAULT_PCT, fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, maxHistory, pctOf, startKg, today, usualPct, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, stepOf, warmupOf } from './logic.ts';
 import { methodOf, methodsOf, ROLES, roleOf, STYLE_NAME, styleOf, withMethod } from './analysis.ts';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet, Stepper } from './ui.tsx';
@@ -9,6 +9,33 @@ const TYPE_HINT: Record<ProtocolType, string> = {
   reps: 'Tyle powtórzeń w każdej serii', max: 'Stały ciężar, tyle powtórzeń ile się da', iso: 'Trzymasz ciężar przez podany czas',
   over: 'Na maksa przeciw oporowi nie do ruszenia, bez ciężaru', free: 'Tylko odhaczasz serie', test: '',
 };
+
+const perHand = (kg: PerHand) => (Object.keys(kg) as Hand[]).filter((h) => kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(kg[h])}`).join(' · ');
+/** What to lift the first time in this plan. */
+function StartField({ item, ex, onChange }: { item: PlanItem; ex: Exercise; onChange: (p: PlanItem) => void }) {
+  const s = useStore(), { start } = item, mode = !start ? '' : start.kg ? 'kg' : 'pct', place = s.settings.lastLocation;
+  const max = maxFor(s.workouts, ex, s.exercises, place, today(), start?.of), kg = startKg(item, ex, max);
+  const tested = [...new Map(maxHistory(s.workouts, s.exercises).filter((g) => handsOf(ex.twoHanded).some((h) => g.entries[0].kg[h])).map((g) => [g.exerciseId, g.name]))];
+  const pick = (m: string) => onChange({ ...item, start: !m ? null : m === 'pct' ? { pct: start?.pct ?? usualPct(item.protocol), of: start?.of ?? null } : { kg: kg ?? {}, of: start?.of ?? null } });
+  return (
+    <>
+      <div className="field"><span>Ciężar na start</span><Chips label="Ciężar na start" options={[['', 'Jak ostatnio'], ['pct', '% maksa'], ['kg', 'W kg']]} value={mode} onChange={pick} />
+        {start && <small>Na pierwszy raz w tym planie. Potem ciężar prowadzi progresja.</small>}</div>
+      {mode === 'pct' && (
+        <div className="grid2">
+          <Field label="% maksa"><NumInput label="Procent maksa" value={start!.pct} onChange={(n) => n && onChange({ ...item, start: { ...start, pct: Math.min(200, n) } })} /></Field>
+          {tested.length > 0 && <Field label="Z maksa"><select aria-label="Z maksa" value={max?.exerciseId ?? ''} onChange={(e) => onChange({ ...item, start: { ...start, of: e.target.value } })}>{!max && <option value="">wybierz</option>}{tested.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>}
+        </div>
+      )}
+      {mode === 'pct' && <p className="notice">{kg && max ? <>Zaczniesz od <b>{perHand(kg)} kg</b> (maks {perHand(max.kg)} z {fmtDate(max.date)}){!max.own && '. Maks jest z innego ćwiczenia, więc sprawdź, czy ciężar pasuje.'}</> : 'Nie ma jeszcze maksa w tym kierunku. Dopisz go w Maksach albo podaj kilogramy.'}</p>}
+      {mode === 'kg' && (
+        <div className="grid2">{handsOf(ex.twoHanded).map((h) => (
+          <Field key={h} label={`${h === 'P' ? 'Prawa' : h === 'L' ? 'Lewa' : 'Oburącz'} (kg)`} hint={pctOf(start!.kg![h], max?.kg[h]) != null ? `${pctOf(start!.kg![h], max?.kg[h])}% maksa` : undefined}><NumInput label={`Start ${h}`} value={start!.kg![h]} onChange={(n) => onChange({ ...item, start: { ...start, kg: { ...start!.kg, [h]: n } } })} /></Field>
+        ))}</div>
+      )}
+    </>
+  );
+}
 
 export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days }: {
   item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; days?: { value: number; names: string[]; onChange: (i: number) => void };
@@ -35,6 +62,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
         {p.type === 'reps' && <Field label="Do (opcjonalnie)"><NumInput label="Powtórzenia do" value={p.repsMax} placeholder="–" onChange={(n) => setP({ repsMax: int(n) })} /></Field>}
         <Field label="Przerwa (s)"><NumInput label="Przerwa" value={item.restSec} onChange={(n) => onChange({ ...item, restSec: Math.round(n ?? 0) })} /></Field>
       </div>
+      {ex && hasWeight(p, ex) && <StartField item={item} ex={ex} onChange={onChange} />}
       {hasWeight(p, ex) && (
         <>
           <div className="field"><span>Rozgrzewka (% ciężaru roboczego × {p.type === 'iso' ? 'sekundy' : 'powtórzenia'})</span>

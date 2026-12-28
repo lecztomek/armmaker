@@ -180,7 +180,7 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .wbar .track { position: relative; height: 18px; border-radius: 4px; background: var(--field); overflow: hidden; display: flex; align-items: center; } .wbar .track > span { position: relative; } .wbar .split { height: 10px; }
 .zone { background: color-mix(in srgb, var(--ok) 24%, transparent) !important; } .wbar .zone { position: absolute; top: 0; bottom: 0; }
 @media (max-width: 899px) { .sbar { grid-template-columns: 112px minmax(0, 1fr); font-size: 13px; } .sbar small { display: none; } .wbar { grid-template-columns: 112px minmax(0, 1fr) 32px 36px; font-size: 13px; } }
-.plan table { table-layout: fixed; } .plan .ex td:nth-child(3) { width: 152px; white-space: nowrap; } .plan .setscell .num { width: 40px; } .plan .setscell select { width: 92px; } .plan .ex td:nth-child(4) { width: 112px; } .plan .ex td.rest { width: 78px; } .plan .ex td:nth-child(6) { width: 168px; }
+.plan table { table-layout: fixed; } .plan .ex td:nth-child(3) { width: 140px; white-space: nowrap; } .plan .ex .setscell .num { width: 34px; padding: 0; } .plan .setscell select { width: 92px; } .plan .ex td:nth-child(4) { width: 100px; } .plan .ex td.rest { width: 78px; } .plan .ex td:nth-child(7) { width: 168px; } .plan .ex .startcell { width: 100px; white-space: nowrap; } .plan .ex .startcell .num { width: 42px; padding: 0; } .plan .ex .rest .num { width: 40px; padding: 0; } .plan .startcell button { font-size: 12px; white-space: normal; text-align: left; }
 .legend i.side { opacity: .45; }
 .verdict { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 14px; border-radius: 12px; background: var(--field); color: var(--text); } .verdict > i { font-style: normal; font-size: 20px; width: 24px; text-align: center; color: var(--muted); } .verdict small { display: block; color: var(--muted); }
 .verdict.good > i, .lift .up { color: var(--ok); } .verdict.mixed > i, .verdict.stuck > i, .lift .flat { color: var(--warn); } .verdict.down > i, .lift .down { color: var(--bad); } .status .verdict b { font-size: 18px; }
@@ -230,3 +230,4 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .hero { background: linear-gradient(150deg, color-mix(in srgb, var(--dir) 26%, var(--card)), var(--card) 62%); } .aimrow .track i { background: var(--dir); }
 @media (max-width: 480px) { .tabs button { font-size: 11px; min-width: 0; } }
 .halves { display: grid; gap: 8px; } .halves .ghost { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
+.ofmax { float: right; font-style: normal; color: var(--dir, var(--accent)); font-weight: 700; } .maxref { font-size: 14px; }

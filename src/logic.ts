@@ -137,6 +137,44 @@ export function makeItem(plan: PlanItem, ex: Exercise): WorkoutItem {
   };
 }
 /** Weights from the last comparable session; items already started are left alone. */
+export interface MaxRef { exerciseId: string; name: string; own: boolean; date: string; location: string; kg: PerHand }
+/**
+ * The last tested max a weight is compared with: of the chosen exercise, of the exercise itself or, as training and
+ * tests may use different lifts, the latest one of the same direction. The same place goes first.
+ */
+export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exercise[], location: string, date: string, of?: string | null): MaxRef | null {
+  if (!ex) return null;
+  const groups = maxHistory(ws.filter((w) => w.date <= date), exercises).filter((g) => handsOf(ex.twoHanded).some((h) => g.entries[0].kg[h]));
+  const best = (ok: (id: string) => boolean) => groups.filter((g) => ok(g.exerciseId))
+    .sort((a, b) => Number(b.location === location) - Number(a.location === location) || b.entries[0].date.localeCompare(a.entries[0].date))[0];
+  const g = (of && best((id) => id === of)) || best((id) => id === ex.id) || best((id) => { const e = exercises.find((x) => x.id === id); return !!e && isTestable(e, ws) && e.direction === ex.direction; });
+  return g ? { exerciseId: g.exerciseId, name: g.name, own: g.exerciseId === ex.id, date: g.entries[0].date, location: g.location, kg: g.entries[0].kg } : null;
+}
+export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
+/** Starting weights set in the plan, in steps the equipment allows. */
+export function startKg(item: PlanItem, ex: Exercise | undefined, max: MaxRef | null): PerHand | null {
+  const { start } = item, step = stepOf(item.progression, ex);
+  if (!start || !hasWeight(item.protocol, ex)) return null;
+  const kg = Object.fromEntries(handsOf(!!ex?.twoHanded).flatMap((h) => {
+    const v = start.pct ? max?.kg[h] && Math.round(((max.kg[h]! * start.pct) / 100 / step)) * step : start.kg?.[h];
+    return v ? [[h, Math.round(v * 1000) / 1000]] : [];
+  })) as PerHand;
+  return Object.keys(kg).length ? kg : null;
+}
+/** Starting weights, but only until these sets were done for the first time in this plan (and place). */
+export function planStart(all: Workout[], w: Workout, item: WorkoutItem, exercises: Exercise[]): PerHand | null {
+  const ex = exercises.find((e) => e.id === item.exerciseId);
+  if (!item.start || !ex) return null;
+  const begun = all.some((x) => x.id !== w.id && x.status === 'done' && x.blockId === w.blockId && newestFirst(w, x) < 0 && (!ex.perLocation || x.location === w.location) && x.items.some((i) => variantKey(i) === variantKey(item) && hasResult(i)));
+  return begun ? null : startKg(item, ex, maxFor(all, ex, exercises, w.location, w.date, item.start.of));
+}
+export const startLabel = (item: PlanItem, ex?: Exercise): string => {
+  const { start } = item, kg = handsOf(!!ex?.twoHanded).filter((h) => start?.kg?.[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(start!.kg![h])}`);
+  return !start || !hasWeight(item.protocol, ex) ? '' : start.pct ? `start ${fmt(start.pct)}% maksa` : kg.length ? `start ${kg.join(' · ')} kg` : '';
+};
+/** A sensible share of the max to begin with, by the kind of sets. */
+export const usualPct = (p: Protocol): number => (p.type === 'iso' ? 75 : p.type === 'max' ? 70 : (p.repsMax ?? p.reps ?? 5) <= 5 ? 80 : (p.repsMax ?? p.reps ?? 5) <= 8 ? 70 : 65);
+
 export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Workout {
   return {
     ...w,
@@ -147,7 +185,7 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
       const reached = Object.fromEntries(suggest(all, w, it, ex).filter((x) => x.unit !== 'kg' && !x.total).map((x) => [x.hand, x.from]));
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
       const { same } = hasWeight(it.protocol, ex) ? findPrevious(all, w, it, perLoc) : {};
-      return { ...it, sets, w: same ? { ...lastWeights(same.item) } : {} };
+      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...planStart(all, w, it, exercises) } };
     }),
   };
 }

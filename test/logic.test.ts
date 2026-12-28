@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, lastTrained, addKg, makeItem, maxHistory, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
-import type { Effort, Exercise, ProgressionKind, Protocol, Workout } from '../src/types.ts';
+import type { Effort, Exercise, PlanItem, ProgressionKind, Protocol, Workout } from '../src/types.ts';
 
 const { block, exercises } = starterPlan(0);
 const days = block.days; // T T R T T R
@@ -175,4 +175,21 @@ test('rounding of added weight belongs to the progression in the plan', () => {
   assert.equal(addKg(34, g), 1);
   assert.equal(addKg(34, { ...g, round: 5 }), 5);
   assert.equal(addKg(34, { ...g, round: 0.25 }), 0.75);
+});
+
+test('starting weight from the plan: a share of the max or kilograms, only for the first time in the plan', () => {
+  const press: Exercise = { ...exercises[0], id: 'press', name: 'Press', direction: 'Cup', perLocation: false, twoHanded: false }, belt: Exercise = { ...press, id: 'belt', name: 'Belt', testable: true };
+  const list = [press, belt], plan = { id: 'p', exerciseId: 'press', protocol: { type: 'reps' as const, sets: 3, reps: 5 }, restSec: 60, optional: false, note: '', start: { pct: 80 } };
+  const base = { kind: 'training' as const, blockName: '', dayIndex: 0, title: '', location: 'Dom', startedAt: 1, finishedAt: 1, status: 'done' as const };
+  const tested: Workout = { ...maxWorkout(belt, '2026-01-01', 'Dom', { P: 41, L: 38 }), id: 't' };
+  const now = (id: string, blockId: string, date: string, start: PlanItem['start'] = plan.start): Workout => ({ ...base, id, blockId, date, items: [makeItem({ ...plan, start }, press)] });
+  const done = (w: Workout, kg: number): Workout => ({ ...w, items: w.items.map((i) => ({ ...i, sets: i.sets.map((x) => ({ ...x, done: true, r: { P: 5, L: 5 }, w: { P: kg, L: kg } })) })) });
+  const old = done(now('o', 'before', '2026-01-02'), 20), first = now('a', 'b', '2026-01-05');
+  assert.deepEqual(prefill(first, [tested, old], list).items[0].w, { P: 33, L: 30.5 }, 'over the history of the previous plan');
+  assert.deepEqual(prefill(now('a', 'b', '2026-01-05', { kg: { P: 25 } }), [tested, old], list).items[0].w, { P: 25, L: 20 });
+  assert.deepEqual(prefill(first, [old], list).items[0].w, { P: 20, L: 20 }, 'no max: as before');
+  assert.deepEqual(prefill(now('c', 'b', '2026-01-08'), [tested, old, done(first, 34)], list).items[0].w, { P: 34, L: 34 }, 'then the progression');
+  const m = maxFor([tested], press, list, 'Dom', '2026-02-01')!;
+  assert.deepEqual([m.name, m.own, pctOf(34, m.kg.P)], ['Belt', false, 83]);
+  assert.equal(maxFor([tested], press, list, 'Dom', '2025-12-01'), null, 'a later test does not count');
 });

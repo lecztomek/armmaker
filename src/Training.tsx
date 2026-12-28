@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, stepOf, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, maxFor, pctOf, planStart, stepOf, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -362,11 +362,13 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   useEffect(() => { if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
   const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
+  const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date, item.start?.of) : null;
+  const begin = weighted && open ? planStart(s.workouts, w, item, s.exercises) : null;
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
-  const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 ? suggest(s.workouts, w, item, ex) : [];
+  const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
   return (
     <section className={`card item ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
@@ -393,12 +395,14 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                 <div className={`hands n${hands.length}`}>
                   {hands.map((h) => (
                     <div key={h}>
-                      <h4>{handName(h)} <span>kg</span></h4>
+                      <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max?.kg[h])}% maksa</em>}</h4>
                       <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
                     </div>
                   ))}
                 </div>
               )}
+              {max && <p className="muted maxref">Maks {max.own ? '' : `(${max.name}) `}{hands.filter((h) => max.kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(max.kg[h])}`).join(' · ')} kg z {fmtDate(max.date)}</p>}
+              {begin && done === 0 && <p className="notice">Ciężar na start z planu: <b>{hands.filter((h) => begin[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(begin[h])}`).join(' · ')} kg</b>{item.start?.pct ? ` (${fmt(item.start.pct)}% maksa)` : ''}</p>}
               {tips.length > 0 && (
                 <div className="tips">
                   <p className="muted">Progresja w planie: {progressionLabel(item, ex)}</p>
@@ -498,7 +502,7 @@ function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; 
     <div className="context">
       {same && line('Ostatnio', same)}
       {!same && other && line(`Dla orientacji (${protocolLabel(other.item.protocol)})`, other)}
-      {!same && !other && hasWeight(item.protocol, ex) && <p className="prev"><span>Pierwszy raz. Wpisz ciężar, następnym razem podpowie się sam.</span></p>}
+      {!same && !other && hasWeight(item.protocol, ex) && !item.w.P && !item.w.L && !item.w.B && <p className="prev"><span>Pierwszy raz. Wpisz ciężar, następnym razem podpowie się sam.</span></p>}
     </div>
   );
 }
