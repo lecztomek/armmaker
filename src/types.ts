@@ -36,8 +36,7 @@ export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
  */
 export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null }
 
-/** What the exercise is in the block for. */
-/** progress: strength grows; size: muscle grows (hypertrophy). Both get heavier over time. */
+/** What the exercise is in the block for. progress: strength grows; size: muscle grows (hypertrophy). Both get heavier over time. */
 export type Role = 'progress' | 'size' | 'maintain' | 'rehab';
 
 export interface PlanItem {
@@ -45,6 +44,8 @@ export interface PlanItem {
   optional: boolean; note: string;
   /** One of the lifts the session is built around. */
   key?: boolean;
+  /** Same value as the exercise next to it: a superset, see superset.ts. */
+  group?: string;
   /** Missing: from the block's priorities, see roleOf. */
   role?: Role;
   /** Missing: the exercise's own step after one successful session. */

@@ -1,3 +1,4 @@
+import { joinedNext } from './superset.ts';
 import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
 import { fmt, isWeighted, typesOf, warmupOf } from './logic.ts';
 import { BACK } from './seed.ts';
@@ -81,7 +82,7 @@ export function volume(items: PlanItem[], exercises: Exercise[]): Volume {
       v.sets += i.protocol.sets;
       v.split[style] += i.protocol.sets;
     }
-    secs += i.protocol.sets * (i.restSec + 45) + warmupOf(i, exercises.find((e) => e.id === i.exerciseId)).length * 60;
+    secs += i.protocol.sets * ((joinedNext(items, i.id) ? 15 : i.restSec) + 45) + warmupOf(i, exercises.find((e) => e.id === i.exerciseId)).length * 60;
     for (const [k, n] of Object.entries(contribution(i, exercises.find((e) => e.id === i.exerciseId), w[k0]))) (v.muscles[k as Muscle] ??= empty())[style] += n;
   }
   v.minutes = Math.round(secs / 300) * 5;
@@ -110,6 +111,31 @@ export function roleOf(i: PlanItem, ex: Pick<Exercise, 'id' | 'direction' | 'wei
   if (!isWeighted(ex)) return i.role ?? 'maintain';
   const direction = ex?.direction;
   return i.role ?? (i.key || !b?.priorities.trim() || (direction && isNamed(b, direction)) ? 'progress' : 'maintain');
+}
+
+/** Muscles that a day hits hard as the main ones. */
+const heavyOn = (d: Block['days'][number], exercises: Exercise[]) => new Set((d.rest ? [] : d.items).filter((i) => i.role !== 'rehab' && styleOf(i) === 'strength' && i.protocol.sets >= 3)
+  .flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? musclesOf(e).main : []; }));
+/** heavy: hard work on both days; light: at least 2 sets on both. */
+export type Link = 'heavy' | 'light' | null;
+export interface MuscleDays { name: Muscle; /** Sets on each day of the cycle. */ sets: number[]; /** Overlap of a day with the next one; the last day meets the first. */ next: Link[] }
+export function muscleDays(b: Block, exercises: Exercise[]): MuscleDays[] {
+  const n = b.days.length, by = b.days.map((d) => volume(d.rest ? [] : d.items, exercises).muscles), heavy = b.days.map((d) => heavyOn(d, exercises));
+  return MUSCLES.map((name): MuscleDays => {
+    const sets = by.map((m) => Math.round((m[name] ? total(m[name]!) : 0) * 10) / 10);
+    return { name, sets, next: sets.map((x, i): Link => { const j = (i + 1) % n; return n < 2 ? null : heavy[i].has(name) && heavy[j].has(name) ? 'heavy' : x >= 2 && sets[j] >= 2 ? 'light' : null; }) };
+  }).filter((r) => r.sets.some((x) => x > 0));
+}
+
+/** Main muscles of an exercise that already get at least 2 sets on the day before or after the given one. */
+export function overlap(b: Block, dayId: string, ex: Exercise, exercises: Exercise[]): string {
+  const n = b.days.length, at = b.days.findIndex((d) => d.id === dayId);
+  if (n < 2 || at < 0) return '';
+  const main = musclesOf(ex).main, rows = muscleDays(b, exercises).filter((r) => main.includes(r.name));
+  return [...new Set([(at - 1 + n) % n, (at + 1) % n])].flatMap((d) => {
+    const hit = rows.filter((r) => r.sets[d] >= 2).map((r) => `${r.name.toLowerCase()} ${fmt(r.sets[d])}`);
+    return hit.length ? [`dzień ${d + 1}: ${hit.join(', ')}`] : [];
+  }).join(' · ');
 }
 
 export type Level = 'none' | 'low' | 'ok' | 'high';
@@ -145,8 +171,7 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
     if (w.level === 'high') notes.push({ bad: true, text: `${k}: dużo, ${fmt(w.sets)} serii tygodniowo (rozsądnie do ${w.max})` });
     if (w.priority && w.level === 'low') notes.push({ bad: true, text: `${k}: za mało jak na priorytet, ${fmt(w.sets)} serii tygodniowo (minimum ${w.min})` });
   }
-  const heavyMain = days.map((items) => new Set(items.filter((i) => i.role !== 'rehab' && styleOf(i) === 'strength' && i.protocol.sets >= 3)
-    .flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? musclesOf(e).main : []; })));
+  const heavyMain = b.days.map((d) => heavyOn(d, exercises));
   if (days.length > 1) days.forEach((_, i) => {
     const j = (i + 1) % days.length, both = [...heavyMain[i]].filter((k) => heavyMain[j].has(k));
     if (both.length) notes.push({ bad: true, text: `Dzień ${i + 1} i ${j + 1}: ciężko dzień po dniu na ${both.join(', ').toLowerCase()}` });

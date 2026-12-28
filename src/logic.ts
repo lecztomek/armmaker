@@ -1,3 +1,4 @@
+import { supersetOf } from './superset.ts';
 import { allSeries } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
 import type { Effort, Block, Day, Exercise, Hand, PerHand, PlanItem, Progression, ProgressionKind, Protocol, ProtocolType, SetLog, WarmupStep, Workout, WorkoutItem } from './types.ts';
@@ -412,6 +413,7 @@ export function adherence(ws: Workout[]): Adherence {
     }
     a.extra += left.filter(hasResult).length;
     for (const i of w.items) {
+      if (supersetOf(w.items, i.id).length) continue; // other sets come between
       const times = i.sets.map((s) => s.at).filter((t): t is number => !!t).sort((x, y) => x - y);
       for (let k = 1; k < times.length; k++) {
         const secs = (times[k] - times[k - 1]) / 1000;

@@ -35,8 +35,8 @@ function StartField({ item, ex, onChange }: { item: PlanItem; ex: Exercise; onCh
   );
 }
 
-export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days }: {
-  item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; days?: { value: number; names: string[]; onChange: (i: number) => void };
+export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days, link }: {
+  item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; /** Superset with the next exercise. */ link?: { name: string; on: boolean; set: (on: boolean) => void }; days?: { value: number; names: string[]; onChange: (i: number) => void };
 }) {
   const p = item.protocol;
   const ex = useStore().exercises.find((e) => e.id === item.exerciseId);
@@ -101,6 +101,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
       <Check label="★ Priorytetowe w tej sesji" checked={!!item.key} onChange={(key) => onChange({ ...item, key, optional: key ? false : item.optional })} />
       <Check label="Opcjonalne" checked={item.optional} onChange={(optional) => onChange({ ...item, optional, key: optional ? false : item.key })} />
       <Field label="Uwagi"><textarea value={item.note} onChange={(e) => onChange({ ...item, note: e.target.value })} /></Field>
+      {link && <Check label={`Superseria z następnym: ${link.name}`} checked={link.on} onChange={link.set} />}
       {days && <Field label="Dzień"><select value={days.value} onChange={(e) => days.onChange(Number(e.target.value))}>{days.names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></Field>}
       {onMove && (
         <div className="actions">

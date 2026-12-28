@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, methodsOf, musclesOf, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
+import { analyse, character, methodsOf, muscleDays, musclesOf, overlap, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
 import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
@@ -82,4 +82,20 @@ test('another direction marks its own muscles, also in a saved exercise', () => 
   assert.deepEqual(musclesOf(withDirection(saved, 'Pronacja')), { main: ['Pronatory'], secondary: ['Ramienno-promieniowy'] });
   assert.deepEqual(musclesOf(withDirection(exercises.find((e) => e.id === 'hammer')!, 'Cup')).main, ['Zginacze nadgarstka'], 'over the default of the exercise');
   assert.deepEqual(musclesOf(withDirection(saved, 'Inne')).main, ['Triceps']);
+});
+
+test('muscles meet on days in a row, over the end of the cycle too', () => {
+  const [one, two, rest] = block.days, days = (d: typeof block.days) => muscleDays({ ...block, days: d }, exercises), row = (d: typeof block.days, k: string) => days(d).find((r) => r.name === k);
+  assert.deepEqual(row([one, rest, one, rest], 'Pronatory')!.next, [null, null, null, null], 'a free day between');
+  assert.deepEqual(row([one, one, rest], 'Pronatory')!.next, ['heavy', null, null]);
+  assert.deepEqual(row([one, rest, one], 'Pronatory')!.next, [null, null, 'heavy'], 'the last day meets the first');
+  assert.deepEqual(row([one, one, rest], 'Pronatory')!.sets, [7, 7, 0]);
+  assert.equal(row([one, two], 'Pronatory')?.next[0], null);
+  assert.deepEqual(new Set(days([one]).flatMap((r) => r.next)), new Set([null]), 'a cycle of one day');
+});
+
+test('the picker says what an exercise would overlap with', () => {
+  const [one, two, rest] = block.days, engin = exercises.find((e) => e.id === 'engin')!, empty = { ...two, items: [] };
+  assert.equal(overlap({ ...block, days: [one, empty, rest] }, two.id, engin, exercises), 'dzień 1: pronatory 7');
+  assert.equal(overlap({ ...block, days: [one, rest, empty, { ...rest, id: 'r2' }] }, two.id, engin, exercises), '');
 });

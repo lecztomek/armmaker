@@ -1,7 +1,9 @@
+import { shade } from './MuscleMap.tsx';
+import { joinedNext, linkNext, supersetOf } from './superset.ts';
 import { useState, type DragEvent } from 'react';
 import type { Block, Day, Exercise, PlanItem, ProgressionKind, Role } from './types.ts';
-import { analyse, character, contribution, grows, methodOf, methodsOf, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
-import { addLabel, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, startLabel, usualPct } from './logic.ts';
+import { analyse, character, contribution, grows, methodOf, methodsOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
+import { addLabel, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, startLabel, usualPct, uid } from './logic.ts';
 import { KgLine } from './KgLine.tsx';
 import { NumInput } from './ui.tsx';
 
@@ -54,36 +56,44 @@ export function SessionBars({ block, day, exercises, active }: { block: Block; d
   const mine = parts(day), weeks = analyse(block, exercises).weeks;
   const top = Math.max(6, ...block.days.filter((d) => !d.rest).flatMap((d) => { const x = parts(d); return MUSCLES.map((k) => sum(x, k)); }));
   const list = MUSCLES.filter((k) => sum(mine, k) > 0).sort((x, y) => sum(mine, y) - sum(mine, x));
-  if (!list.length) return <p className="muted">Dodaj ćwiczenie, a zobaczysz, które mięśnie pracują.</p>;
+  // The day before and after, so the overlap shows while the session is being built.
+  const n = block.days.length, at = block.days.findIndex((d) => d.id === day.id), days = n > 1 ? muscleDays(block, exercises) : [], prev = (at - 1 + n) % n, next = (at + 1) % n;
+  const near = days.filter((r) => !list.includes(r.name) && Math.max(r.sets[prev], r.sets[next]) >= 1).map((r) => r.name);
+  if (!list.length && !near.length) return <p className="muted">Dodaj ćwiczenie, a zobaczysz, które mięśnie pracują.</p>;
+  const side = (k: string, d: number, link: number) => { const r = days.find((x) => x.name === k), x = r?.sets[d] ?? 0; return <span className={`near ${(list as string[]).includes(k) ? r?.next[link] ?? '' : ''} ${x / top > 0.65 ? 'dark' : ''}`} title={`${k}, dzień ${d + 1}: ${fmt(x)} serii`} style={shade(x, top)}>{x ? fmt(x) : ''}</span>; };
+  const head = (d: number) => <span className="nearhead">{block.days[d].rest ? 'wolne' : `dzień ${d + 1}`}</span>;
+  const hard = days.filter((r) => list.includes(r.name) && (r.next[prev] === 'heavy' || r.next[at] === 'heavy')).map((r) => r.name.toLowerCase());
   return (
-    <div className="sbars">
-      {list.map((k) => {
+    <div className={`sbars ${n > 1 ? 'with-near' : ''}`}>
+      {n > 1 && <div className="sbar heads"><span /><span className="nearhead">przed</span><span>ta sesja</span><span className="nearhead">po</span><span />{head(prev)}<span />{head(next)}</div>}
+      {[...list, ...near].map((k) => {
         const segs = mine.filter((x) => x.sets[k]), w = weeks[k];
         const text = segs.map((x) => `${x.ex?.name}: ${one(x.sets[k]!)}`).join(', ');
         return (
-          <div key={k} className="sbar">
-            <span>{k}{w.priority && ' ★'}</span>
-            <span className="track" role="img" aria-label={`${k}: ${text}`}>
+          <div key={k} className={`sbar ${segs.length ? '' : 'idle'}`}>
+            <span>{k}{w.priority && ' ★'}{segs.length > 0 && w.level !== 'ok' && <small className={w.level}>tydzień: {LEVEL[w.level]}</small>}</span>
+            {n > 1 && side(k, prev, prev)}
+            <span className="track" role="img" aria-label={`${k}: ${text || 'nie w tej sesji'}`}>
               {segs.map((x) => (
                 <i key={x.p.id} title={`${x.ex?.name}: ${one(x.sets[k]!)} serii na ${k.toLowerCase()}`} style={{ width: `${(x.sets[k]! / top) * 100}%` }}
                   className={`${styleOf(x.p)} ${x.sets[k] === Math.max(...Object.values(x.sets)) ? '' : 'side'} ${active && active !== x.p.id ? 'dim' : ''}`} />
               ))}
-              <b>{one(sum(mine, k))}</b>
+              <b>{segs.length ? one(sum(mine, k)) : ''}</b>
             </span>
-            <small className={w.level}>{w.level === 'ok' ? '' : `tydzień: ${LEVEL[w.level]}`}</small>
+            {n > 1 && side(k, next, at)}
           </div>
         );
       })}
+      {hard.length > 0 && <p className="clash">Ciężko dzień po dniu: {hard.join(', ')}</p>}
     </div>
   );
 }
 
 export function SessionSummary({ block, day, exercises }: { block: Block; day: Day; exercises: Exercise[] }) {
   const v = volume(day.items, exercises);
-  if (!v.sets) return null;
   return (
     <div className="session-sum">
-      <small>{character(v.split)} · {v.sets} serii · ok. {v.minutes} min</small>
+      {v.sets > 0 && <small>{character(v.split)} · {v.sets} serii · ok. {v.minutes} min</small>}
       <SessionBars block={block} day={day} exercises={exercises} />
     </div>
   );
@@ -121,7 +131,7 @@ function Session({ block, d, i, last, exercises, act }: { block: Block; d: Day; 
         <div className="body">
           <div>
             <table><tbody onMouseLeave={() => setActive(null)}>
-              {d.items.map((p) => <ItemRow key={p.id} onHover={() => setActive(p.id)} block={block} p={p} ex={exercises.find((e) => e.id === p.exerciseId)} day={d.id} act={act} />)}
+              {d.items.map((p, n) => <ItemRow key={p.id} items={d.items} next={exercises.find((e) => e.id === d.items[n + 1]?.exerciseId)?.name} onHover={() => setActive(p.id)} block={block} p={p} ex={exercises.find((e) => e.id === p.exerciseId)} day={d.id} act={act} />)}
             </tbody></table>
             <button type="button" className="addrow" onClick={() => act.add(d.id)}>+ Dodaj ćwiczenie</button>
           </div>
@@ -132,11 +142,12 @@ function Session({ block, d, i, last, exercises, act }: { block: Block; d: Day; 
   );
 }
 
-function ItemRow({ onHover, block, p, ex, day, act }: { onHover: () => void; block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
+function ItemRow({ items, next, onHover, block, p, ex, day, act }: { items: PlanItem[]; /** Name of the next exercise. */ next?: string; onHover: () => void; block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
   const set = (fn: (x: PlanItem) => PlanItem) => act.setDay(day, (d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? fn(x) : x)) }));
   const role = roleOf(p, ex, block), kinds = kindsOf(p, ex), g = progressionOf({ ...p, role }, ex), style = styleOf(p), name = ex?.name ?? '(usunięte)';
+  const group = supersetOf(items, p.id), joined = joinedNext(items, p.id), link = () => act.setDay(day, (d) => ({ ...d, items: linkNext(d.items, p.id, !joined, uid()) }));
   return (
-    <tr className="ex" onMouseEnter={onHover} {...act.drop(day, p.id)}>
+    <tr className={`ex ${group.length ? 'super' : ''} ${joined ? 'joined' : ''}`} onMouseEnter={onHover} {...act.drop(day, p.id)}>
       <td className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(day, p.id)}>⠿</td>
       <td className="name"><div>
         <button type="button" className="star" aria-label={`${name}: priorytetowe`} title="Priorytetowe" aria-pressed={!!p.key} onClick={() => set((x) => ({ ...x, key: !x.key, optional: x.key ? x.optional : false }))}>{p.key ? '★' : '☆'}</button>
@@ -148,7 +159,7 @@ function ItemRow({ onHover, block, p, ex, day, act }: { onHover: () => void; blo
       <td><span className="style"><i className={style} />{STYLE_NAME[style]}</span></td>
       <td className="startcell">{hasWeight(p.protocol, ex) && (p.start?.kg ? <button type="button" title="Ciężar na start" onClick={() => act.edit(day, p.id)}>{startLabel(p, ex) || 'start: kg'}</button>
         : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}{ex && <KgLine p={p} ex={ex} block={block} />}</td>
-      <td className="rest"><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></td>
+      <td className="rest">{joined ? <small>bez przerwy</small> : <><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></>}{next && <button type="button" className="link" aria-pressed={joined} aria-label={`${name}: superseria z następnym`} title={joined ? `Superseria z: ${next}. Dotknij, żeby rozłączyć` : `Połącz w superserię z: ${next}`} onClick={link}>{joined ? '↓ superseria' : '+ superseria'}</button>}</td>
       <td><select className={`role ${role}`} aria-label={`${name}: rola`} value={role} onChange={(e) => { const next = e.target.value as Role; set((x) => ({ ...x, role: next })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select>{grows(role) && kinds.length > 0 && <select className="prog" aria-label={`${name}: progresja`} title={progressionLabel({ ...p, role }, ex) || 'Bez progresji'} value={g.on ? g.kind : ''} onChange={(e) => { const kind = (e.target.value || null) as ProgressionKind | null; set((x) => setKind({ ...x, role }, kind, ex)); }}>
         {kinds.map((k) => <option key={k} value={k}>{g.on && k === g.kind ? shortProgression({ ...p, role }, ex) : KIND_NAME[k]}</option>)}<option value="">Bez progresji</option>
       </select>}</td>

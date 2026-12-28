@@ -1,14 +1,16 @@
+import { joinedNext, linkNext } from './superset.ts';
 import { useRef, useState } from 'react';
 import type { Block, Day, PlanItem } from './types.ts';
 import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, startLabel, today, uid, usualPlan, daysBetween, fmtDate } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, useWide } from './ui.tsx';
-import { ROLES, roleOf } from './analysis.ts';
+import { ROLES, roleOf, overlap } from './analysis.ts';
 import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
+import { MuscleMap } from './MuscleMap.tsx';
 import { PlanBrief } from './PlanBrief.tsx';
 import { RatingCard } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
@@ -157,6 +159,7 @@ export function BlockEditor({ id }: { id: string }) {
           {msg && <p role="status">{msg}</p>}
         </section>
       </div>
+      <MuscleMap block={b} exercises={s.exercises} />
       <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień</small>}</h2>
       {wide && <PlanTable block={b} exercises={s.exercises} act={act} />}
       {!wide && <div className="days">
@@ -174,7 +177,7 @@ export function BlockEditor({ id }: { id: string }) {
                 <>
                   <Field label="Nazwa dnia"><input value={d.name} placeholder="np. Pronacja" onChange={(e) => { const name = e.target.value; setDay(d.id, (x) => ({ ...x, name })); }} /></Field>
                   {d.items.map((p) => (
-                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList block={b} items={[p]} exercises={s.exercises} /><small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), startLabel(p, e), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
+                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList block={b} items={[p]} exercises={s.exercises} />{joinedNext(d.items, p.id) && <em className="ss">superseria z następnym ↓</em>}<small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), startLabel(p, e), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
                   ))}
                   <button type="button" className="primary wide" onClick={() => setAdding(d.id)}>+ Dodaj ćwiczenie</button>
                 </>
@@ -196,7 +199,7 @@ export function BlockEditor({ id }: { id: string }) {
       </div>
       <Analysis block={b} exercises={s.exercises} />
       {adding && (
-        <ExercisePicker onClose={() => setAdding(null)} onPick={(ex) => {
+        <ExercisePicker near={(ex) => overlap(b, adding, ex, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);
           const item: PlanItem = { protocol: firstProtocol(ex), restSec: isWeighted(ex) ? 180 : 90, optional: false, note: '', ...usual, id: uid(), exerciseId: ex.id };
           setDay(adding, (d) => ({ ...d, items: [...d.items, item] }));
@@ -211,6 +214,7 @@ export function BlockEditor({ id }: { id: string }) {
             onChange: (i) => { moveItem(editing, b.days[i].id); setEditing({ ...editing, day: b.days[i].id }); },
           }}
           onChange={(p) => setDay(editing.day, (d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? p : x)) }))}
+          link={(() => { const items = b.days.find((d) => d.id === editing.day)!.items, next = items[items.findIndex((x) => x.id === edited.id) + 1], ex = s.exercises.find((e) => e.id === next?.exerciseId); return ex && { name: ex.name, on: joinedNext(items, edited.id), set: (on: boolean) => setDay(editing.day, (d) => ({ ...d, items: linkNext(d.items, edited.id, on, uid()) })) }; })()}
           onMove={(n) => setDay(editing.day, (d) => ({ ...d, items: move(d.items, d.items.findIndex((x) => x.id === edited.id), n) }))}
           onRemove={() => { setDay(editing.day, (d) => ({ ...d, items: d.items.filter((x) => x.id !== edited.id) })); setEditing(null); }} />
       )}

@@ -1,3 +1,4 @@
+import { joinedNext, linkNext, nextInSuperset, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
@@ -180,7 +181,7 @@ export function ItemList({ items, exercises, block, place }: { items: PlanItem[]
   return (
     <ul className="items">
       {items.map((p) => { const ex = exercises.find((e) => e.id === p.exerciseId); return (
-        <li key={p.id}>
+        <li key={p.id} className={supersetOf(items, p.id).length ? `super ${joinedNext(items, p.id) ? 'joined' : ''}` : ''}>
           <DirIcon small d={ex?.direction} /><span>{p.key && '★ '}{ex?.name ?? '(usunięte)'}{p.optional && <em className="opt">opcjonalne</em>}{block && ex && <KgLine p={p} ex={ex} block={block} place={place} />}</span>
           <b>{protocolLabel(p.protocol)}</b>
         </li>
@@ -193,7 +194,7 @@ const muscleLine = (e: Exercise) => {
   const { main, secondary } = musclesOf(e);
   return [main.join(', ') || e.direction, secondary.length && `pobocznie: ${secondary.join(', ').toLowerCase()}`].filter(Boolean).join(' · ');
 };
-export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
+export function ExercisePicker({ onPick, onClose, tests, near }: { /** What an exercise would overlap with in the plan. */ near?: (e: Exercise) => string; onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
   const { exercises, workouts } = useStore(), fit = exercises.some((e) => !e.archived && isTestable(e, workouts));
   const [every, setEvery] = useState(!tests || !fit);
   const [q, setQ] = useState('');
@@ -204,7 +205,7 @@ export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercis
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Thumb ex={e} /><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>} />
+      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Thumb ex={e} /><span><b>{e.name}</b><small>{muscleLine(e)}</small>{near?.(e) && <small className="near-note">{near(e)}</small>}</span></button>} />
       {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );
@@ -287,9 +288,12 @@ function Session({ w }: { w: Workout }) {
     const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
     setItem(item.id, (i) => ({ ...i, sets }));
     if (!done || !running) return;
-    if (item.restSec > 0 && !w.past) setRest({ start: Date.now(), secs: item.restSec });
+    const turn = isTest(w) ? null : nextInSuperset(w.items.map((i) => (i.id === item.id ? { ...i, sets } : i)), item.id);
+    if (turn && !turn.rest) setRest(null);
+    else if (item.restSec > 0 && !w.past) setRest({ start: Date.now(), secs: item.restSec });
     // MAX sets have no target, so results may still be missing: keep the card open.
-    const missing = item.protocol.type === 'max' && handsOf(item.twoHanded).some((h) => sets.some((x) => x.r[h] == null));
+    const missing = item.protocol.type === 'max' && handsOf(item.twoHanded).some((h) => (turn ? [sets[n]] : sets).some((x) => x.r[h] == null));
+    if (turn?.id) { if (!missing && !w.past) setOpen(turn.id); return; }
     if (sets.every((x) => x.done) && !missing && !isTest(w)) {
       const at = w.items.findIndex((i) => i.id === item.id);
       setOpen([...w.items.slice(at + 1), ...w.items.slice(0, at)].find((i) => !finishedItem(i))?.id ?? null);
@@ -347,14 +351,16 @@ function Session({ w }: { w: Workout }) {
         <ItemCard key={i.id} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
           onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
           onAll={() => { setItem(i.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.done ? y : { ...y, done: true, w: { ...x.w } })) })); }}
-          onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={() => { unlockSound(); setHold(i.id); }} />
+          onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={() => { unlockSound(); setHold(i.id); }}
+          turn={supersetOf(w.items, i.id).map((x) => x.id)} joined={joinedNext(w.items, i.id)} />
       ))}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
       {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
       <button type="button" className="danger" onClick={drop}>{isTest(w) ? 'Usuń test' : 'Usuń trening'}</button>
       {rest && <RestBar rest={rest} onChange={setRest} />}
       {picking && <ExercisePicker tests={isTest(w)} onPick={pick} onClose={() => setPicking(null)} />}
-      {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol} onClose={() => setProtocol(null)} />}
+      {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol}
+        link={(() => { const next = w.items[w.items.indexOf(protocolItem) + 1]; return next && !isTest(w) ? { name: next.name, on: joinedNext(w.items, protocolItem.id), set: (on: boolean) => put({ items: linkNext(w.items, protocolItem.id, on, uid()) }) } : undefined; })()} onClose={() => setProtocol(null)} />}
       {holdItem && (
         <HoldTimer secs={holdSecs(holdItem)} title={holdItem.name} onClose={() => setHold(null)}
           onDone={() => { const n = holdItem.sets.findIndex((x) => !x.done); if (n >= 0) toggle(holdItem, n); setHold(null); }} />
@@ -364,11 +370,14 @@ function Session({ w }: { w: Workout }) {
 }
 
 const perHand = (kg: PerHand) => (['P', 'L', 'B'] as const).filter((h) => kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(kg[h])}`).join(' · ');
-function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll }: {
+function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll, turn, joined }: {
   s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
   onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: () => void; onAll: () => void;
+  /** Ids of the superset, and whether the next card belongs to it. */ turn: string[]; joined: boolean;
 }) {
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(false), card = useRef<HTMLElement>(null), first = useRef(true);
+  // In a superset the cards change after every set, so the open one must come into view.
+  useEffect(() => { if (open && !first.current && turn.length) card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); first.current = false; }, [open, turn.length]);
   useEffect(() => { if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
   const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
@@ -381,12 +390,12 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
   return (
-    <section className={`card item ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
+    <section ref={card} className={`card item ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
         <Thumb ex={ex} />
         <span>
           <b>{item.key && '★ '}{item.name}</b>
-          <small>{[protocolLabel(p), item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
+          <small>{[protocolLabel(p), turn.length && `superseria ${turn.indexOf(item.id) + 1}/${turn.length}`, item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
           {!open && (done > 0 || item.skipped) && <small>{summary(item)}{item.effort && ` · ${EFFORT.find(([k]) => k === item.effort)![1].toLowerCase()}`}</small>}
         </span>
         <span className="state">{item.skipped ? '–' : complete ? '✓' : test ? '' : `${done}/${item.sets.length}`}</span>
