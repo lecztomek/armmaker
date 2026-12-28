@@ -49,7 +49,7 @@ export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], no
 /** The range lo–hi holds about two results in three. */
 export interface FPoint { date: string; mid: number; lo: number; hi: number }
 /** What the pace comes from: this exercise's own results, the user's other exercises, or a typical value. */
-export type Basis = 'own' | 'others' | 'typical';
+export type Basis = 'own' | 'lifts' | 'others' | 'typical';
 export interface Gain { from: string; to: string; kg: number; weeks: number }
 export interface Forecast { hand: Hand; basis: Basis; points: FPoint[]; /** Where the past ends: the last test or the estimate after it. */ from?: string; /** The logarithmic curve through past results. */ curve: { date: string; v: number }[]; gains: Gain[] }
 /**
@@ -109,7 +109,7 @@ export function ownSlope(all: Series[], s: Series, plan: Phase[]): number | null
  * the more it leans on the user's other exercises or, without them, on a typical pace. The clock runs only while
  * the direction is being developed, so in plans that merely maintain it the line stays flat.
  */
-export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number; track?: { date: string; y: number }[] } | null, others?: number | null): Forecast | null {
+export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number; track?: { date: string; y: number }[] } | null, others?: number | null, /** Growth of the lifts that build this max, a part of the weight per 4 weeks. */ lifts?: number | null): Forecast | null {
   const pts = marks(s, hand), tested = pts.at(-1);
   if (!tested) return null;
   const until = addDays(now, HORIZON);
@@ -125,7 +125,13 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
 
   // Without an own curve the start of the clock is unknown, so the pace begins like in a new block of training.
   const w0 = clock.get(last.date)!, base = own ? w0 : 0;
-  const gain = (d: string) => { const w = clock.get(d)! - w0; return Math.min(b * Math.log((1 + base + w) / (1 + base)), last.y * GAIN_CAP * (w / 8)); };
+  // Lifts are done every week and maxes every few months: a test confirms or corrects the level, the pace comes from the lifts,
+  // held back a little by the typical one, because a part of their growth is only catching up after a light start.
+  const built = lifts == null ? 0 : last.y * Math.min(GAIN_CAP, Math.max(0, lifts * 2)) / Math.log(9);
+  const gain = lifts != null ? (d: string) => {
+    const w = clock.get(d)! - w0, c = daysBetween(last.date, d) / 7;
+    return Math.min((built * Math.log(1 + c) * 2 + TYPICAL_SLOPE * last.y * Math.log(1 + w)) / 3, last.y * GAIN_CAP * (c / 8));
+  } : (d: string) => { const w = clock.get(d)! - w0; return Math.min(b * Math.log((1 + base + w) / (1 + base)), last.y * GAIN_CAP * (w / 8)); };
   const points: FPoint[] = tested !== last ? [{ date: tested.date, mid: tested.y, lo: tested.y, hi: tested.y }] : [];
   const unsure = tested !== last ? 0.02 : 0;
   // The way between the last test and today, as the training shows it.
@@ -140,7 +146,7 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
   const curve: Forecast['curve'] = [];
   if (own && pts.length > 2) for (let d = pts[0].date, k = 0; d <= tested.date; d = addDays(d, 1), k++) if (k % 7 === 0 || d === tested.date) curve.push({ date: d, v: own.a + own.b * Math.log(1 + clock.get(d)!) });
   const gains = pts.slice(1).map((p, i) => ({ from: pts[i].date, to: p.date, kg: p.y - pts[i].y, weeks: daysBetween(pts[i].date, p.date) / 7 }));
-  return points.length > 1 ? { hand, basis: own ? 'own' : others != null ? 'others' : 'typical', points, from: last.date, curve, gains } : null;
+  return points.length > 1 ? { hand, basis: lifts != null ? 'lifts' : own ? 'own' : others != null ? 'others' : 'typical', points, from: last.date, curve, gains } : null;
 }
 
 /** Interpolated forecast at a date. */

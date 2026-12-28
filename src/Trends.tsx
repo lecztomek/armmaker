@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ProgressChart } from './Chart.tsx';
-import { AHEAD, allSeries, at, forecast, ownSlope, phases, stagnation, type Forecast } from './forecast.ts';
-import { estimateTrack, lifts } from './insight.ts';
+import { AHEAD, allSeries, at, phases, stagnation } from './forecast.ts';
+import { Builders, maxOutlook } from './Builders.tsx';
+import { lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
 import { useStore } from './store.ts';
 import { go, useWide } from './ui.tsx';
@@ -20,8 +21,8 @@ export function Trends({ pick }: { pick?: string }) {
   if (!list.length) return null;
   const series = list.find((x) => x.key === key) ?? [...list].sort((a, b) => b.points.length - a.points.length)[0];
   const ex = s.exercises.find((e) => e.id === series.exerciseId);
-  const pace = ownSlope(every, series, plan), work = lifts(s.workouts, s.exercises), est = series.hands.map((h) => ({ h, e: estimateTrack(series, h, work, now) }));
-  const forecasts = series.hands.flatMap((h, i): Forecast | Forecast[] => forecast(series, h, plan, now, est[i].e, pace) ?? []);
+  const { usual: pace, e: found, f: forecasts, by } = maxOutlook(series, { series: every, all: lifts(s.workouts, s.exercises), plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') });
+  const est = series.hands.map((h) => ({ h, e: found.find((x) => x.hand === h) ?? null }));
   const goals = series.kind === 'max' ? ex?.goals ?? {} : {};
   const last = Object.fromEntries(series.hands.map((h) => [h, series.points.filter((p) => p.kg[h] != null).at(-1)?.kg[h]]));
   const gap = last.P && last.L ? last.P - last.L : null;
@@ -40,6 +41,7 @@ export function Trends({ pick }: { pick?: string }) {
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
+        {series.kind === 'max' && current && <Builders by={by} f={forecasts} now={now} />}
         {forecasts.length > 0 && (
           <div className="facts">
             <h3>Prognoza</h3>
@@ -51,7 +53,7 @@ export function Trends({ pick }: { pick?: string }) {
                   <div key={to}><span>{fmtDate(g[0].from)} – {fmtDate(to)}<small>{one(g[0].weeks)} tyg.</small></span><b>{g.map((x) => `${tag(x.hand)}${x.kg > 0 ? '+' : x.kg < 0 ? '−' : ''}${one(Math.abs(x.kg))}`).join(' · ')} kg</b></div>); })}
               </>
             )}
-            <p className="muted">Krzywa logarytmiczna: na początku rośnie szybko, potem coraz wolniej. W kolorowym zakresie powinny się zmieścić mniej więcej 2 wyniki z 3. {basis === 'own' ? `Tempo z Twoich ${series.kind === 'max' ? 'maksów' : 'sesji'}${pace != null ? ', trochę wyrównane tempem innych ćwiczeń' : ''}; nowsze wyniki liczą się bardziej.` : basis === 'others' ? 'Tu jest jeszcze za mało wyników, więc tempo biorę z przyrostów w Twoich innych ćwiczeniach.' : 'Nie ma jeszcze przyrostów do policzenia, więc przyjmuję typowe ok. 5% na 8 tygodni.'}{role === 'size' ? ' Obecny plan buduje tu mięsień, nie maksa, więc linię rysuję płasko.' : role && role !== 'progress' && ' Obecny plan nie rozwija tego kierunku, więc linia jest płaska.'}</p>
+            <p className="muted">Krzywa logarytmiczna: na początku rośnie szybko, potem coraz wolniej. W kolorowym zakresie powinny się zmieścić mniej więcej 2 wyniki z 3. {basis === 'lifts' ? 'Tempo biorę ze wzrostu ćwiczeń, które budują ten maks. Test tylko potwierdza albo poprawia poziom.' : basis === 'own' ? `Tempo z Twoich ${series.kind === 'max' ? 'maksów' : 'sesji'}${pace != null ? ', trochę wyrównane tempem innych ćwiczeń' : ''}; nowsze wyniki liczą się bardziej.` : basis === 'others' ? 'Tu jest jeszcze za mało wyników, więc tempo biorę z przyrostów w Twoich innych ćwiczeniach.' : 'Nie ma jeszcze przyrostów do policzenia, więc przyjmuję typowe ok. 5% na 8 tygodni.'}{basis === 'lifts' ? '' : role === 'size' ? ' Obecny plan buduje tu mięsień, nie maksa, więc linię rysuję płasko.' : role && role !== 'progress' && ' Obecny plan nie rozwija tego kierunku, więc linia jest płaska.'}</p>
           </div>
         )}
         {gap != null && Math.abs(gap) >= 0.1 && <p>Różnica rąk: <b>{gap > 0 ? 'prawa' : 'lewa'} mocniejsza o {fmt(Math.abs(gap))} kg</b> ({one((Math.abs(gap) / Math.max(last.P!, last.L!)) * 100)}%)</p>}

@@ -3,10 +3,11 @@ import type { Exercise, PerHand, Workout } from './types.ts';
 import { Thumb } from './Dir.tsx';
 import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
+import { confirmed } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { MaxesChart } from './MaxesChart.tsx';
 import { EstimateWhy } from './Goals.tsx';
-import { estimateMax } from './insight.ts';
+import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
 import { Chips, Field, go, Header, NumInput, Sheet } from './ui.tsx';
@@ -15,13 +16,11 @@ const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
 /** All tested maxes, exercise by exercise, with older ones added or corrected by hand. */
 export function Maxes() {
-  const { s, now, series, all } = useInsight();
+  const { s, now, series, all, plan } = useInsight();
   const [picking, setPicking] = useState(false);
   const [form, setForm] = useState<{ ex: Exercise; entry?: MaxEntry } | null>(null);
   const list = maxHistory(s.workouts, s.exercises);
   const active = s.blocks.find((b) => b.status === 'active');
-  /** Exercises of the same direction in the running plan: they raise this max although it is tested on another lift. */
-  const builds = (ex?: Exercise) => (ex && active ? s.exercises.filter((e) => e.id !== ex.id && e.direction === ex.direction && active.days.some((d) => !d.rest && d.items.some((i) => i.exerciseId === e.id))).map((e) => e.name).join(', ') : '');
   /** A result typed in by hand is corrected here; a whole test session opens as a session. */
   const edit = (ex: Exercise | undefined, e: MaxEntry) =>
     (ex && e.workout.items.length === 1 && e.workout.items[0].sets.length === 1 ? setForm({ ex, entry: e }) : go(`trening/${e.workout.id}`));
@@ -31,6 +30,7 @@ export function Maxes() {
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
       <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Wszystkie maksy</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={320} /></section>}<div className="maxgrid">{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
+        const out = own && maxOutlook(own, { series, all, plan, now, exercises: s.exercises, block: active });
         const hands = handsOf('B' in g.best).filter((h) => g.best[h]), both = g.entries[0].kg, gap = both.P && both.L ? both.P - both.L : 0;
         const Entry = ({ e }: { e: MaxEntry }) => (
           <button type="button" className="maxentry" onClick={() => edit(ex, e)}>
@@ -44,12 +44,16 @@ export function Maxes() {
               const v = g.entries.filter((e) => e.kg[h]), d = v.length > 1 ? v[0].kg[h]! - v.at(-1)!.kg[h]! : 0;
               return <div key={h}><small>{h === 'B' ? 'Rekord' : h === 'P' ? 'Prawa' : 'Lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od początku</small>}</div>;
             })}</div>
-            {own && (() => {
-              const est = own.hands.flatMap((h) => { const e = estimateMax(own, h, all, now); return e ? [{ h, e }] : []; });
+            {out && (() => {
+              const est = out.e.map((e) => ({ h: e.hand, e }));
               return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z ćwiczeń na te same mięśnie, ich przyrost liczę najwyżej za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div><EstimateWhy e={{ ...est[0].e, hand: est[0].h }} /></div>;
             })()}
             {Math.abs(gap) >= 0.1 && <small className="muted">{gap > 0 ? 'Prawa' : 'Lewa'} mocniejsza o {fmt(Math.abs(gap))} kg ({Math.round((Math.abs(gap) / Math.max(both.P!, both.L!)) * 100)}%)</small>}
-            {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}
+            {own && (() => {
+              const c = own.hands.flatMap((h) => { const x = confirmed(own, h, all); return x ? [{ h, ...x }] : []; });
+              return c.length > 0 && <div className="lines"><div><span>Ostatni test {{ as: 'potwierdził treningi', more: 'wyszedł lepiej niż z treningów', less: 'wyszedł słabiej niż z treningów' }[c[0].verdict]}<small>{c.map((x) => `${hand(x.h)}z treningów ok. ${fmt(Math.round(x.expected * 10) / 10)}, wyszło ${fmt(x.got)} kg`).join(' · ')}</small></span></div></div>;
+            })()}
+            {out && active && <Builders by={out.by} f={out.f} now={now} />}
             <div className="maxlist">{g.entries.slice(0, 2).map((e) => <Entry key={e.item.id} e={e} />)}
               {g.entries.length > 2 && <details><summary>Starsze ({g.entries.length - 2})</summary>{g.entries.slice(2).map((e) => <Entry key={e.item.id} e={e} />)}</details>}</div>
             {ex && <button type="button" className="add" onClick={() => setForm({ ex })}>+ Dopisz wynik</button>}

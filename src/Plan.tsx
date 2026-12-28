@@ -9,7 +9,7 @@ import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
 import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
-import { ProgressCard, ProgressSheet } from './ProgressCard.tsx';
+import { ProgressCard, ProgressSheet, StartSheet } from './ProgressCard.tsx';
 import { rules } from './outlook.ts';
 import { methodFor } from './methods.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
@@ -94,6 +94,7 @@ export function BlockEditor({ id }: { id: string }) {
   const drag = useRef<{ day: string; item: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
+  const [starting, setStarting] = useState<string[] | null>(null);
   const [ruled, setRuled] = useState<string[] | null>(null);
   const [editing, setEditing] = useState<{ day: string; item: string } | null>(null);
   const b = s.blocks.find((x) => x.id === id);
@@ -131,6 +132,7 @@ export function BlockEditor({ id }: { id: string }) {
   const progress = (id: string) => { setEditing(null); setRuled(sharing(id)); };
   const setRule = (ids: string[], fn: (i: PlanItem) => PlanItem) => put({ days: b.days.map((d) => ({ ...d, items: d.items.map((i) => (ids.includes(i.id) ? fn(i) : i)) })) });
   const act: TableActions = {
+    start: (id) => setStarting([id]),
     rule: (id, fn) => setRule(sharing(id), fn),
     setDay, copyDay, removeDay, drop, moveDay: (i, d) => setDays(move(b.days, i, d)),
     add: setAdding, edit: (day, item) => setEditing({ day, item }), dragStart: (day, item) => { drag.current = { day, item }; },
@@ -166,7 +168,7 @@ export function BlockEditor({ id }: { id: string }) {
       <section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section>
       <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
       {!wide && <div className="actions">{actions}</div>}
-      <ProgressCard block={b} onOpen={setRuled} onStart={(id) => { const d = b.days.find((x) => x.items.some((i) => i.id === id)); if (d) setEditing({ day: d.id, item: id }); }} />
+      <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />
       <MuscleMap block={b} exercises={s.exercises} />
       <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień</small>}</h2>
       {wide && <PlanTable block={b} exercises={s.exercises} act={act} />}
@@ -215,6 +217,7 @@ export function BlockEditor({ id }: { id: string }) {
           setAdding(null);
         }} />
       )}
+      {starting && (() => { const i = b.days.flatMap((d) => d.items).find((x) => starting.includes(x.id)), ex = s.exercises.find((e) => e.id === i?.exerciseId); return i && ex && <StartSheet ex={ex} start={i.start?.kg ?? undefined} onClose={() => setStarting(null)} onSave={(kg) => setRule(starting, (x) => ({ ...x, start: { kg } }))} />; })()}
       {ruled && <ProgressSheet block={b} ids={ruled} onClose={() => setRuled(null)} onChange={(fn) => setRule(ruled, fn)} />}
       {editing && edited && (
         <PlanItemEditor onProgression={() => progress(edited.id)} block={b} item={edited} name={s.exercises.find((e) => e.id === edited.exerciseId)?.name ?? ''} onClose={() => setEditing(null)}

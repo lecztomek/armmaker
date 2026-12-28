@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { analyse, contribution, MUSCLES, musclesOf, styleOf, total, volume, weights, type Muscle, type Split } from './analysis.ts';
-import type { Phase, Series } from './forecast.ts';
+import { TEST_ERROR, type Phase, type Series } from './forecast.ts';
 import { addDays, blockWorkouts, daysBetween, handsOf, hasWeight, newestFirst, protocolLabel, variantKey } from './logic.ts';
 import { mark } from './status.ts';
 
@@ -50,7 +50,7 @@ export interface Estimate { date: string; y: number; same: boolean; sessions: nu
 /** Only a part of strength carries over to another lift, even one that uses the same muscles. */
 const TRANSFER = 0.5;
 /** How much of the muscles behind a max the other lift trains, 0–1; a helping muscle counts by half. */
-const shared = (main: string[], l: Lift) => (main.length ? main.reduce((n, m) => n + (l.main.includes(m) ? 1 : l.secondary.includes(m) ? 0.5 : 0), 0) / main.length : 0);
+const shared = (main: string[], l: { main: string[]; secondary: string[] }) => (main.length ? main.reduce((n, m) => n + (l.main.includes(m) ? 1 : l.secondary.includes(m) ? 0.5 : 0), 0) / main.length : 0);
 /**
  * What the last max is probably worth now, judged by working sets since then. The same exercise counts in full;
  * without it other exercises for the same muscles count, by half and by how many of the muscles they share.
@@ -176,4 +176,45 @@ export function drift(r: Reality): string[] {
   const low = r.muscles.filter((m) => m.priority && m.planned && m.done < m.planned * 0.7);
   if (low.length) out.push(`Priorytetowe mięśnie dostają za mało: ${low.map((m) => m.name.toLowerCase()).join(', ')}.`);
   return out.length ? out : ['Trening zgadza się z planem.'];
+}
+
+/** The latest test against what the trainings before it promised. */
+export function confirmed(s: Series, hand: Hand, all: Lift[]): { date: string; expected: number; got: number; verdict: 'as' | 'more' | 'less' } | null {
+  const pts = s.points.filter((p) => p.kg[hand] != null), test = pts.at(-1), e = pts.length > 1 ? estimateMax({ ...s, points: pts.slice(0, -1) }, hand, all, addDays(test!.date, -1)) : null;
+  if (!e || !test) return null;
+  const got = test.kg[hand]!, off = got / e.y - 1;
+  return { date: test.date, expected: e.y, got, verdict: Math.abs(off) <= TEST_ERROR ? 'as' : off > 0 ? 'more' : 'less' };
+}
+
+/** An exercise of the plan that trains the muscles behind a max. */
+export interface Builder { id: string; name: string; same: boolean; /** How much of its gain the max gets, 0–1. */ part: number; /** Sets a week. */ sets: number; /** Its share in building the max, 0–1. */ share: number; /** Growth of its working sets per 4 weeks; null: too few sessions. */ growth: number | null }
+/** Change per 4 weeks over the last 8, by a straight line through all sessions. */
+function growthOf(list: Lift[], now: string): { g: number; n: number } | null {
+  let sum = 0, n = 0;
+  for (const l of list) {
+    const pts = l.points.filter((p) => p.date <= now && daysBetween(p.date, now) <= 56), first = pts[0]?.date;
+    if (pts.length < 3 || daysBetween(first, pts.at(-1)!.date) < 14) continue;
+    const x = pts.map((p) => daysBetween(first, p.date) / 28), mx = x.reduce((a, b) => a + b, 0) / x.length, my = pts.reduce((a, p) => a + p.score, 0) / x.length;
+    const sxx = x.reduce((a, v) => a + (v - mx) ** 2, 0), slope = x.reduce((a, v, i) => a + (v - mx) * (pts[i].score - my), 0) / sxx;
+    sum += (slope / my) * pts.length; n += pts.length;
+  }
+  return n ? { g: sum / n, n } : null;
+}
+export function builders(s: Series, block: Block | undefined, exercises: Exercise[], all: Lift[], now: string): Builder[] {
+  const sets = new Map<string, number>(), days = block?.days ?? [];
+  for (const d of days) if (!d.rest) for (const i of d.items) if (i.role !== 'rehab' && i.protocol.type !== 'test') sets.set(i.exerciseId, (sets.get(i.exerciseId) ?? 0) + (i.protocol.sets * (i.optional ? 0.5 : 1) * 7) / days.length);
+  const rows = [...sets].flatMap(([id, n]) => {
+    const e = exercises.find((x) => x.id === id);
+    if (!e) return [];
+    const same = id === s.exerciseId, m = musclesOf(e), k = shared(s.main ?? [], m);
+    if (!same && k < 0.5) return [];
+    return [{ id, name: e.name, same, part: same ? 1 : TRANSFER * k, sets: n, growth: growthOf(all.filter((l) => l.key.split('|')[0] === id), now)?.g ?? null }];
+  });
+  const sum = rows.reduce((n, r) => n + r.sets * r.part, 0);
+  return rows.map((r) => ({ ...r, share: sum ? (r.sets * r.part) / sum : 0 })).sort((a, b) => b.share - a.share);
+}
+/** What the builders give the max per 4 weeks. The lift itself, when trained, tells more than the others. */
+export function builtPace(list: Builder[]): number | null {
+  const known = list.filter((r) => r.growth != null), use = known.some((r) => r.same) ? known.filter((r) => r.same) : known, sum = use.reduce((n, r) => n + r.share, 0);
+  return sum ? use.reduce((n, r) => n + r.growth! * r.part * r.share, 0) / sum : null;
 }

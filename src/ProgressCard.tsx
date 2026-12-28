@@ -1,9 +1,10 @@
-import type { Block, Exercise, Hand, PlanItem, Progression } from './types.ts';
+import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
 import { fmt, handsOf, maxFor, nextKg, pickPreset, progressionLabel, progressionName, progressionOf, protocolLabel, today } from './logic.ts';
 import { ifAllGoesWell, judge, paceOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
+import { useState } from 'react';
 import { useStore } from './store.ts';
-import { go, Sheet } from './ui.tsx';
+import { Field, go, NumInput, Sheet } from './ui.tsx';
 
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
 const half = (n: number) => fmt(Math.round(n * 2) / 2);
@@ -25,7 +26,7 @@ const real = (v: View, w: number) => v.kg.map(([h, kg], i) => {
 const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, kg]) => `${tag(h)}${half(ifAllGoesWell(kg, v.item, v.g, v.ex, v.perWeek, w))}`).join(' · '));
 
 /** All rules of adding weight in one place, with where they lead. */
-export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen: (ids: string[]) => void; /** Opens the exercise to set its first weight. */ onStart: (id: string) => void }) {
+export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen: (ids: string[]) => void; /** Asks for the first weight. */ onStart: (ids: string[]) => void }) {
   const { list, still } = useRules(block);
   if (!list.length && !still.length) return null;
   // Before the first max there is no weight to tell anything about.
@@ -35,21 +36,33 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
       <div className="head"><h2>Progresja</h2><button type="button" onClick={() => go('ustawienia/progresje')}>Lista progresji ›</button></div>
       <p className="muted">Kiedy i o ile rośnie ciężar. Dotknij zasady, żeby wybrać inną.</p>
       {list.length > 0 && <div className="ptable">
-        <div className="phead"><span>Ćwiczenie</span><span>Zasada</span>{known && <><span>Najbliższy raz</span><span>Za 8 tyg., gdy każda sesja się uda</span><span>Za 8 tyg. realnie</span></>}</div>
+        <div className="phead"><span>Ćwiczenie</span><span>Zasada</span><span>Najbliższy raz</span>{known && <><span>Za 8 tyg., gdy każda sesja się uda</span><span>Za 8 tyg. realnie</span></>}</div>
         {list.map((v) => (
           <div key={v.key}>
             <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small></span>
             <span><button type="button" className="rule" aria-label={`Progresja: ${v.ex.name}`} onClick={() => onOpen(v.ids)}>{progressionName(v.item, v.ex)} ✎<small>{progressionLabel(v.item, v.ex) ? ruleText(v.g, v.item.protocol) : 'brak celu powtórzeń'}</small></button></span>
-            {known && <>{!v.kg.length ? <span><button type="button" className="rule" onClick={() => onStart(v.ids[0])}>Podaj ciężar</button></span> : <><span><i>Najbliższy raz</i>{`${v.kg.map(([h, n]) => `${tag(h)}${fmt(n)}`).join(' · ')} kg`}</span>
+            {!v.kg.length ? <span><button type="button" className="rule" onClick={() => onStart(v.ids)}>Podaj ciężar</button></span> : <><span><i>Najbliższy raz</i>{`${v.kg.map(([h, n]) => `${tag(h)}${fmt(n)}`).join(' · ')} kg`}</span>
             <span><i>Za 8 tyg., gdy każda sesja się uda</i><span>{v.judged ? (ideal(v, 8) ? `${ideal(v, 8)} kg` : 'zależy od zapasu') : '–'}{v.judged?.week && <small>mało realne, stanie po ok. {v.judged.week} tyg.</small>}</span></span>
-            <span><i>Za 8 tyg. realnie</i><b>{v.judged ? `ok. ${real(v, 8)} kg` : '–'}</b></span></>}</>}
+            <span><i>Za 8 tyg. realnie</i><b>{v.judged ? `ok. ${real(v, 8)} kg` : '–'}</b></span></>}
           </div>
         ))}
       </div>}
-      {!known && list.length > 0 && <small className="muted">Gdy zrobisz test maksa albo pierwszy trening, zobaczysz tu też, dokąd zasada doprowadzi za 8 tygodni.</small>}
+      {!known && list.length > 0 && <small className="muted">Gdy podasz ciężar, dopiszesz maks albo zrobisz pierwszy trening, zobaczysz tu też, dokąd zasada doprowadzi za 8 tygodni.</small>}
       {still.length > 0 && <small className="muted">Bez dokładania: {still.join(', ')}. Żeby ciężar rósł, zmień rolę na „Progres” albo „Hipertrofia”.</small>}
       {list.some((v) => v.judged) && <small className="muted">„Realnie” liczę z Twoich wyników i maksa. Jeśli zaczynasz dużo poniżej tego, na co pozwala maks, ciężar rośnie najpierw szybko, a potem już tylko w tempie maksa.</small>}
     </section>
+  );
+}
+
+/** Only the first weight, nothing else. */
+export function StartSheet({ ex, start, onSave, onClose }: { ex: Exercise; start?: PerHand; onSave: (kg: PerHand) => void; onClose: () => void }) {
+  const [kg, setKg] = useState<PerHand>(start ?? {}), hands = handsOf(ex.twoHanded);
+  return (
+    <Sheet title={ex.name} onClose={onClose}>
+      <p className="muted">Ile kg na pierwszy raz? Potem ciężar prowadzi progresja.</p>
+      <div className="grid2">{hands.map((h) => <Field key={h} label={`${{ P: 'Prawa', L: 'Lewa', B: 'Oburącz' }[h]} (kg)`}><NumInput label={`Start ${h}`} value={kg[h]} placeholder="–" onChange={(n) => setKg({ ...kg, [h]: n })} /></Field>)}</div>
+      <button type="button" className="primary wide" disabled={!hands.some((h) => kg[h])} onClick={() => { onSave(kg); onClose(); }}>Zapisz</button>
+    </Sheet>
   );
 }
 

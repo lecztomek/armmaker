@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
-import { allSeries, forecast, phases } from '../src/forecast.ts';
-import { drift, estimateMax, estimateTrack, lifts, planResults, reality, weekly } from '../src/insight.ts';
+import { allSeries, at, forecast, phases } from '../src/forecast.ts';
+import { builders, builtPace, confirmed, drift, estimateMax, estimateTrack, lifts, planResults, reality, weekly } from '../src/insight.ts';
 import { addDays, makeItem, maxWorkout } from '../src/logic.ts';
 
 const ex = (id: string, direction: string): Exercise => ({ id, name: id, direction, twoHanded: false, perLocation: false, step: 1, types: [], description: '', archived: false }) as unknown as Exercise;
@@ -56,4 +56,27 @@ test('a max nobody trains moves with lifts for the same muscles, wherever they a
   assert.ok(Math.abs(e.y - 60 * (1 + e.from[0].gain / 2)) < 0.01, String(e.y));
   assert.ok(e.from[0].gain > 0);
   assert.equal(estimateMax(s('row'), 'P', l, now), null, 'other muscles say nothing');
+});
+
+test('what is trained drives the forecast of a max', () => {
+  const cup = { main: ['Zginacze nadgarstka'], secondary: [] }, list = [{ ...exercises[0], ...cup }, exercises[1], { ...ex('cupMax', 'Inne'), ...cup }, ex('row', 'Plecy')] as Exercise[];
+  const run = (kg: (n: number) => number, id = 'cupMax') => {
+    const all = [...Array.from({ length: 12 }, (_, n) => training(n, kg(n))), maxWorkout(list.find((e) => e.id === id)!, '2026-10-20', 'Dom', { P: 60, L: 60 })], s = allSeries(all, list).find((x) => x.kind === 'max')!;
+    const by = builders(s, plan, list, lifts(all, list), now), pace = builtPace(by), f = forecast(s, 'P', phases(all, [plan], list, now), now, null, null, pace)!;
+    return { by, pace, then: at(f, addDays(now, 56))!.mid, basis: f.basis };
+  };
+  const grows = run((n) => 40 + n * 0.3), stands = run(() => 40);
+  assert.deepEqual(grows.by.map((b) => [b.id, b.part, b.share]), [['curl', 0.5, 1]]);
+  assert.ok(grows.by[0].growth! > 0.05 && Math.abs(grows.pace! - grows.by[0].growth! / 2) < 1e-9);
+  assert.ok(grows.then > stands.then + 1, `${grows.then} ${stands.then}`);
+  assert.equal(grows.basis, 'lifts');
+  assert.deepEqual(run(() => 40, 'row').by, [], 'nothing in the plan trains it');
+  assert.equal(run(() => 40, 'curl').by[0].same, true);
+});
+
+test('a test confirms or corrects what the trainings promised', () => {
+  const run = (kg: number) => { const all = [...ws, maxWorkout(exercises[0], '2026-10-05', 'Dom', { P: 60 }), maxWorkout(exercises[0], '2026-10-29', 'Dom', { P: kg })]; return confirmed(allSeries(all, exercises).find((x) => x.kind === 'max')!, 'P', lifts(all, exercises))!; };
+  const c = run(64);
+  assert.ok(c.expected > 62 && c.expected <= 67.2, String(c.expected));
+  assert.deepEqual([c.verdict, run(50).verdict, run(80).verdict], ['as', 'less', 'more']);
 });

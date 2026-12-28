@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
 import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
-import { AHEAD, forecast, ownSlope, type Forecast, type Series } from './forecast.ts';
+import { Builders, maxOutlook } from './Builders.tsx';
+import { AHEAD, type Forecast, type Series } from './forecast.ts';
 import { goalView, lastOf, maxSeries, realistic, weeksTo, withGoals, type GoalState, type GoalView } from './goals.ts';
-import { estimateTrack } from './insight.ts';
 import type { Estimate } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
@@ -24,9 +24,8 @@ export function useGoals() {
   const { s, now, plan, all, series } = useInsight();
   /** `own`: one of the exercise's lines, when it is tested in several places. */
   const look = (ex: Exercise, own?: Series) => {
-    const m = own ?? maxSeries(series, ex), pace = m && ownSlope(series, m, plan);
-    const e = m ? m.hands.flatMap((hand) => { const x = estimateTrack(m, hand, all, now); return x ? [{ ...x, hand }] : []; }) : [];
-    return { m, e, f: m ? m.hands.flatMap((h) => forecast(m, h, plan, now, e.find((x) => x.hand === h), pace) ?? []) : [] };
+    const m = own ?? maxSeries(series, ex), none: ReturnType<typeof maxOutlook> = { by: [], pace: null, usual: null, e: [], f: [] };
+    return { m, ...(m ? maxOutlook(m, { series, all, plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') }) : none) };
   };
   const views = s.exercises.flatMap((ex) => { const { m, f, e } = look(ex); return goalView(ex, m, f, e) ?? []; })
     .sort((a, b) => Number(a.state === 'reached') - Number(b.state === 'reached') || (a.by ?? '9').localeCompare(b.by ?? '9') || b.part - a.part);
@@ -61,7 +60,7 @@ export function GoalsScreen() {
       <Header title="Cele"><button type="button" className="primary" onClick={() => setPicking(true)}>+ Nowy cel</button></Header>
       {!views.length && <p className="empty">Ustaw cel: jaki maks i do kiedy. Zobaczysz, ile już zrobione i czy zdążysz.</p>}
       <div className="aimgrid">{views.map((v) => {
-        const { m, f, e } = look(v.exercise), [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
+        const { m, f, e, by, pace } = look(v.exercise), [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
         return (
           <section key={v.exercise.id} className="card aim">
             <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
@@ -76,16 +75,16 @@ export function GoalsScreen() {
               </div>
             ))}</div>
             {e.length > 0 && v.state !== 'reached' && <EstimateWhy e={e[0]} />}
-            {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && <p className="notice">{role === 'size' ? `Obecny plan buduje tu mięsień (${v.exercise.direction.toLowerCase()}), nie maksa, więc prognozę rysuję płasko.` : `Obecny plan nie rozwija tego kierunku (${v.exercise.direction.toLowerCase()}), więc cel stoi.`}</p>}
+            {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && !(pace && pace > 0) && <p className="notice">{role === 'size' ? `Obecny plan buduje tu mięsień (${v.exercise.direction.toLowerCase()}), nie maksa, więc prognozę rysuję płasko.` : `Obecny plan nie rozwija tego kierunku (${v.exercise.direction.toLowerCase()}), więc cel stoi.`}</p>}
             {v.state === 'noMax' && <button type="button" className="ghost" onClick={() => beginTest([v.exercise])}>Zacznij test maksów</button>}
             {v.state === 'reached' && <button type="button" className="primary" onClick={() => next(v)}>Ustaw wyższy cel</button>}
-            </div>{m && <MaxChart ex={v.exercise} m={m} f={f} plan={plan} now={now} height={230} />}</div>
+            </div>{m && <div className="column"><MaxChart ex={v.exercise} m={m} f={f} plan={plan} now={now} height={230} />{phase && v.state !== 'reached' && <Builders by={by} f={f} now={now} />}</div>}</div>
           </section>
         );
       })}</div>
       {done.length > 0 && <section className="card facts"><h2>Osiągnięte cele</h2>{done.map((d, i) => <div key={i}><span>{d.name}<small>{fmtDate(d.date)}</small></span><b>{perHand(d.kg)} kg</b></div>)}</section>}
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setEditing(ex.id); }} />}
-      {edited && <GoalForm ex={edited} {...look(edited)} now={now} onClose={() => setEditing(null)} />}
+      {edited && <GoalForm ex={edited} m={look(edited).m} f={look(edited).f} now={now} onClose={() => setEditing(null)} />}
     </main>
   );
 }
