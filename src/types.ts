@@ -26,15 +26,15 @@ export interface Exercise {
   goalInfo?: { by?: string | null; since?: string; start?: PerHand; done?: { date: string; kg: PerHand }[] };
 }
 
-/** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; reps / time: more reps or seconds. */
-export type ProgressionKind = 'feel' | 'weight' | 'double' | 'reps' | 'time';
+/** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; sets: one more set each time up to `goal`, then more kg and the sets of the plan again; reps / time: more reps or seconds. */
+export type ProgressionKind = 'feel' | 'weight' | 'double' | 'sets' | 'reps' | 'time';
 /** How the exercise went: reps left in reserve (3+, 1–2, none) or pain / lost position. */
 export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
 /**
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null }
+export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean }
 
 /** What the exercise is in the block for. progress: strength grows; size: muscle grows (hypertrophy). Both get heavier over time. */
 export type Role = 'progress' | 'size' | 'maintain' | 'rehab';
@@ -77,6 +77,8 @@ export type PerHand = Partial<Record<Hand, number | null>>;
 export interface SetLog { done: boolean; r: PerHand; w: PerHand; /** When it was ticked off (ms), for actual rest times. */ at?: number | null }
 /** A copy of the plan item, so later plan edits never change history. */
 export interface WorkoutItem extends PlanItem {
+  /** Sets the plan starts from, when their number grows from session to session. */
+  baseSets?: number;
   name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; effort?: Effort;
   /** Warm-up sets ticked off, `n` being the step in the plan. For the history only: never counted in progress, volume or suggestions. */
   warm?: { n: number; reps: number; w: PerHand }[];
@@ -93,6 +95,8 @@ export interface Workout {
   /** Sparring only: days of rest planned after it, and notes. */
   recoveryDays?: number; log?: string;
 }
-export interface Settings { id: 'main'; locations: string[]; lastLocation: string }
+/** A kind of sets, e.g. 5, 8–12, Iso10 or Ch10, with everything a plan takes from it unless the exercise says otherwise. */
+export interface Method extends Omit<Protocol, 'sets'> { id: string; restSec: number; /** Weight for the first time, % of the max. */ pct: number | null; /** Missing: the usual one for this kind. */ progression?: Progression | null }
+export interface Settings { id: 'main'; locations: string[]; lastLocation: string; methods?: Method[] }
 /** `data` is a shrunken JPEG as a data URL. */
 export interface Photo { id: string; exerciseId: string; data: string }

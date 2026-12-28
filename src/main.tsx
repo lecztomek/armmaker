@@ -46,7 +46,7 @@ function Screen({ route: [a, b] }: { route: string[] }) {
     case 'cele': return <GoalsScreen />;
     case 'postep': return b === 'cele' ? <GoalsScreen /> : <Records tab={b} />;
     case 'raport': return <BlockReport id={b} />;
-    case 'ustawienia': return <SettingsScreen />;
+    case 'ustawienia': return <SettingsScreen tab={b} />;
     case 'start': return <StartScreen key={b ?? ''} preset={b} />;
     default: return <Dashboard />;
   }
@@ -70,7 +70,7 @@ function App() {
           </button>
         ))}
         <button type="button" className="me" aria-label="Ustawienia" title={`Zalogowano: ${s.user?.name ?? ''}`} aria-current={tab === 'ustawienia' ? 'page' : undefined} onClick={() => go('ustawienia')}>
-          <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>{wide ? 'Ustawienia' : 'Konto'}
+          <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>{wide ? 'Ustawienia' : 'Opcje'}
         </button>
       </nav>}
     </>

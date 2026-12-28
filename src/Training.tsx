@@ -1,3 +1,4 @@
+import { methodFor } from './methods.ts';
 import { joinedNext, linkNext, nextInSuperset, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
@@ -380,7 +381,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   useEffect(() => { if (open && !first.current && turn.length) card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); first.current = false; }, [open, turn.length]);
   useEffect(() => { if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
-  const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
+  const hands = handsOf(item.twoHanded), step = stepOf(item.progression ?? methodFor(item.protocol)?.progression ?? undefined, ex), p = item.protocol, test = p.type === 'test';
   const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date) : null;
   const begin = weighted && open ? firstWeight(s.workouts, w, item, s.exercises) : null;
   const before = open && !test ? findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same?.item : undefined;

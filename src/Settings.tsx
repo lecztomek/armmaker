@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { backend, COLLECTIONS } from './backend.ts';
 import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { Chips, Header, initial } from './ui.tsx';
+import { MethodsMenu } from './Methods.tsx';
+import { Chips, go, Header, initial } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
 export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
@@ -33,7 +34,7 @@ async function restore(file: File): Promise<string> {
   return `Wczytano. Treningi: ${n}.`;
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ tab }: { tab?: string }) {
   const s = useStore();
   const [name, setName] = useState('');
   const [theme, setTheme] = useState(getTheme);
@@ -48,7 +49,8 @@ export function SettingsScreen() {
   return (
     <main className="broad">
       <Header title="Ustawienia" />
-      <div className="halfs">
+      <Chips label="Ustawienia" options={[['rodzaje', 'Rodzaje treningu'], ['', 'Konto']]} value={tab === 'rodzaje' ? 'rodzaje' : ''} onChange={(t) => go(t ? `ustawienia/${t}` : 'ustawienia')} />
+      {tab === 'rodzaje' ? <MethodsMenu /> : <div className="halfs">
       <section className="card">
         <h2>Konto</h2>
         <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>
@@ -80,7 +82,7 @@ export function SettingsScreen() {
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setMsg(await restore(f)); }} />
         {msg && <p role="status">{msg}</p>}
       </section>
-      </div>
+      </div>}
     </main>
   );
 }

@@ -40,12 +40,12 @@ test('notes: too little for a priority, heavy days in a row, unmarked muscles', 
 
 test('the number of sets and the type are separate choices', () => {
   const by = (id: string) => exercises.find((e) => e.id === id)!, p = { type: 'reps' as const, sets: 4, reps: 5 };
-  assert.deepEqual(methodsOf(by('wrist'), p), ['10', '8', '5', 'MAX', 'Ch10', 'Iso10', 'Same serie']);
-  assert.deepEqual(methodsOf(by('wrist'), p).map((m) => protocolLabel(withMethod(p, m))), ['4×10', '4×8', '4×5', '4×MAX', '4×Ch10', '4×Iso10', '4 serie']);
+  assert.deepEqual(methodsOf(by('wrist'), p), ['5', '8', '10', '8–12', 'MAX', 'Iso10', 'Ch10', 'Same serie']);
+  assert.deepEqual(methodsOf(by('wrist'), p).map((m) => protocolLabel(withMethod(p, m))), ['4×5', '4×8', '4×10', '4×8–12', '4×MAX', '4×Iso10', '4×Ch10', '4 serie']);
   const range = { ...p, reps: 10, repsMax: 13 };
   assert.equal(methodsOf(by('wrist'), range)[0], '10–13');
   assert.equal(withMethod(range, '10–13'), range);
-  assert.deepEqual(methodsOf(by('wojnar'), withMethod(p, 'Ch10')), ['Ch10', 'Iso10']);
+  assert.deepEqual(methodsOf(by('wojnar'), withMethod(p, 'Ch10')), ['Iso10', 'Ch10']);
 });
 
 test('muscles in a shared plan', async () => {

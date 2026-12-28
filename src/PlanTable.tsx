@@ -1,8 +1,9 @@
 import { joinedNext, linkNext, supersetOf } from './superset.ts';
+import { ruleText } from './outlook.ts';
 import { useState, type DragEvent } from 'react';
-import type { Block, Day, Exercise, PlanItem, ProgressionKind, Role } from './types.ts';
-import { analyse, character, contribution, effective, gives, grows, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
-import { addLabel, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, startLabel, usualPct, uid } from './logic.ts';
+import type { Block, Day, Exercise, PlanItem, Role } from './types.ts';
+import { analyse, character, contribution, effective, gives, grows, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, total, volume, weights, switchMethod, type Level, type Split, type Style } from './analysis.ts';
+import { fmt, hasWeight, kindsOf, progressionLabel, progressionOf, startLabel, usualPct, uid } from './logic.ts';
 import { KgLine } from './KgLine.tsx';
 import { NumInput } from './ui.tsx';
 
@@ -94,6 +95,7 @@ export interface TableActions {
   add: (day: string) => void; edit: (day: string, item: string) => void;
   drop: (day: string, before?: string) => { onDragOver: (e: DragEvent) => void; onDrop: (e: DragEvent) => void };
   dragStart: (day: string, item: string) => void;
+  progress: (item: string) => void;
 }
 
 /** Computer view: sessions top to bottom, exercises as rows on the left, muscle bars on the right. */
@@ -144,21 +146,14 @@ function ItemRow({ items, next, onHover, block, p, ex, day, act }: { items: Plan
         <button type="button" className="opt" aria-label={`${name}: opcjonalne`} title="Opcjonalne: liczy się za pół" aria-pressed={p.optional} onClick={() => set((x) => ({ ...x, optional: !x.optional, key: x.optional ? x.key : false }))}>opc.</button>
       </div></td>
       <td className="setscell"><NumInput label={`${name}: liczba serii`} value={p.protocol.sets} onChange={(n) => n && set((x) => ({ ...x, protocol: { ...x.protocol, sets: Math.min(30, Math.max(1, Math.round(n))) } }))} /><small>×</small>
-        <select aria-label={`${name}: typ`} value={methodOf(p.protocol)} onChange={(e) => { const m = e.target.value; if (m === OTHER) act.edit(day, p.id); else set((x) => ({ ...x, protocol: withMethod(x.protocol, m) })); }}>{methodsOf(ex, p.protocol).map((m) => <option key={m}>{m}</option>)}<option value={OTHER}>Inny…</option></select></td>
+        <select aria-label={`${name}: typ`} value={methodOf(p.protocol)} onChange={(e) => { const m = e.target.value; if (m === OTHER) act.edit(day, p.id); else set((x) => switchMethod(x, m)); }}>{methodsOf(ex, p.protocol).map((m) => <option key={m}>{m}</option>)}<option value={OTHER}>Inny…</option></select></td>
       <td><span className="style">{gives(p) === 'lekkie' ? <i className="easy" /> : <>{/siła/.test(gives(p)) && <i className="strength" />}{/hip/.test(gives(p)) && <i className="mass" />}</>}{gives(p)}</span></td>
       <td className="startcell">{hasWeight(p.protocol, ex) && (p.start?.kg ? <button type="button" title="Ciężar na start" onClick={() => act.edit(day, p.id)}>{startLabel(p, ex) || 'start: kg'}</button>
         : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}{ex && <KgLine p={p} ex={ex} block={block} />}</td>
       <td className="rest">{joined ? <small>bez przerwy</small> : <><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></>}{next && <button type="button" className="link" aria-pressed={joined} aria-label={`${name}: superseria z następnym`} title={joined ? `Superseria z: ${next}. Dotknij, żeby rozłączyć` : `Połącz w superserię z: ${next}`} onClick={link}>{joined ? '↓ superseria' : '+ superseria'}</button>}</td>
-      <td><select className={`role ${role}`} aria-label={`${name}: rola`} value={role} onChange={(e) => { const next = e.target.value as Role; set((x) => ({ ...x, role: next })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select>{grows(role) && kinds.length > 0 && <select className="prog" aria-label={`${name}: progresja`} title={progressionLabel({ ...p, role }, ex) || 'Bez progresji'} value={g.on ? g.kind : ''} onChange={(e) => { const kind = (e.target.value || null) as ProgressionKind | null; set((x) => setKind({ ...x, role }, kind, ex)); }}>
-        {kinds.map((k) => <option key={k} value={k}>{g.on && k === g.kind ? shortProgression({ ...p, role }, ex) : KIND_NAME[k]}</option>)}<option value="">Bez progresji</option>
-      </select>}</td>
+      <td><select className={`role ${role}`} aria-label={`${name}: rola`} value={role} onChange={(e) => { const next = e.target.value as Role; set((x) => ({ ...x, role: next })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select>{grows(role) && kinds.length > 0 && <button type="button" className="prog" aria-label={`${name}: progresja`} title="Zmień progresję" onClick={() => act.progress(p.id)}>{!g.on ? 'bez progresji' : progressionLabel({ ...p, role }, ex) ? ruleText(g, p.protocol) : 'podaj cel powtórzeń'} ✎</button>}</td>
     </tr>
   );
 }
 
-const shortProgression = (p: PlanItem, ex?: Exercise) => {
-  const g = progressionOf(p, ex), every = g.sessions === 1 ? 'co sesję' : `co ${g.sessions} ses.`;
-  if (!progressionLabel(p, ex)) return '+ kg: podaj cel powt.';
-  return g.kind === 'double' ? `do ${p.protocol.repsMax} powt., ${addLabel(g)}` : `${addLabel(g)} ${g.kind === 'feel' ? 'wg zapasu' : every}`;
-};
 const OTHER = 'other';

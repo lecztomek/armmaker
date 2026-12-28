@@ -24,7 +24,8 @@ export function mark(i: WorkoutItem, h: Hand, bare: boolean): Mark | null {
   const reps = sets.reduce((n, s) => n + (s.r[h] ?? 0), 0) / sets.length, r = fmt(Math.round(reps * 10) / 10);
   if (!kg) return reps ? { score: reps, label: `${r} ${isTimed(i.protocol) ? 's' : 'powt.'}` } : null;
   const score = sets.reduce((n, s) => n + (s.w[h] ?? 0) * (1 + (s.r[h] ?? 0) / (isTimed(i.protocol) ? 60 : 30)), 0) / sets.length;
-  return { score, label: `${fmt(kg)} kg × ${r}${isTimed(i.protocol) ? ' s' : ''}` };
+  // One set more is a small gain, worth less than the next weight.
+  return { score: score * (1 + (i.baseSets ? 0.012 * Math.max(0, sets.length - i.baseSets) : 0)), label: `${fmt(kg)} kg × ${r}${isTimed(i.protocol) ? ' s' : ''}` };
 }
 
 const best = (m: Mark[]) => m.reduce((a, b) => (b.score > a.score ? b : a));

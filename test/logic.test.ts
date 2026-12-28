@@ -114,6 +114,8 @@ test('progression follows the plan, per hand and per place', () => {
   assert.deepEqual(kg([a], { ...cur, location: 'Krk' }, 1), [], 'other pulley');
   const m = workout('m', '2026-01-01', 'Dom', 0, 12), now = workout('n', '2026-01-07', 'Dom', 0);
   for (const s of m.items[1].sets) s.r = { P: 10, L: 9 };
+  assert.deepEqual(kg([m], now, 1), [['P', 12, 12.5, 1], ['L', 11, 11, 0]], 'the goal of MAX comes from the settings');
+  now.items[1].progression = { on: true, step: 0.5, sessions: 1, goal: null };
   assert.deepEqual(kg([m], now, 1), [], 'MAX needs a goal');
   now.items[1].progression = { on: true, step: 0.5, sessions: 1, goal: 10 };
   assert.deepEqual(kg([m], now, 1), [['P', 12, 12.5, 1], ['L', 11, 11, 0]]);

@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import type { Method, PlanItem, ProtocolType } from './types.ts';
+import { DEFAULT_METHODS, methodName, methods } from './methods.ts';
+import { fmt, hasWeight, kindsOf, progressionLabel, progressionOf, uid } from './logic.ts';
+import { ruleText } from './outlook.ts';
+import { ProgressionFields } from './ProgressionFields.tsx';
+import { TYPE_HINT, TYPES } from './PlanItemEditor.tsx';
+import { save, useStore } from './store.ts';
+import { Chips, Field, NumInput, Sheet } from './ui.tsx';
+
+const LONG = (m: Method) => (m.type === 'reps' ? `${methodName(m)} powtórzeń` : m.type === 'max' ? 'MAX: do upadku' : m.type === 'iso' ? `Iso${m.secs ?? '?'}: trzymanie ${m.secs ?? '?'} s` : m.type === 'over' ? `Ch${m.secs ?? '?'}: overcoming ${m.secs ?? '?'} s` : 'Same serie');
+/** The kind of sets as if it stood in a plan, so that the same rules apply. */
+const asItem = (m: Method): PlanItem => ({ id: m.id, exerciseId: '', protocol: { type: m.type, sets: 3, reps: m.reps ?? null, repsMax: m.repsMax ?? null, secs: m.secs ?? null }, restSec: m.restSec, optional: false, note: '', ...(m.progression ? { progression: m.progression } : {}) });
+const ruleOf = (m: Method) => { const i = asItem(m), g = progressionOf(i); return !kindsOf(i).length || !g.on ? 'bez progresji' : progressionLabel(i) ? ruleText(g, m) : 'podaj cel powtórzeń'; };
+
+/** Kinds of sets with their rest, starting weight and progression: the general rules every plan takes. */
+export function MethodsMenu() {
+  const s = useStore(), [edit, setEdit] = useState<Method | null>(null), list = methods();
+  const put = (next: Method[]) => save('settings', { ...s.settings, methods: next });
+  const inPlans = (m: Method) => s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days).flatMap((d) => (d.rest ? [] : d.items)).filter((i) => methodName(i.protocol) === methodName(m));
+  return (
+    <section className="card methods">
+      <h2>Rodzaje treningu i progresja</h2>
+      <p className="muted">Z tej listy wybierasz serie w planie. Przerwa, ciężar na start i progresja działają we wszystkich planach, chyba że przy ćwiczeniu ustawisz inaczej.</p>
+      <div className="mtable">
+        <div className="phead"><span>Rodzaj</span><span>Przerwa</span><span>Start</span><span>Progresja</span></div>
+        {list.map((m) => { const used = inPlans(m), own = used.filter((i) => i.progression).length; return (
+          <button type="button" key={m.id} onClick={() => setEdit(m)}>
+            <span><b>{LONG(m)}</b><small>{used.length ? `w planach: ${used.length}${own ? `, własna zasada: ${own}` : ''}` : 'nieużywany'}</small></span>
+            <span><i>Przerwa</i>{m.restSec} s</span><span><i>Start</i>{hasWeight(asItem(m).protocol) && m.pct ? `${fmt(m.pct)}% maksa` : '–'}</span><span className="rule"><i>Progresja</i>{ruleOf(m)}</span><em aria-hidden="true">✎</em>
+          </button>
+        ); })}
+      </div>
+      <div className="actions"><button type="button" className="ghost" onClick={() => setEdit({ id: uid(), type: 'reps', reps: 6, repsMax: null, secs: null, restSec: 120, pct: 75 })}>+ Nowy rodzaj</button>
+        {s.settings.methods && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić listę początkową? Twoje rodzaje i zasady ogólne znikną, plany zostaną.')) put(DEFAULT_METHODS); }}>Przywróć początkowe</button>}</div>
+      {edit && <MethodSheet m={edit} taken={(x) => list.some((o) => o.id !== x.id && methodName(o) === methodName(x))} onClose={() => setEdit(null)}
+        onSave={(m) => { put(list.some((x) => x.id === m.id) ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]); setEdit(null); }}
+        onRemove={list.length > 1 && list.some((x) => x.id === edit.id) ? () => { put(list.filter((x) => x.id !== edit.id)); setEdit(null); } : undefined} />}
+    </section>
+  );
+}
+
+function MethodSheet({ m: first, taken, onSave, onRemove, onClose }: { m: Method; taken: (m: Method) => boolean; onSave: (m: Method) => void; onRemove?: () => void; onClose: () => void }) {
+  const [m, setM] = useState(first), int = (n: number | null) => (n == null ? null : Math.max(1, Math.round(n)));
+  const timed = m.type === 'iso' || m.type === 'over', missing = m.type === 'reps' ? !m.reps : timed && !m.secs;
+  const setType = (type: ProtocolType) => setM({ id: m.id, type, reps: type === 'reps' ? m.reps ?? 5 : null, repsMax: null, secs: type === 'iso' || type === 'over' ? m.secs ?? 10 : null, restSec: m.restSec, pct: m.pct });
+  return (
+    <Sheet title={missing ? 'Rodzaj treningu' : LONG(m)} onClose={onClose}>
+      <div className="field"><span>Rodzaj serii</span><Chips label="Rodzaj serii" options={TYPES} value={m.type} onChange={setType} /><small>{TYPE_HINT[m.type]}</small></div>
+      <div className="grid2">
+        {timed && <Field label="Czas (s)"><NumInput label="Czas" value={m.secs} onChange={(n) => setM({ ...m, secs: int(n) })} /></Field>}
+        {m.type === 'reps' && <Field label="Powtórzenia"><NumInput label="Powtórzenia" value={m.reps} onChange={(n) => setM({ ...m, reps: int(n) })} /></Field>}
+        {m.type === 'reps' && <Field label="Do (opcjonalnie)"><NumInput label="Powtórzenia do" value={m.repsMax} placeholder="–" onChange={(n) => setM({ ...m, repsMax: int(n) })} /></Field>}
+        <Field label="Przerwa (s)"><NumInput label="Przerwa" value={m.restSec} onChange={(n) => setM({ ...m, restSec: Math.round(n ?? 0) })} /></Field>
+        {hasWeight(asItem(m).protocol) && <Field label="Start (% maksa)"><NumInput label="Start, % maksa" value={m.pct} onChange={(n) => setM({ ...m, pct: n })} /></Field>}
+      </div>
+      <h2>Progresja</h2>
+      <ProgressionFields item={asItem(m)} onChange={(i) => setM({ ...m, repsMax: i.protocol.repsMax ?? null, progression: i.progression ?? null })} />
+      {taken(m) && <p className="error">Taki rodzaj już jest na liście.</p>}
+      <div className="actions"><button type="button" className="primary" disabled={missing || taken(m)} onClick={() => onSave(m)}>Zapisz</button>{onRemove && <button type="button" className="danger" onClick={onRemove}>Usuń z listy</button>}</div>
+      <small className="muted">Usunięcie albo zmiana liczby powtórzeń nie rusza ćwiczeń, które już są w planach.</small>
+    </Sheet>
+  );
+}

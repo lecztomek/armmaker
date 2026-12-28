@@ -1,3 +1,4 @@
+import { methodFor } from './methods.ts';
 import { supersetOf } from './superset.ts';
 import { allSeries } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
@@ -104,7 +105,7 @@ export function usualPlan(ws: Workout[], block: Block | undefined, exerciseId: s
   const is = (i: PlanItem) => i.exerciseId === exerciseId && i.protocol.type !== 'test';
   const used = [...ws].sort(newestFirst).flatMap((w) => w.items).find(is);
   const p = used ?? block?.days.flatMap((d) => d.items).find(is);
-  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, note: p.note, progression: p.progression, warmup: p.warmup, role: p.role };
+  return p && { id: p.id, exerciseId, protocol: used?.baseSets ? { ...p.protocol, sets: used.baseSets } : p.protocol, restSec: p.restSec, optional: false, note: p.note, progression: p.progression, warmup: p.warmup, role: p.role };
 }
 
 export interface Previous { workout: Workout; item: WorkoutItem }
@@ -155,7 +156,7 @@ export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exerc
 export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
 /** Starting weights set in the plan, in steps the equipment allows. */
 export function startKg(item: PlanItem, ex: Exercise | undefined, max: MaxRef | null): PerHand | null {
-  const { start } = item, step = stepOf(item.progression, ex);
+  const { start } = item, step = stepOf(item.progression ?? methodFor(item.protocol)?.progression ?? undefined, ex);
   if (!start || !hasWeight(item.protocol, ex)) return null;
   const kg = Object.fromEntries(handsOf(!!ex?.twoHanded).flatMap((h) => {
     const v = start.pct ? max?.kg[h] && Math.round(((max.kg[h]! * start.pct) / 100 / step)) * step : start.kg?.[h];
@@ -218,14 +219,16 @@ export const startLabel = (item: PlanItem, ex?: Exercise): string => {
   return !start || !hasWeight(item.protocol, ex) ? '' : start.pct ? `start ${fmt(start.pct)}% maksa` : kg.length ? `start ${kg.join(' · ')} kg` : '';
 };
 /** A sensible share of the max to begin with, by the kind of sets. */
-export const usualPct = (p: Protocol): number => (p.type === 'iso' ? 75 : p.type === 'max' ? 70 : (p.repsMax ?? p.reps ?? 5) <= 5 ? 80 : (p.repsMax ?? p.reps ?? 5) <= 8 ? 70 : 65);
+export const usualPct = (p: Protocol): number => methodFor(p)?.pct ?? (p.type === 'iso' ? 75 : p.type === 'max' ? 70 : (p.repsMax ?? p.reps ?? 5) <= 5 ? 80 : (p.repsMax ?? p.reps ?? 5) <= 8 ? 70 : 65);
 
 export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Workout {
   return {
     ...w,
-    items: w.items.map((it) => {
-      if (it.protocol.type === 'test' || it.sets.some((s) => s.done)) return it;
-      const ex = exercises.find((e) => e.id === it.exerciseId), perLoc = ex?.perLocation ?? false;
+    items: w.items.map((was) => {
+      if (was.protocol.type === 'test' || was.sets.some((s) => s.done)) return was;
+      const ex = exercises.find((e) => e.id === was.exerciseId), base = was.baseSets ?? was.protocol.sets, grown = progressionOf(was, ex), n = grown.on && grown.kind === 'sets' ? suggest(all, w, was, ex)[0]?.sets ?? base : null;
+      const it: WorkoutItem = n == null ? was : { ...was, baseSets: base, protocol: { ...was.protocol, sets: n }, sets: Array.from({ length: n }, () => newSet(was.protocol, was.twoHanded)) };
+      const perLoc = ex?.perLocation ?? false;
       // Reps and seconds that grow from session to session start from what was reached last time.
       const reached = Object.fromEntries(suggest(all, w, it, ex).filter((x) => x.unit !== 'kg' && !x.total).map((x) => [x.hand, x.from]));
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
@@ -426,13 +429,13 @@ export function adherence(ws: Workout[]): Adherence {
   return { ...a, rest: avg(rest), plannedRest: avg(wanted) };
 }
 
-export const KIND_NAME: Record<ProgressionKind, string> = { feel: 'Według zapasu', weight: 'Ciężar', double: 'Powtórzenia, potem ciężar', reps: 'Powtórzenia', time: 'Czas' };
+export const KIND_NAME: Record<ProgressionKind, string> = { feel: 'Jak ciężko poszło', weight: 'Klasyczna', double: 'Powtórzenia, potem ciężar', sets: 'Serie, potem ciężar', reps: 'Powtórzenia', time: 'Czas' };
 /** Progressions that make sense for this kind of sets; the first one is the default. */
 export function kindsOf(item: PlanItem, ex?: Exercise): ProgressionKind[] {
   const p = item.protocol, kg = hasWeight(p, ex);
-  if (p.type === 'reps') return !kg ? ['reps'] : p.repsMax ? ['double', 'feel', 'weight', 'reps'] : ['weight', 'feel', 'double', 'reps'];
+  if (p.type === 'reps') return !kg ? ['reps'] : p.repsMax ? ['double', 'weight', 'sets', 'feel', 'reps'] : ['weight', 'double', 'sets', 'feel', 'reps'];
   if (p.type === 'max') return kg ? ['weight', 'reps'] : ['reps'];
-  if (p.type === 'iso') return kg ? ['weight', 'feel', 'time'] : ['time'];
+  if (p.type === 'iso') return kg ? ['weight', 'sets', 'feel', 'time'] : ['time'];
   return p.type === 'over' ? ['time'] : [];
 }
 /** The smallest change of weight, set with the progression in the plan. */
@@ -446,21 +449,25 @@ export function addKg(kg: number, g: Progression, ex?: Exercise): number {
   return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : g.step;
 }
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
-/** The progression set in the plan. Without one: the default kind, but nothing for exercises without weight. */
+/** The progression set in the plan. Without one: from the settings of this kind of sets, else the default kind, but nothing for exercises without weight. */
 export function progressionOf(item: PlanItem, ex?: Exercise): Progression {
   const kinds = kindsOf(item, ex), g = item.progression, can = kinds.length > 0 && (!item.role || item.role === 'progress' || item.role === 'size');
   const kind = g ? g.kind ?? (item.protocol.repsMax ? 'double' : 'weight') : kinds[0];
   if (g && kinds.includes(kind)) return { ...g, kind, on: g.on && can };
+  const own = methodFor(item.protocol)?.progression;
+  if (!g && own && kinds.includes(own.kind ?? kinds[0])) return { ...own, kind: own.kind ?? kinds[0], on: own.on && can };
   return { on: can && (g?.on ?? hasWeight(item.protocol, ex)), kind: kinds[0], step: firstStep(kinds[0], ex), pct: isKg(kinds[0]) ? DEFAULT_PCT : null, sessions: 1, goal: null };
 }
+/** The most sets of the growing kind; at least what the plan has. */
+export const topSets = (g: Progression, base: number) => Math.max(base, g.goal ?? base + 2);
 /** Switches the kind of progression in the plan; null turns it off. */
 export function setKind(item: PlanItem, kind: ProgressionKind | null, ex?: Exercise): PlanItem {
   const g = progressionOf(item, ex);
   if (!kind) return { ...item, progression: { ...g, on: false } };
-  const p = item.protocol, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
+  const p = item.protocol, goal = kind === 'sets' ? p.sets + 2 : null, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
   return {
     ...item, protocol: range ? { ...p, repsMax: (p.reps ?? 5) + 3 } : p,
-    progression: kind === g.kind ? { ...g, on: true } : isKg(kind) && isKg(g.kind) ? { ...g, on: true, kind, goal: null } : { on: true, kind, step: firstStep(kind, ex), pct: isKg(kind) ? DEFAULT_PCT : null, round: g.round, sessions: g.sessions, goal: null },
+    progression: kind === g.kind ? { ...g, on: true } : isKg(kind) && isKg(g.kind) ? { ...g, on: true, kind, goal } : { on: true, kind, step: firstStep(kind, ex), pct: isKg(kind) ? DEFAULT_PCT : null, round: g.round, sessions: g.sessions, goal: null },
   };
 }
 
@@ -468,15 +475,17 @@ export function progressionLabel(item: PlanItem, ex?: Exercise): string {
   const g = progressionOf(item, ex), p = item.protocol;
   if (!g.on || p.type === 'test' || (p.type === 'max' && g.kind === 'weight' && !g.goal)) return '';
   const after = `po ${g.sessions === 1 ? 'udanej sesji' : `${g.sessions} udanych sesjach`}`, cap = g.goal ? `, do ${fmt(g.goal)}` : '';
-  if (g.kind === 'double') return `do ${p.repsMax} powt., potem ${addLabel(g)}`;
+  const spare = g.spare ? ', jeśli nie ledwo' : '';
+  if (g.kind === 'double') return `do ${p.repsMax} powt., potem ${addLabel(g)}${spare}`;
+  if (g.kind === 'sets') return `do ${topSets(g, p.sets)} serii, potem ${addLabel(g)}${spare}`;
   if (g.kind === 'feel') return `${addLabel(g)} przy zapasie 1–2, ledwo = bez zmian`;
-  return `${addLabel(g)} ${after}${isKg(g.kind) ? '' : cap}`;
+  return `${addLabel(g)} ${after}${isKg(g.kind) ? spare : cap}`;
 }
 
 const PAIN = 'ostatnio ból: nie dokładaj, najpierw oceń przyczynę';
 export const EFFORT: [Effort, string][] = [['easy', 'Zapas 3+'], ['ok', 'Zapas 1–2'], ['hard', 'Ledwo'], ['pain', 'Ból / utrata pozycji']];
 /** `total`: all repetitions of the session together, for MAX sets. */
-export interface Suggestion { hand: Hand; unit: 'kg' | 'powt.' | 's'; total?: boolean; /** Why, in words. */ why?: string; from: number; to: number; ok: number; need: number }
+export interface Suggestion { hand: Hand; unit: 'kg' | 'powt.' | 's'; total?: boolean; /** How many sets to do, when their number grows. */ sets?: number; /** Why, in words. */ why?: string; from: number; to: number; ok: number; need: number }
 /**
  * What to do next per hand, by the progression set in the plan. A session succeeds when every planned
  * set was done with the same weight and reached the target: the top of a rep range, the MAX goal or,
@@ -499,6 +508,15 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
     return ok;
   };
   const pain = past[0].effort === 'pain', round = (n: number) => Math.round(n * 1000) / 1000;
+  if (g.kind === 'sets' && !pain) {
+    // Both hands move together, because they share the number of sets.
+    const base = item.baseSets ?? p.sets, most = topSets(g, base), was = Math.max(base, past[0].protocol.sets), target = p.type === 'iso' ? p.secs ?? 0 : p.repsMax ?? p.reps ?? 0;
+    const kgs = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg == null ? [] : [{ hand, kg }]; });
+    if (!kgs.length) return [];
+    const ok = Math.min(...kgs.map(({ hand, kg }) => streak(hand, kg, (i, r) => i.protocol.sets >= was && r.filter((n) => n >= target).length >= was))), tight = !!g.spare && past[0].effort === 'hard', won = ok >= need && !tight, up = won && was >= most;
+    const sets = up ? base : won ? was + 1 : was, say = plural(sets, 'seria', 'serie', 'serii');
+    return kgs.map(({ hand, kg }) => ({ hand, unit: 'kg', sets, from: kg, to: up ? round(kg + addKg(kg, g, ex)) : kg, ok, need, why: up ? `było ${was} serii, wracasz do ${base}` : won ? `ale dziś ${say}` : `${tight && ok >= need ? 'komplet, ale ledwo, ' : ''}nadal ${say}` }));
+  }
   return handsOf(item.twoHanded).flatMap((hand): Suggestion[] => {
     const kg = lastWeights(past[0])[hand] ?? null, last = past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0), low = Math.min(...last);
     if (pain && kg != null) return [{ hand, unit: 'kg', from: kg, to: kg, ok: 0, need, why: PAIN }];
@@ -523,6 +541,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
       if (!effort) return say(kg, 'komplet, ale bez oceny zapasu');
       return effort === 'hard' ? say(kg, 'komplet, ale ledwo') : say(kg + addKg(kg, g, ex) * (effort === 'easy' ? 2 : 1), effort === 'easy' ? 'duży zapas' : 'zapas 1–2');
     }
+    if (g.spare && ok >= need && past[0].effort === 'hard') return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'komplet, ale ledwo' }];
     if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need }];
     const short = !ok && low < target ? { why: `ostatnio ${last.join('/')}, a cel to ${target} w każdej serii` } : {};
     return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need, ...short }];

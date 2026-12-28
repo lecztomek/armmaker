@@ -1,3 +1,4 @@
+import { methodFor, methodName, methods } from './methods.ts';
 import { joinedNext } from './superset.ts';
 import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
 import { fmt, isWeighted, typesOf, warmupOf } from './logic.ts';
@@ -229,16 +230,18 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   return { weeks, split: all.split, notes };
 }
 
-/** What is done in each set; how many sets is a separate choice. */
-export const methodOf = (p: Protocol): string =>
-  p.type === 'free' ? 'Same serie' : p.type === 'max' ? 'MAX' : p.type === 'iso' ? `Iso${p.secs ?? '?'}` : p.type === 'over' ? `Ch${p.secs ?? '?'}` : `${p.reps ?? '?'}${p.repsMax ? `–${p.repsMax}` : ''}`;
-const METHODS: Omit<Protocol, 'sets'>[] = [...[10, 8, 5].map((reps) => ({ type: 'reps' as const, reps })), { type: 'max' }, { type: 'over', secs: 10 }, { type: 'iso', secs: 10 }, { type: 'free' }];
+export const methodOf = (p: Protocol): string => methodName(p);
 /** Methods the exercise allows, with the current one even if it is unusual, e.g. 10–13. */
 export function methodsOf(ex: Exercise | undefined, now: Protocol): string[] {
-  const list = METHODS.filter((m) => typesOf(ex).includes(m.type)).map((m) => methodOf({ ...m, sets: 1 }));
+  const list = methods().filter((m) => typesOf(ex).includes(m.type)).map(methodName);
   return list.includes(methodOf(now)) ? list : [methodOf(now), ...list];
 }
 export function withMethod(p: Protocol, method: string): Protocol {
-  const m = METHODS.find((x) => methodOf({ ...x, sets: 1 }) === method);
-  return m ? { type: m.type, sets: p.sets, reps: m.reps ?? null, repsMax: null, secs: m.secs ?? null } : p;
+  const m = methods().find((x) => methodName(x) === method);
+  return m ? { type: m.type, sets: p.sets, reps: m.reps ?? null, repsMax: m.repsMax ?? null, secs: m.secs ?? null } : p;
+}
+/** The exercise takes another kind of sets, with its rest unless the rest was set by hand. */
+export function switchMethod(i: PlanItem, method: string): PlanItem {
+  const protocol = withMethod(i.protocol, method), was = methodFor(i.protocol), now = methodFor(protocol);
+  return { ...i, protocol, restSec: now && (!was || was.restSec === i.restSec) ? now.restSec : i.restSec };
 }

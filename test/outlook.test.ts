@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { switchMethod } from '../src/analysis.ts';
+import { makeItem, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
+import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
+import { ifAllGoesWell, judge, paceOf, rules, ruleText } from '../src/outlook.ts';
+import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
+
+const ex: Exercise = { id: 'curl', name: 'Curl', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 0.5 };
+const item = (id: string, reps = 5, more: Partial<PlanItem> = {}): PlanItem => ({ id, exerciseId: 'curl', protocol: { type: 'reps', sets: 3, reps, repsMax: null, secs: null }, restSec: 180, optional: false, note: '', role: 'progress', ...more });
+const day = (id: string, items: PlanItem[]) => ({ id, name: id, rest: !items.length, items });
+const block: Block = { id: 'b', name: 'B', goal: '', priorities: '', order: 1, status: 'planned', pos: 0, days: [day('1', [item('a')]), day('2', []), day('3', [item('b')]), day('4', []), day('5', [item('c', 10, { role: 'maintain' })]), day('6', []), day('7', [])] } as unknown as Block;
+const g: Progression = { on: true, kind: 'weight', step: 1, pct: null, sessions: 1, goal: null };
+
+test('the same sets in two sessions share one rule, other sets do not', () => {
+  const { list, still } = rules(block, [ex]);
+  assert.deepEqual(list.map((r) => [r.ids, r.days, r.perWeek]), [[['a', 'b'], [0, 2], 2]]);
+  assert.deepEqual(still, []);
+});
+
+test('where a rule leads when every session succeeds', () => {
+  assert.equal(ifAllGoesWell(40, item('a'), g, ex, 2, 4), 48);
+  assert.equal(ifAllGoesWell(40, item('a'), { ...g, sessions: 2 }, ex, 2, 4), 44);
+  const range = item('a', 8, { protocol: { type: 'reps', sets: 3, reps: 8, repsMax: 11, secs: null } });
+  assert.equal(ifAllGoesWell(40, range, { ...g, kind: 'double' }, ex, 2, 4), 42, 'three sessions of climbing, the fourth earns the kilogram');
+});
+
+test('a rule faster than people grow is told so, with one that holds', () => {
+  const [r] = rules(block, [ex]).list, pace = paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28');
+  assert.equal(pace.own, false);
+  assert.equal(Math.round(pace.at(8).mid * 1000), 1050);
+  const j = judge(40, r, pace);
+  assert.equal(j.verdict, 'fast');
+  const calm = { ...r, item: { ...r.item, progression: j.better! } };
+  assert.equal(judge(40, calm, pace).verdict, 'fits');
+  assert.equal(judge(40, { ...r, item: { ...r.item, progression: { ...g, kind: 'feel' } } }, pace).verdict, 'self');
+});
+
+test('words of a rule', () => {
+  assert.equal(ruleText({ ...g, pct: 2.5 }), '+2,5% co udaną sesję');
+  assert.equal(ruleText({ ...g, sessions: 3 }), '+1 kg co 3 udane sesje');
+  assert.equal(ruleText({ ...g, sessions: 5 }), '+1 kg co 5 udanych sesji');
+  assert.equal(ruleText({ ...g, kind: 'double' }, { type: 'reps', repsMax: 12 }), 'do 12 powt., potem +1 kg');
+});
+
+test('general rules from the settings reach every plan, but not exercises with a rule of their own', () => {
+  try {
+    setMethods(DEFAULT_METHODS.map((m) => (m.id === 'r5' ? { ...m, restSec: 240, pct: 85, progression: { ...g, step: 2 } } : m)));
+    assert.equal(progressionOf(item('a'), ex).step, 2);
+    assert.equal(progressionOf(item('a', 5, { progression: g }), ex).step, 1);
+    assert.equal(progressionOf(item('a', 5, { role: 'maintain' }), ex).on, false);
+    assert.equal(usualPct(item('a').protocol), 85);
+    assert.equal(switchMethod(item('a', 10, { restSec: 120 }), '5').restSec, 240, 'an untouched rest follows');
+    assert.equal(switchMethod(item('a', 10, { restSec: 90 }), '5').restSec, 90, 'a rest set by hand stays');
+  } finally { setMethods(); }
+});
+
+test('sets grow up to the goal, then the weight grows and the sets start again', () => {
+  const plan = setKind(item('a'), 'sets', ex), log: Workout[] = [];
+  assert.equal(plan.progression!.goal, 5);
+  const train = (reps: number, accept = true) => {
+    const n = log.length, w = prefill({ id: `w${n}`, kind: 'training', blockId: 'b', blockName: '', dayIndex: 0, title: '', date: `2026-01-${String(n + 1).padStart(2, '0')}`, location: 'Dom', startedAt: n, finishedAt: n, status: 'done', items: [makeItem(plan, ex)] }, log, [ex]), i = w.items[0];
+    const kg = n ? suggestKg(w) : 40;
+    i.sets = i.sets.map(() => ({ done: true, w: { B: accept ? kg : 40 }, r: { B: reps } }));
+    log.push(w);
+    return `${i.sets.length}x${kg}`;
+  };
+  const suggestKg = (w: Workout) => suggest(log, w, w.items[0], ex)[0].to;
+  assert.deepEqual([train(5), train(5), train(4), train(5), train(5), train(5)], ['3x40', '4x40', '5x40', '5x40', '3x41', '4x41']);
+  assert.equal(usualPlan(log, undefined, 'curl')!.protocol.sets, 3, 'an extra exercise starts from the number in the plan');
+  assert.equal(ifAllGoesWell(40, plan, { ...plan.progression!, pct: null, step: 1 }, ex, 3, 2), 42, 'every third session');
+});
+
+test('a full session that went through only just can hold the weight back', () => {
+  const run = (spare: boolean, effort: 'ok' | 'hard', kind: 'weight' | 'sets' = 'weight') => {
+    const plan = item('a', 5, { progression: { ...g, kind, spare } }), done = makeItem(plan, ex), now = makeItem(plan, ex);
+    done.sets = done.sets.map(() => ({ done: true, w: { B: 40 }, r: { B: 5 } })); done.effort = effort;
+    const w = (id: string, date: string, i: typeof done, status: 'done' | 'active'): Workout => ({ id, kind: 'training', blockId: 'b', blockName: '', dayIndex: 0, title: '', date, location: 'Dom', startedAt: 1, finishedAt: null, status, items: [i] });
+    const s = suggest([w('1', '2026-01-01', done, 'done')], w('2', '2026-01-03', now, 'active'), now, ex)[0];
+    return [s.to, s.sets];
+  };
+  assert.deepEqual([run(false, 'hard'), run(true, 'hard'), run(true, 'ok')], [[41, undefined], [40, undefined], [41, undefined]]);
+  assert.deepEqual([run(true, 'hard', 'sets'), run(true, 'ok', 'sets')], [[40, 3], [40, 4]]);
+  assert.match(ruleText({ ...g, spare: true }), /jeśli nie ledwo/);
+});
