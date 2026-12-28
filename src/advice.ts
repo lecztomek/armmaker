@@ -1,9 +1,9 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { isNamed, roleOf } from './analysis.ts';
-import { addDays, blockWorkouts, changes, daysBetween, handsOf, hasWeight, newestFirst, recoveryUntil } from './logic.ts';
+import { addDays, blockWorkouts, changes, daysBetween, handsOf, hasWeight, isTestable, newestFirst, recoveryUntil } from './logic.ts';
 
 /** Days between tests of one lift that still tell something new; longer for lifts outside the priorities. */
-const MIN_GAP = 28, CONTROL_GAP = 84, NO_BLOCK_GAP = 56;
+const MIN_GAP = 28, CONTROL_GAP = 84, REGULAR_GAP = 56;
 /** A test needs two full days off that direction. */
 const DAYS_FRESH = 3;
 /** Working weights this much higher suggest a new max. */
@@ -43,35 +43,34 @@ export function lastTest(ws: Workout[], ex: Exercise, exercises: Exercise[]): La
   return { date: last.date, targets, growth };
 }
 
-export function testAdvice(ws: Workout[], block: Block | undefined, exercises: Exercise[], now: string): TestAdvice[] {
+/** Directions the plan develops: the max of each should be tested on some exercise, not always one from the plan. */
+function priorities(block: Block | undefined, exercises: Exercise[]): Set<string> {
   // Directions the block develops; a priority with no exercise in the block counts too.
   const roles = (block?.days ?? []).flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => {
     const ex = exercises.find((e) => e.id === i.exerciseId);
     return ex ? [{ dir: ex.direction, role: roleOf(i, ex, block) }] : [];
   });
-  const priorityDirs = new Set([
+  return new Set([
     ...roles.filter((r) => r.role === 'progress').map((r) => r.dir),
     ...exercises.map((e) => e.direction).filter((d) => isNamed(block, d) && !roles.some((r) => r.dir === d)),
   ]);
+}
+/** Developed directions in which nothing is marked as fit for a max test. */
+export const noTest = (ws: Workout[], block: Block | undefined, exercises: Exercise[]): string[] =>
+  [...priorities(block, exercises)].filter((d) => d && !exercises.some((e) => !e.archived && e.direction === d && isTestable(e, ws)));
 
+export function testAdvice(ws: Workout[], block: Block | undefined, exercises: Exercise[], now: string): TestAdvice[] {
+  const priorityDirs = priorities(block, exercises), fit = exercises.filter((e) => !e.archived && isTestable(e, ws));
   const tested = new Map<string, LastTest>();
-  for (const e of exercises) {
-    const t = e.archived ? undefined : lastTest(ws, e, exercises);
+  for (const e of fit) {
+    const t = lastTest(ws, e, exercises);
     if (t) tested.set(e.id, t);
   }
-  // A priority never tested: propose the lift the block trains it with.
-  const untested = [...priorityDirs].filter((d) => !exercises.some((e) => tested.has(e.id) && e.direction === d))
-    .flatMap((d) => {
-      const item = block?.days.flatMap((x) => (x.rest ? [] : x.items)).find((i) => exercises.some((e) => hasWeight(i.protocol, e) && e.id === i.exerciseId && e.direction === d && !e.archived));
-      return item ? [exercises.find((e) => e.id === item.exerciseId)!] : [];
-    });
+  // A priority never tested: propose what the user marked for tests in that direction.
+  const untested = [...priorityDirs].filter((d) => !fit.some((e) => tested.has(e.id) && e.direction === d)).flatMap((d) => fit.find((e) => e.direction === d) ?? []);
 
   const trained = block ? blockWorkouts(ws, block) : [];
-  const perCycle = block?.days.filter((d) => !d.rest).length || 1;
-  const left = block ? block.length - trained.length : 0;
-  const half = block ? Math.ceil(block.length / 2) : 0;
   const start = trained.at(-1)?.date ?? block?.startedAt ?? now;
-  const inTrainings = (n: number) => addDays(now, Math.ceil((Math.max(0, n) / perCycle) * (block?.days.length ?? 1)));
   const max = (...d: string[]) => d.sort().at(-1)!;
   const recovery = recoveryUntil(ws, now);
 
@@ -83,19 +82,15 @@ export function testAdvice(ws: Workout[], block: Block | undefined, exercises: E
     const make = (level: TestAdvice['level'], reason: string, from = rested): TestAdvice => ({ exercise, priority, level, reason, from, last });
     if (!last) return make('due', 'Priorytet planu bez żadnego maksa: potrzebny punkt startowy');
     const age = daysBetween(last.date, now), gain = `ciężary robocze wzrosły o ${Math.round(last.growth * 100)}% od testu`;
-    const notBefore = addDays(last.date, MIN_GAP);
-    if (!block) return age >= NO_BLOCK_GAP ? make('optional', `Ostatni test ${age} dni temu`) : make('later', 'Kontrolnie', addDays(last.date, NO_BLOCK_GAP));
-    if (left <= 0 && age >= 14) return make(priority ? 'due' : 'optional', priority ? 'Koniec planu: sprawdź, ile dał' : 'Koniec planu: kontrola podtrzymania');
+    if (!block) return age >= REGULAR_GAP ? make('optional', `Ostatni test ${age} dni temu`) : make('later', 'Kontrolnie', addDays(last.date, REGULAR_GAP));
     if (priority) {
-      if (trained.length < half && daysBetween(last.date, start) > MIN_GAP) return make('due', 'Początek planu, a ostatni test jest stary: potrzebny punkt startowy');
+      if (daysBetween(last.date, start) > MIN_GAP) return make('due', 'Nowy plan, a ostatni test jest stary: potrzebny punkt startowy');
+      if (age >= REGULAR_GAP) return make('due', `Ostatni test ${Math.floor(age / 7)} tyg. temu: sprawdź, ile daje plan`);
       if (age >= MIN_GAP && last.growth >= GROWTH) return make('optional', `Możliwy nowy maks: ${gain}`);
-      if (age >= MIN_GAP && trained.length >= half && left > perCycle) return make('optional', 'Połowa planu: sprawdź, czy idzie w dobrą stronę');
-      return trained.length < half
-        ? make('later', 'Połowa planu', max(notBefore, inTrainings(half - trained.length)))
-        : make('later', 'Koniec planu', max(addDays(last.date, 14), inTrainings(left)));
+      return make('later', 'Po 8 tygodniach od testu', addDays(last.date, REGULAR_GAP));
     }
     if (age >= CONTROL_GAP) return make('optional', `Kontrolnie: ostatni test ${age} dni temu`);
-    return make('later', 'Koniec planu', max(addDays(last.date, 14), inTrainings(left)));
+    return make('later', 'Kontrolnie', addDays(last.date, CONTROL_GAP));
   };
   const rank = { due: 0, optional: 1, later: 2 };
   return [...untested, ...exercises.filter((e) => tested.has(e.id))].map(advise)

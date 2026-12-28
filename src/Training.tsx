@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -190,18 +190,20 @@ const muscleLine = (e: Exercise) => {
   const { main, secondary } = musclesOf(e);
   return [main.join(', ') || e.direction, secondary.length && `pobocznie: ${secondary.join(', ').toLowerCase()}`].filter(Boolean).join(' · ');
 };
-export function ExercisePicker({ onPick, onClose }: { onPick: (e: Exercise) => void; onClose: () => void }) {
-  const { exercises } = useStore();
+export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
+  const { exercises, workouts } = useStore(), fit = exercises.some((e) => !e.archived && isTestable(e, workouts));
+  const [every, setEvery] = useState(!tests || !fit);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   if (creating) return <ExerciseEditor initial={{ name: q }} onClose={() => setCreating(false)} onSaved={onPick} />;
-  const list = exercises.filter((e) => !e.archived && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()))
+  const list = exercises.filter((e) => !e.archived && (every || !!q || isTestable(e, workouts)) && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.direction.localeCompare(b.direction, 'pl') || a.name.localeCompare(b.name, 'pl'));
   return (
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
       {list.map((e) => <button type="button" key={e.id} className="row" onClick={() => onPick(e)}><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>)}
+      {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );
 }
@@ -342,7 +344,7 @@ function Session({ w }: { w: Workout }) {
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
       {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
       {rest && <RestBar rest={rest} onChange={setRest} />}
-      {picking && <ExercisePicker onPick={pick} onClose={() => setPicking(null)} />}
+      {picking && <ExercisePicker tests={isTest(w)} onPick={pick} onClose={() => setPicking(null)} />}
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol} onClose={() => setProtocol(null)} />}
       {holdItem && (
         <HoldTimer secs={holdSecs(holdItem)} title={holdItem.name} onClose={() => setHold(null)}

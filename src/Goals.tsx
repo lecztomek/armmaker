@@ -4,7 +4,7 @@ import { forecast, ownSlope } from './forecast.ts';
 import { goalView, lastOf, maxSeries, realistic, weeksTo, withGoals, type GoalState, type GoalView } from './goals.ts';
 import { estimateMax } from './insight.ts';
 import { useInsight } from './Insight.tsx';
-import { addDays, blockWorkouts, fmt, fmtDate, handsOf, plural } from './logic.ts';
+import { addDays, fmt, fmtDate, handsOf, plural } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
 import { Field, NumInput, Sheet } from './ui.tsx';
@@ -33,7 +33,6 @@ export function Goals() {
   const [picking, setPicking] = useState(false), [editing, setEditing] = useState<string | null>(null);
   const done = s.exercises.flatMap((ex) => (ex.goalInfo?.done ?? []).map((d) => ({ ...d, name: ex.name }))).sort((a, b) => b.date.localeCompare(a.date));
   const open = views.filter((v) => v.state !== 'reached'), active = s.blocks.find((b) => b.status === 'active'), phase = plan.find((p) => p.id === active?.id), edited = s.exercises.find((e) => e.id === editing);
-  const count = active ? blockWorkouts(s.workouts, active).length : 0;
   /** An achieved goal goes to the list below and makes room for a higher one. */
   const next = (v: GoalView) => {
     const date = v.hands.map((h) => h.reached!).sort().at(-1)!;
@@ -65,15 +64,8 @@ export function Goals() {
           </section>
         );
       })}
-      {active && (
-        <section className="card aim">
-          <span className="blockline"><b>Dokończyć plan</b><span>{Math.min(100, Math.round((count / active.length) * 100))}%</span></span>
-          <div className="goalbar"><span>{active.name}</span><b>{count} / {active.length}</b><div className="track"><i style={{ width: `${Math.min(100, (count / active.length) * 100)}%` }} /></div></div>
-          {count < active.length && phase && <p className="muted">W tempie z planu koniec ok. {fmtDate(phase.to)}.</p>}
-        </section>
-      )}
       {done.length > 0 && <section className="card facts"><h2>Osiągnięte cele</h2>{done.map((d, i) => <div key={i}><span>{d.name}<small>{fmtDate(d.date)}</small></span><b>{perHand(d.kg)} kg</b></div>)}</section>}
-      {picking && <ExercisePicker onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setEditing(ex.id); }} />}
+      {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setEditing(ex.id); }} />}
       {edited && <GoalForm ex={edited} {...look(edited)} now={now} onClose={() => setEditing(null)} />}
     </>
   );

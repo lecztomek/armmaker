@@ -12,6 +12,8 @@ export interface Exercise {
   main?: string[]; secondary?: string[];
   /** Is there any weight to write down? Missing: see isWeighted. Progression belongs to the plan, not here. */
   weighted?: boolean;
+  /** Is a max tested on it? Missing: see isTestable. */
+  testable?: boolean;
   /** Kinds of sets offered in the plan; missing: see typesOf. */
   types?: ProtocolType[];
   /** Long-term max per hand (kg). */
@@ -50,8 +52,6 @@ export interface WarmupStep { pct: number; reps: number }
 export interface Day { id: string; rest: boolean; name: string; items: PlanItem[] }
 export interface Block {
   id: string; name: string; priorities: string;
-  /** Number of training sessions (rest days not counted). */
-  length: number;
   days: Day[];
   /** Index of the next day in the cycle. */
   pos: number;

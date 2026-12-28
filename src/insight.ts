@@ -9,7 +9,7 @@ const doneSets = (i: WorkoutItem) => (i.skipped ? 0 : i.sets.filter((s) => s.don
 /** Working sets really done: no tests and no rehab. */
 const working = (w: Workout) => (w.kind === 'test' || w.kind === 'sparring' ? [] : w.items.filter((i) => i.protocol.type !== 'test' && i.role !== 'rehab' && doneSets(i)));
 const monday = (d: string) => addDays(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
-const inPhase = (plan: Phase[], d: string) => plan.find((p) => !p.future && d >= p.from && d <= p.to);
+const inPhase = (plan: Phase[], d: string) => plan.find((p) => d >= p.from && d <= p.to);
 
 export interface Week { from: string; split: Split; trainings: number; planId: string | null; planName: string; /** Sets a week by the plan's definition. */ target: number | null }
 /** Sets done week by week, against what the plan running then asks for. */
@@ -103,7 +103,7 @@ export function reality(b: Block, ws: Workout[], exercises: Exercise[], phase: P
   const list = [...rows.values()];
   return {
     from: phase.from, to,
-    trainings: { done: done.length, planned: Math.max(1, Math.min(b.length, Math.round((span * train) / Math.max(1, b.days.length)))) },
+    trainings: { done: done.length, planned: Math.max(1, Math.round((span * train) / Math.max(1, b.days.length))) },
     // Extra sets of one exercise do not make up for the missing ones of another.
     sets: { done: list.reduce((n, r) => n + Math.min(r.done, r.planned), 0), planned: total(split.planned) }, split,
     exercises: list.filter((r) => r.done || r.planned).sort((x, y) => Number(!x.planned) - Number(!y.planned) || x.done / x.planned - y.done / y.planned),
@@ -116,7 +116,7 @@ export interface PlanResult { block: Block; phase: Phase; weeks: number; split: 
   /** Average change of strength in the directions the plan develops, over the plan. */ gain: number | null; gains: { direction: string; pct: number; focus: boolean }[] }
 /** Did the plan work: growth of what it was meant to develop, read together with how much of it was done. */
 export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[], plan: Phase[], all: Lift[], series: Series[], now: string): PlanResult[] {
-  return plan.filter((p) => !p.future).flatMap((phase): PlanResult[] => {
+  return plan.flatMap((phase): PlanResult[] => {
     const block = blocks.find((b) => b.id === phase.id)!, real = reality(block, ws, exercises, phase, now);
     if (!real) return [];
     const weeks = Math.max(1, (daysBetween(phase.from, real.to) + 1) / 7), by = new Map<string, number[]>();

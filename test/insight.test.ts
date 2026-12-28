@@ -8,7 +8,7 @@ import { addDays, makeItem, maxWorkout } from '../src/logic.ts';
 const ex = (id: string, direction: string): Exercise => ({ id, name: id, direction, twoHanded: false, perLocation: false, step: 1, types: [], description: '', archived: false }) as unknown as Exercise;
 const exercises = [ex('curl', 'Cup'), ex('pron', 'Pronacja'), ex('pronMax', 'Pronacja')];
 const item = (exerciseId: string, sets: number, reps: number): PlanItem => ({ id: exerciseId, exerciseId, protocol: { type: 'reps', sets, reps, repsMax: null, secs: null }, restSec: 180, optional: false, intensity: '', note: '' }) as PlanItem;
-const plan: Block = { id: 'b', name: 'A', priorities: 'Cup', length: 12, pos: 0, order: 1, status: 'active', startedAt: '2026-10-05', days: [{ id: '1', name: 'x', rest: false, items: [item('curl', 4, 5), item('pron', 2, 10)] }, { id: '2', name: '', rest: true, items: [] }] } as unknown as Block;
+const plan: Block = { id: 'b', name: 'A', priorities: 'Cup', pos: 0, order: 1, status: 'active', startedAt: '2026-10-05', days: [{ id: '1', name: 'x', rest: false, items: [item('curl', 4, 5), item('pron', 2, 10)] }, { id: '2', name: '', rest: true, items: [] }] } as unknown as Block;
 /** Every second day; the second exercise is always skipped. */
 const training = (n: number, kg: number): Workout => ({ id: `w${n}`, kind: 'training', blockId: 'b', blockName: 'A', dayIndex: 0, title: 'x', date: addDays('2026-10-05', n * 2), location: 'Dom', startedAt: n, finishedAt: n, status: 'done', items: plan.days[0].items.map((p, k) => {
   const i = makeItem(p, exercises[k]);

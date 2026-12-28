@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary } from './logic.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary, runText, today } from './logic.ts';
 import { StatusCard } from './StatusCard.tsx';
 import { Goals } from './Goals.tsx';
 import { VERDICT } from './status.ts';
@@ -63,8 +63,7 @@ export function BlockReport({ id }: { id: string }) {
       <section className="card">
         <h2>{b.name}</h2>
         <p className="muted">{[b.priorities, done.length && `${fmtDate(done.at(-1)!.date)} – ${fmtDate(done[0].date)}`].filter(Boolean).join(' · ')}</p>
-        <progress max={b.length} value={Math.min(done.length, b.length)} aria-label="Postęp planu" />
-        <p>{[`${done.length} z ${b.length} treningów`, free && plural(free, 'wolny trening', 'wolne treningi', 'wolnych treningów'), sparrings && plural(sparrings, 'sparing', 'sparingi', 'sparingów')].filter(Boolean).join(' · ')}</p>
+        <p>{[runText(s.workouts, b, today()), free && plural(free, 'wolny trening', 'wolne treningi', 'wolnych treningów'), sparrings && plural(sparrings, 'sparing', 'sparingi', 'sparingów')].filter(Boolean).join(' · ')}</p>
       </section>
       {a.workouts > 0 && (
         <section className="card facts">

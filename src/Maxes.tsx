@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Exercise, PerHand, Workout } from './types.ts';
-import { testAdvice, type TestAdvice } from './advice.ts';
-import { fmt, fmtDate, handsOf, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
+import { noTest, testAdvice, type TestAdvice } from './advice.ts';
+import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
 import { Chips, Field, go, Header, NumInput, Sheet } from './ui.tsx';
@@ -14,6 +14,9 @@ export function Maxes() {
   const [picking, setPicking] = useState(false);
   const [form, setForm] = useState<{ ex: Exercise; entry?: MaxEntry } | null>(null);
   const list = maxHistory(s.workouts, s.exercises);
+  const active = s.blocks.find((b) => b.status === 'active');
+  /** Exercises of the same direction in the running plan: they raise this max although it is tested on another lift. */
+  const builds = (ex?: Exercise) => (ex && active ? s.exercises.filter((e) => e.id !== ex.id && e.direction === ex.direction && active.days.some((d) => !d.rest && d.items.some((i) => i.exerciseId === e.id))).map((e) => e.name).join(', ') : '');
   /** A result typed in by hand is corrected here; a whole test session opens as a session. */
   const edit = (ex: Exercise | undefined, e: MaxEntry) =>
     (ex && e.workout.items.length === 1 && e.workout.items[0].sets.length === 1 ? setForm({ ex, entry: e }) : go(`trening/${e.workout.id}`));
@@ -31,6 +34,7 @@ export function Maxes() {
           <section key={g.exerciseId + g.location} className="card maxes">
             <span className="blockline"><b>{g.name}</b>{g.location && <span>{g.location}</span>}</span>
             <p>Rekord: <b>{handsOf('B' in g.best).filter((h) => g.best[h]).map((h) => `${hand(h)}${fmt(g.best[h])}`).join(' · ')} kg</b></p>
+            {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}
             {g.entries.map((e) => (
               <button type="button" key={e.item.id} onClick={() => edit(ex, e)}>
                 <span>{fmtDate(e.date)}</span><span>{handsOf(e.item.twoHanded).filter((h) => e.kg[h]).map((h) => <span key={h} className={e.kg[h] === g.best[h] ? 'rec' : ''}>{hand(h)}<b>{fmt(e.kg[h])}</b></span>)}</span><i aria-hidden="true">›</i>
@@ -41,7 +45,7 @@ export function Maxes() {
         );
       })}
       <TestPlan />
-      {picking && <ExercisePicker onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
+      {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
     </main>
   );
@@ -75,7 +79,8 @@ function TestPlan() {
   const s = useStore();
   const now = today();
   const all = testAdvice(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises, now);
-  if (!all.length) return null;
+  const [pick, setPick] = useState<string | null>(null), missing = noTest(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises);
+  if (!all.length && !missing.length) return null;
   const current = all.filter((a) => a.level !== 'later'), later = all.filter((a) => a.level === 'later');
   const ready = current.filter((a) => a.from <= now);
   const goal = (a: TestAdvice) => a.last?.targets.map((t) => `${t.hand === 'B' ? '' : `${t.hand} `}${fmt(t.last)} → ${fmt(t.target)} kg`).join(' · ');
@@ -84,6 +89,19 @@ function TestPlan() {
   return (
     <>
       <h2 className="section">Kiedy testować maks</h2>
+      {missing.length > 0 && (
+        <section className="card">
+          <b>Na czym testujesz maks?</b>
+          <p className="muted">Plan rozwija te kierunki, a żadne ćwiczenie nie jest oznaczone do testu. Może być inne niż w treningu.</p>
+          <div className="chips">{missing.map((d) => <button type="button" key={d} onClick={() => setPick(d)}>{d}</button>)}</div>
+        </section>
+      )}
+      {pick && (
+        <Sheet title={`Test maksa: ${pick}`} onClose={() => setPick(null)}>
+          {s.exercises.filter((e) => !e.archived && e.direction === pick && isWeighted(e)).map((e) => <button type="button" key={e.id} className="row" onClick={() => { save('exercises', { ...e, testable: true }); setPick(null); }}><span><b>{e.name}</b></span></button>)}
+          <button type="button" className="ghost wide" onClick={() => { setPick(null); go('cwiczenia'); }}>Innego ćwiczenia: dodaj w Bazie</button>
+        </Sheet>
+      )}
       {current.map((a) => (
         <section key={a.exercise.id} className={`card advice ${a.level}`}>
           <span className="blockline"><b>{a.exercise.name}</b><span>{a.level === 'due' ? 'zalecany' : 'opcjonalny'}</span></span>
@@ -93,7 +111,7 @@ function TestPlan() {
         </section>
       ))}
       {start.length > 0 && <button type="button" className="primary wide" onClick={() => beginTest(start.map((a) => a.exercise))}>Zacznij test ({start.length})</button>}
-      {!current.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
+      {!current.length && !missing.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
       {later.length > 0 && (
         <section className="card facts">
           <h2>Następne testy</h2>

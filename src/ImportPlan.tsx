@@ -23,7 +23,7 @@ export function ImportPlan({ code }: { code: string }) {
       <Header title="Plan z linku" back="plan" />
       <section className="card">
         <h2>{block.name}</h2>
-        <p className="muted">{[block.priorities, plural(block.length, 'trening', 'treningi', 'treningów'), `cykl ${block.days.length}-dniowy`].filter(Boolean).join(' · ')}</p>
+        <p className="muted">{[block.priorities, plural(block.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów'), `cykl ${block.days.length}-dniowy`].filter(Boolean).join(' · ')}</p>
         <button type="button" className="primary wide" onClick={add}>Dodaj do moich planów</button>
         <button type="button" className="ghost wide" onClick={() => go('plan')}>Nie dodawaj</button>
         <p className="muted">Dostajesz własną kopię. Twój obecny plan i treningi się nie zmienią.</p>

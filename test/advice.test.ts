@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { testAdvice } from '../src/advice.ts';
+import { noTest, testAdvice } from '../src/advice.ts';
 import { addDays, makeItem } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Exercise, Workout } from '../src/types.ts';
 
-const { block, exercises: base } = starterPlan(0); // priorities: Pronacja, backpressure, cup; 36 trainings
+const { block, exercises: base } = starterPlan(0); // priorities: Pronacja, backpressure, cup
 const max = (id: string, direction: string): Exercise => ({ id, name: id, direction, description: '', perLocation: false, twoHanded: false, step: 0.5 });
 const exercises = [...base, max('pronMax', 'Pronacja'), max('sideMax', 'Side pressure')];
 let n = 0;
@@ -21,15 +21,20 @@ const trained = (date: string, day: number, kg: number): Workout => {
 };
 const get = (ws: Workout[], now: string, id: string, b = block) => testAdvice(ws, b, exercises, now).find((a) => a.exercise.id === id);
 
-test('priorities without any max are proposed with a lift from the block', () => {
-  const a = testAdvice([tested('pronMax', '2025-12-30', 50, 45)], block, exercises, '2026-01-01');
-  assert.deepEqual(a.filter((x) => x.level === 'due').map((x) => x.exercise.id).sort(), ['devon', 'wrist']);
+test('only exercises marked for tests are proposed, also ones outside the plan', () => {
+  const ws = [tested('pronMax', '2025-12-30', 50, 45)], due = (list: Exercise[]) => testAdvice(ws, block, list, '2026-01-01').filter((x) => x.level === 'due').map((x) => x.exercise.id);
+  assert.deepEqual(due(exercises), [], 'nothing marked, nothing guessed');
+  assert.deepEqual(noTest(ws, block, exercises), ['Cup', 'Backpressure']);
+  const other = { ...max('cupBelt', 'Cup'), testable: true };
+  assert.deepEqual(due([...exercises, other]), ['cupBelt']);
+  assert.deepEqual(noTest(ws, block, [...exercises, other]), ['Backpressure']);
+  assert.equal(testAdvice(ws, block, exercises.map((e) => (e.id === 'pronMax' ? { ...e, testable: false } : e)), '2026-06-01').length, 0, 'unmarked although tested once');
 });
 
-test('a fresh baseline waits for the middle of the block, an old one is due', () => {
+test('a fresh baseline waits 8 weeks, an old one is due', () => {
   const fresh = get([tested('pronMax', '2025-12-30', 50, 45), trained('2026-01-01', 1, 30)], '2026-01-02', 'pronMax')!;
   assert.equal(fresh.level, 'later');
-  assert.equal(fresh.from, addDays('2026-01-02', Math.ceil((17 / 4) * 6)));
+  assert.equal(fresh.from, addDays('2025-12-30', 56));
   assert.equal(get([tested('pronMax', '2025-10-01', 50, 45), trained('2026-01-01', 1, 30)], '2026-01-02', 'pronMax')!.level, 'due');
 });
 
@@ -43,11 +48,12 @@ test('higher working weights raise the goal; rest and sparring move the date', (
   assert.equal(get([...ws, sparring], '2026-02-02', 'pronMax')!.from, '2026-02-07');
 });
 
-test('end of block: priorities are due, others optional, just tested ones are left alone', () => {
-  const short = { ...block, length: 2 };
-  const ws = [tested('pronMax', '2025-12-30', 50, 45), tested('sideMax', '2025-12-30', 48, 44), trained('2026-01-01', 1, 30), trained('2026-01-20', 1, 30)];
-  assert.equal(get(ws, '2026-01-25', 'pronMax', short)!.level, 'due');
-  assert.equal(get(ws, '2026-01-25', 'sideMax', short)!.level, 'optional');
-  assert.deepEqual(get(ws, '2026-01-25', 'pronMax', short)!.last!.targets.map((t) => t.target), [50.5, 45.5]);
-  assert.equal(get([...ws, tested('pronMax', '2026-01-24', 52, 46)], '2026-01-25', 'pronMax', short)!.level, 'later');
+test('every 8 weeks priorities are due, the others only for control after 12', () => {
+  const ws = [tested('pronMax', '2025-12-30', 50, 45), tested('sideMax', '2025-12-30', 48, 44), trained('2026-01-01', 1, 30), trained('2026-02-20', 1, 30)];
+  assert.equal(get(ws, '2026-02-23', 'pronMax')!.level, 'later');
+  assert.equal(get(ws, '2026-02-24', 'pronMax')!.level, 'due');
+  assert.equal(get(ws, '2026-02-24', 'sideMax')!.level, 'later');
+  assert.equal(get(ws, '2026-03-24', 'sideMax')!.level, 'optional');
+  assert.deepEqual(get(ws, '2026-02-24', 'pronMax')!.last!.targets.map((t) => t.target), [50.5, 45.5]);
+  assert.equal(get([...ws, tested('pronMax', '2026-02-24', 52, 46)], '2026-02-25', 'pronMax')!.level, 'later');
 });

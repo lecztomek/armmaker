@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import type { Block, Day, PlanItem } from './types.ts';
-import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, today, uid, usualPlan } from './logic.ts';
+import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, today, uid, usualPlan, daysBetween, fmtDate } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
-import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
+import { Check, Field, go, Header, useWide } from './ui.tsx';
 import { ROLES, roleOf } from './analysis.ts';
 import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
@@ -24,10 +24,9 @@ function activate(b: Block) {
     const used = blockWorkouts(s.workouts, x).length > 0;
     save('blocks', { ...x, status: used ? 'done' : 'planned', startedAt: used ? x.startedAt : null, finishedAt: used ? today() : null });
   }
-  if (blockWorkouts(s.workouts, b).length >= b.length && confirm('Ten plan jest już przerobiony. Zacząć go od początku? Powstanie jego kopia, a stary raport zostanie.')) {
-    save('blocks', { ...copyOf(b, s.blocks), name: b.name, status: 'active', startedAt: today() });
-    save('blocks', { ...b, status: 'done', finishedAt: b.finishedAt ?? today() });
-  } else save('blocks', { ...b, status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
+  // A plan returned to after a longer break starts as a new run, so its old report stays as it was.
+  if (b.status === 'done' && b.finishedAt && daysBetween(b.finishedAt, today()) > 7) save('blocks', { ...copyOf(b, s.blocks), name: b.name, status: 'active', startedAt: today() });
+  else save('blocks', { ...b, status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
 }
 const copyOf = (b: Block, all: Block[]): Block => ({
   ...b, id: uid(), name: `${b.name} (kopia)`, status: 'planned', pos: 0, startedAt: null, finishedAt: null, order: Math.max(...all.map((x) => x.order)) + 1,
@@ -59,16 +58,16 @@ export function Plan() {
           <button type="button" className="primary wide" onClick={starter}>Wczytaj mój cykl 6-dniowy</button>
         </section>
       )}
-      {blocks.length > 0 && <p className="muted">Tu układasz plany. Z aktywnego wybierasz dni na ekranie Trening.</p>}
+      {blocks.length > 0 && <p className="muted">Tu układasz plany. Aktywny trwa, dopóki nie wybierzesz innego.</p>}
       {blocks.map((b, i) => (
         <section key={b.id} className={`card block ${b.status}`}>
           <button type="button" className="item-head" onClick={() => go(`plan/${b.id}`)}>
-            <span><b>{b.name}</b><small>{[b.priorities, plural(b.length, 'trening', 'treningi', 'treningów'), `cykl ${b.days.length}-dniowy`].filter(Boolean).join(' · ')}</small></span>
+            <span><b>{b.name}</b><small>{[b.priorities, `${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
             <span className="state">›</span>
           </button>
           <div className="actions">
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
-              <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? `${blockWorkouts(s.workouts, b).length}/${b.length} treningów` : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
+              <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
             </button>
             <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>
             <button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
@@ -138,7 +137,6 @@ export function BlockEditor({ id }: { id: string }) {
     }
   };
   const edited = b.days.find((d) => d.id === editing?.day)?.items.find((i) => i.id === editing?.item);
-  const trainings = b.days.filter((d) => !d.rest).length;
 
   return (
     <main className="planner">
@@ -147,9 +145,6 @@ export function BlockEditor({ id }: { id: string }) {
       <div className="column">
       <section className="card">
         <Field label="Nazwa planu"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
-        <Field label="Długość (liczba treningów)" hint={trainings ? `${plural(trainings, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym, razem około ${Math.round((b.length / trainings) * b.days.length / 7)} tyg.` : undefined}>
-          <NumInput label="Długość" value={b.length} onChange={(n) => n && put({ length: Math.round(n) })} />
-        </Field>
         <div className="actions">
           <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
           <button type="button" className="ghost" onClick={copy}>Kopiuj</button>

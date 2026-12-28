@@ -18,7 +18,7 @@ const EX: Record<string, [string, string, boolean, boolean, string]> = {
 };
 
 export function newBlock(order: number): Block {
-  return { id: uid(), name: 'Nowy plan', priorities: '', length: 24, days: [], pos: 0, status: 'planned', order };
+  return { id: uid(), name: 'Nowy plan', priorities: '', days: [], pos: 0, status: 'planned', order };
 }
 
 /** The 6-day cycle from docs/spec.md, without weights. */
@@ -35,7 +35,7 @@ export function starterPlan(order: number): { exercises: Exercise[]; block: Bloc
   return {
     exercises,
     block: {
-      ...newBlock(order), name: 'Pronacja + backpressure + cup', priorities: 'Pronacja, backpressure, cup', length: 36,
+      ...newBlock(order), name: 'Pronacja + backpressure + cup', priorities: 'Pronacja, backpressure, cup',
       days: [
         day('Pronacja', it('pron', iso), it('engin', max), it('hammer', reps(3, 5)), it('facepull', { type: 'free', sets: 4 })),
         day('Cup + side', it('wrist', reps(3, 5), 'HARD'), it('todd', reps(3, 5)), it('wojnar', ch(1))),

@@ -4,7 +4,7 @@ import { testAdvice } from './advice.ts';
 import { useGoals } from './Goals.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
-import { addDays, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary } from './logic.ts';
+import { addDays, fmt, fmtDate, newestFirst, plural, runText, summary } from './logic.ts';
 import { StatusLine } from './StatusCard.tsx';
 import { ItemList, nextUp, PastSheet } from './Training.tsx';
 import { go, Header } from './ui.tsx';
@@ -21,7 +21,6 @@ export function Dashboard() {
   const { block, trainIdx, note } = nextUp(s, now), day = block?.days[trainIdx];
   const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst), last = done.find((w) => w.kind !== 'sparring');
   const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
-  const count = block ? blockWorkouts(s.workouts, block).length : 0, full = !!block && count >= block.length;
   const weekday = new Date(`${now}T12:00:00Z`).getUTCDay(), monday = addDays(now, -((weekday + 6) % 7));
   const week = weekly(s.workouts, s.blocks, s.exercises, plan, now).at(-1), sets = week && week.from === monday ? total(week.split) : 0;
   const trained = done.filter((w) => w.date >= monday && w.date <= now && (w.kind === 'training' || w.kind === 'free')).length;
@@ -37,10 +36,7 @@ export function Dashboard() {
       ))}
       <section className="card hero">
         <small>{LONG[weekday]}, {fmtDate(now)}</small>
-        {full ? (
-          <><h2>Plan ukończony</h2><p className="muted">Zrób test maksów, a potem wybierz następny plan.</p>
-            <button type="button" className="primary wide big" onClick={() => go('start/test')}>Zacznij test maksów</button><button type="button" className="ghost wide" onClick={() => go('plan')}>Wybierz następny plan</button></>
-        ) : day ? (
+        {day ? (
           <><h2>{trainIdx + 1}. {day.name || 'Trening'}</h2>{note && <p className="muted">{note}</p>}
             <ItemList items={day.items} exercises={s.exercises} />
             <button type="button" className="primary wide big" onClick={() => go(`start/${trainIdx}`)}>Zacznij trening</button></>
@@ -49,7 +45,7 @@ export function Dashboard() {
         )}
         <div className="actions two"><button type="button" className="ghost" onClick={() => go('start')}>Coś innego</button><button type="button" className="ghost" onClick={() => setPast(true)}>Dopisz wstecz</button></div>
       </section>
-      {due.length > 0 && !full && <button type="button" className="notice" onClick={() => go('maksy')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
+      {due.length > 0 && <button type="button" className="notice" onClick={() => go('maksy')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
 
       <button type="button" className="card glance" onClick={() => go('postep/serie')}>
         <span className="blockline"><b>Ten tydzień</b><span>{plural(trained, 'trening', 'treningi', 'treningów')} ›</span></span>
@@ -62,8 +58,8 @@ export function Dashboard() {
 
       {block && (
         <section className="card">
-          <button type="button" className="blockline" onClick={() => go(`raport/${block.id}`)}><b>{block.name}</b><span>{count} / {block.length} ›</span></button>
-          <progress max={block.length} value={Math.min(count, block.length)} aria-label="Postęp planu" />
+          <button type="button" className="blockline" onClick={() => go(`raport/${block.id}`)}><b>{block.name}</b><span>›</span></button>
+          <span className="muted">{runText(s.workouts, block, now)}</span>
           <StatusLine />
         </section>
       )}

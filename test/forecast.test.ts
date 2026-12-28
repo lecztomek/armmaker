@@ -21,30 +21,28 @@ const side: Block = { ...block, id: 'next', name: 'Side', priorities: 'side pres
 const ws = [result('sideMax', '2026-09-14', 40, 38), result('sideMax', '2026-10-12', 47, 43), result('sideMax', '2026-11-16', 50, 45), result('pronMax', '2026-12-21', 50, 45)];
 const series = (id: string) => allSeries(ws, exercises).find((s) => s.exerciseId === id)!;
 
-test('blocks follow each other: the running one, then the queue', () => {
-  const p = phases(ws, [side, active], exercises, now);
-  assert.deepEqual(p.map((x) => [x.name, x.from, x.to, x.future]), [[block.name, '2026-12-24', addDays(now, 54), false], ['Side', addDays(now, 55), addDays(now, 108), true]]);
-  assert.deepEqual(p.map((x) => x.focus('Side pressure')), ['maintain', 'progress']);
+test('finished plans, then the running one that goes on until changed; planned ones wait outside', () => {
+  const p = phases(ws, [{ ...side, status: 'done', startedAt: '2026-10-01', finishedAt: '2026-12-20' }, active, { ...side, id: 'later' }], exercises, now);
+  assert.deepEqual(p.map((x) => [x.name, x.from, x.to]), [['Side', '2026-10-01', '2026-12-20'], [block.name, '2026-12-24', addDays(now, 240)]]);
+  assert.deepEqual(p.map((x) => x.focus('Side pressure')), ['progress', 'maintain']);
 });
 
-test('a lift grows only in blocks that develop it', () => {
-  const p = phases(ws, [active, side], exercises, now);
-  const f = forecast(series('sideMax'), 'P', p, now)!;
-  assert.equal(f.basis, 'own');
-  assert.equal(at(f, p[0].to)!.mid, 50, 'maintenance is flat');
-  const end = at(f, p[1].to)!;
-  assert.ok(end.mid > 51 && end.mid <= 50 * 1.1, `${end.mid}`);
+test('a lift grows only in plans that develop it', () => {
+  const v = (id: string, b: Block) => { const f = forecast(series(id), 'P', phases(ws, [b], exercises, now), now)!; return { f, mid: at(f, addDays(now, 56))!.mid }; };
+  assert.equal(v('sideMax', active).mid, 50, 'maintenance is flat');
+  const grown = v('sideMax', { ...side, status: 'active', startedAt: '2026-12-24' });
+  assert.equal(grown.f.basis, 'own');
+  assert.ok(grown.mid > 51 && grown.mid <= 50 * 1.1, `${grown.mid}`);
+  const end = grown.f.points.at(-1)!;
   assert.ok(end.lo < end.mid && end.hi > end.mid);
-  const pron = forecast(series('pronMax'), 'P', p, now)!;
-  assert.equal(pron.basis, 'typical');
-  const mid = at(pron, p[0].to)!.mid;
-  assert.ok(mid > 52 && mid < 52.8, `about 5%: ${mid}`);
-  assert.equal(at(pron, p[1].to)!.mid, at(pron, p[0].to)!.mid);
+  const pron = v('pronMax', active);
+  assert.equal(pron.f.basis, 'typical');
+  assert.ok(pron.mid > 52 && pron.mid < 52.8, `about 5%: ${pron.mid}`);
 });
 
-test('without a plan the curve still runs 12 weeks and slows down; falling results never give a rising line', () => {
+test('without a plan the curve still runs and slows down; falling results never give a rising line', () => {
   const free = forecast(series('sideMax'), 'P', [], now)!, v = (n: number) => at(free, addDays(now, n * 7))!.mid;
-  assert.equal(free.points.at(-1)!.date, addDays(now, 84));
+  assert.equal(free.points.at(-1)!.date, addDays(now, 240));
   assert.ok(v(4) - v(0) > v(8) - v(4) && v(8) - v(4) > v(12) - v(8) && v(12) > v(8), 'logarithmic');
   assert.deepEqual(free.gains.map((g) => Math.round(g.kg * 10) / 10), [7, 3]);
   const down = [result('pronMax', '2026-11-01', 50, 45), result('pronMax', '2026-12-20', 47, 45)];

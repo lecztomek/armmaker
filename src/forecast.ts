@@ -26,31 +26,23 @@ export function allSeries(ws: Workout[], exercises: Exercise[]): Series[] {
   return [...map.values()];
 }
 
-export interface Phase { id: string; name: string; from: string; to: string; future: boolean; focus: (direction: string) => 'progress' | 'maintain' | 'none' }
-const spanDays = (b: Block, trainings: number) => Math.ceil((Math.max(0, trainings) / Math.max(1, b.days.filter((d) => !d.rest).length)) * Math.max(1, b.days.length));
+export interface Phase { id: string; name: string; from: string; to: string; focus: (direction: string) => 'progress' | 'maintain' | 'none' }
 
-/** Finished blocks, the running one and, after it, the planned ones in their order. */
+/** Finished plans and the running one, which is taken to go on until the user changes it. */
 export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], now: string): Phase[] {
-  const make = (b: Block, from: string, to: string, future: boolean): Phase => {
+  const make = (b: Block, from: string, to: string): Phase => {
     const roles = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? [{ dir: e.direction, role: roleOf(i, e, b) }] : []; });
-    return { id: b.id, name: b.name, from, to, future, focus: (dir) => {
+    return { id: b.id, name: b.name, from, to, focus: (dir) => {
       const r = roles.filter((x) => x.dir === dir).map((x) => x.role);
       return r.includes('progress') ? 'progress' : r.includes('maintain') ? 'maintain' : 'none';
     } };
   };
   const first = (b: Block) => blockWorkouts(ws, b).at(-1)?.date ?? b.startedAt ?? null;
   const out: Phase[] = [];
-  for (const b of blocks) if (b.status === 'done' && first(b)) out.push(make(b, first(b)!, b.finishedAt ?? now, false));
+  for (const b of blocks) if (b.status === 'done' && first(b)) out.push(make(b, first(b)!, b.finishedAt ?? now));
   out.sort((a, b) => a.from.localeCompare(b.from));
   const active = blocks.find((b) => b.status === 'active');
-  if (!active) return out;
-  let end = addDays(now, spanDays(active, active.length - blockWorkouts(ws, active).length));
-  out.push(make(active, first(active) ?? now, end, false));
-  for (const b of blocks.filter((x) => x.status === 'planned' && x.days.some((d) => !d.rest)).sort((a, z) => a.order - z.order)) {
-    const from = addDays(end, 1);
-    end = addDays(end, spanDays(b, b.length));
-    out.push(make(b, from, end, true));
-  }
+  if (active) out.push(make(active, first(active) ?? now, addDays(now, HORIZON)));
   return out;
 }
 
@@ -64,8 +56,8 @@ export const TYPICAL_GAIN = 0.05;
 /** No forecast promises more than this per 8 weeks, whatever the first jumps looked like. */
 const GAIN_CAP = 0.1;
 const HORIZON = 240;
-/** Shown at least this far ahead, also when the plans end sooner. */
-const AHEAD = 84;
+/** Charts show this many days of it. */
+export const AHEAD = 84;
 /** A result this many days old counts half as much for the pace. */
 const HALF_LIFE = 180;
 const TYPICAL_SLOPE = TYPICAL_GAIN / Math.log(9);
@@ -112,7 +104,7 @@ export function ownSlope(all: Series[], s: Series, plan: Phase[]): number | null
 export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number } | null, others?: number | null): Forecast | null {
   const pts = marks(s, hand), tested = pts.at(-1);
   if (!tested) return null;
-  const end = plan.at(-1)?.to ?? now, until = addDays(now, Math.min(HORIZON, Math.max(AHEAD, daysBetween(now, end))));
+  const until = addDays(now, HORIZON);
   // Working sets since the last test move the starting point; the pace itself comes from the results.
   const last = est && est.date > tested.date ? est : tested, basisPts = pts.length < 2 && last !== tested ? [tested, last] : pts;
   const clock = clockOf(s, plan, pts[0].date, until, last.date, now), ref = basisPts.at(-1)!;

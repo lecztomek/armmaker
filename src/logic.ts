@@ -34,6 +34,9 @@ type Kind = Pick<Exercise, 'id' | 'weighted' | 'types'>;
 const NO_WEIGHT: Record<string, ProtocolType[]> = { wojnar: ['over', 'iso'], facepull: ['free', 'reps', 'max'] };
 const ALL_TYPES: ProtocolType[] = ['reps', 'max', 'iso', 'over', 'free'];
 export const isWeighted = (ex?: Kind): boolean => ex?.weighted ?? !(ex && NO_WEIGHT[ex.id]);
+/** Not every exercise suits a max test: marked by the user, else one already tested or named so. */
+export const isTestable = (ex: Exercise, ws: Workout[]): boolean =>
+  ex.testable ?? (isWeighted(ex) && (/\bmaks/i.test(ex.name) || ws.some((w) => w.kind === 'test' && w.items.some((i) => i.exerciseId === ex.id && i.protocol.type === 'test'))));
 export const typesOf = (ex?: Kind): ProtocolType[] => (ex?.types?.length ? ex.types : (ex && ex.weighted == null && NO_WEIGHT[ex.id]) || ALL_TYPES);
 /** What a newly added exercise starts with. */
 export function firstProtocol(ex?: Kind): Protocol {
@@ -71,6 +74,12 @@ export function nextTrainingDay(days: Day[], from: number): number {
 }
 
 export const newestFirst = (a: Workout, b: Workout) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt;
+/** How long a plan has been running, e.g. „3. tydzień · 9 treningów”. */
+export function runText(ws: Workout[], b: Block, now: string): string {
+  const list = blockWorkouts(ws, b), from = list.at(-1)?.date ?? b.startedAt, to = b.status === 'done' ? b.finishedAt ?? list[0]?.date ?? now : now;
+  const weeks = from ? Math.floor(Math.max(0, daysBetween(from, to)) / 7) + 1 : 0;
+  return [weeks && (b.status === 'done' ? `${weeks} tyg.` : `${weeks}. tydzień`), plural(list.length, 'trening', 'treningi', 'treningów')].filter(Boolean).join(' · ');
+}
 export const blockWorkouts = (ws: Workout[], b: Block, kind: Workout['kind'] = 'training') =>
   ws.filter((w) => w.blockId === b.id && w.kind === kind && w.status === 'done').sort(newestFirst);
 

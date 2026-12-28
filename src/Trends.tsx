@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ProgressChart } from './Chart.tsx';
-import { allSeries, at, forecast, ownSlope, phases, stagnation, type Forecast } from './forecast.ts';
+import { AHEAD, allSeries, at, forecast, ownSlope, phases, stagnation, type Forecast } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
 import { useStore } from './store.ts';
@@ -13,7 +13,7 @@ export function Trends({ pick }: { pick?: string }) {
   const s = useStore(), now = today();
   const [key, setKey] = useState(pick ?? '');
   const plan = phases(s.workouts, s.blocks, s.exercises, now);
-  const current = plan.find((p) => !p.future && p.to >= now && p.from <= now);
+  const current = plan.find((p) => p.to >= now && p.from <= now);
   const focus = (dir: string) => current?.focus(dir) === 'progress';
   const every = allSeries(s.workouts, s.exercises), list = [...every]
     .sort((a, b) => a.kind.localeCompare(b.kind) || Number(focus(b.direction)) - Number(focus(a.direction)) || b.points.length - a.points.length || a.name.localeCompare(b.name, 'pl'));
@@ -26,7 +26,7 @@ export function Trends({ pick }: { pick?: string }) {
   const last = Object.fromEntries(series.hands.map((h) => [h, series.points.filter((p) => p.kg[h] != null).at(-1)?.kg[h]]));
   const gap = last.P && last.L ? last.P - last.L : null;
   const stuck = series.kind === 'work' && focus(series.direction) ? stagnation(series) : 0;
-  const ends = plan.filter((p) => p.to >= now && forecasts.some((f) => at(f, p.to)));
+  const ahead = addDays(now, AHEAD), near = forecasts.map((f) => ({ ...f, points: f.points.filter((p) => p.date <= ahead) }));
   const basis = forecasts[0]?.basis, role = current?.focus(series.direction);
   const group = (kind: 'max' | 'work') => list.filter((x) => x.kind === kind).map((x) => <option key={x.key} value={x.key}>{x.name}{x.kind === 'work' && ` · ${x.detail}`}{focus(x.direction) && ' ★'}</option>);
 
@@ -37,16 +37,9 @@ export function Trends({ pick }: { pick?: string }) {
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
           <optgroup label="Maksy">{group('max')}</optgroup><optgroup label="Ciężary robocze">{group('work')}</optgroup>
         </select>
-        <ProgressChart key={series.key} series={series} forecasts={forecasts} plan={plan} goals={goals} now={now} />
+        <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń tego samego kierunku od ostatniego testu, liczonych za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
-        {ends.length > 0 && (
-          <div className="facts">
-            <h3>Prognoza na koniec planu</h3>
-            {ends.map((p) => <div key={p.id}><span>{p.name}<small>{fmtDate(p.to)}, {p.focus(series.direction) === 'progress' ? 'rozwijasz ten kierunek' : p.focus(series.direction) === 'maintain' ? 'tylko utrzymanie' : 'tego kierunku nie ma w planie'}</small></span>
-              <b>{forecasts.map((f) => { const v = at(f, p.to); return v ? `${tag(f.hand)}${one(v.mid)}` : ''; }).filter(Boolean).join(' · ')} kg</b></div>)}
-          </div>
-        )}
         {forecasts.length > 0 && (
           <div className="facts">
             <h3>Prognoza</h3>
@@ -58,7 +51,7 @@ export function Trends({ pick }: { pick?: string }) {
                   <div key={to}><span>{fmtDate(g[0].from)} – {fmtDate(to)}<small>{one(g[0].weeks)} tyg.</small></span><b>{g.map((x) => `${tag(x.hand)}${x.kg > 0 ? '+' : x.kg < 0 ? '−' : ''}${one(Math.abs(x.kg))}`).join(' · ')} kg</b></div>); })}
               </>
             )}
-            <p className="muted">Krzywa logarytmiczna: na początku rośnie szybko, potem coraz wolniej. {basis === 'own' ? `Tempo z Twoich ${series.kind === 'max' ? 'maksów' : 'sesji'}${pace != null ? ', trochę wyrównane tempem innych ćwiczeń' : ''}; nowsze wyniki liczą się bardziej.` : basis === 'others' ? 'Tu jest jeszcze za mało wyników, więc tempo biorę z przyrostów w Twoich innych ćwiczeniach.' : 'Nie ma jeszcze przyrostów do policzenia, więc przyjmuję typowe ok. 5% na 8 tygodni.'}{role && role !== 'progress' && ' Obecny plan nie rozwija tego kierunku, więc na czas planu linia jest płaska.'}</p>
+            <p className="muted">Krzywa logarytmiczna: na początku rośnie szybko, potem coraz wolniej. {basis === 'own' ? `Tempo z Twoich ${series.kind === 'max' ? 'maksów' : 'sesji'}${pace != null ? ', trochę wyrównane tempem innych ćwiczeń' : ''}; nowsze wyniki liczą się bardziej.` : basis === 'others' ? 'Tu jest jeszcze za mało wyników, więc tempo biorę z przyrostów w Twoich innych ćwiczeniach.' : 'Nie ma jeszcze przyrostów do policzenia, więc przyjmuję typowe ok. 5% na 8 tygodni.'}{role && role !== 'progress' && ' Obecny plan nie rozwija tego kierunku, więc linia jest płaska.'}</p>
           </div>
         )}
         {gap != null && Math.abs(gap) >= 0.1 && <p>Różnica rąk: <b>{gap > 0 ? 'prawa' : 'lewa'} mocniejsza o {fmt(Math.abs(gap))} kg</b> ({one((Math.abs(gap) / Math.max(last.P!, last.L!)) * 100)}%)</p>}

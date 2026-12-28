@@ -70,7 +70,7 @@ export function Growth({ onPick }: { onPick?: (key: string) => void }) {
   const { now, plan, series } = useInsight();
   const rows = series.filter((x) => x.points.length > 1);
   if (!rows.length) return <p className="empty">Wykresy przyrostów pojawią się po drugim wyniku tego samego ćwiczenia.</p>;
-  const from = rows.map((x) => x.points[0].date).sort()[0], span = Math.max(14, daysBetween(from, now)), x = (d: string) => (daysBetween(from, d) / span) * (W - 12) + 6, past = plan.filter((p) => !p.future && p.to >= from);
+  const from = rows.map((x) => x.points[0].date).sort()[0], span = Math.max(14, daysBetween(from, now)), x = (d: string) => (daysBetween(from, d) / span) * (W - 12) + 6, past = plan.filter((p) => p.to >= from);
   const change = (r: Series) => { const v = r.hands.flatMap((h) => { const p = r.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; }); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); };
   const group = (kind: Series['kind'], title: string) => {
     const list = rows.filter((r) => r.kind === kind).map((r) => ({ r, d: change(r) })).sort((a, b) => b.d - a.d);
