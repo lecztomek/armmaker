@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ratePlan } from '../src/rating.ts';
+import { planEffect } from '../src/effect.ts';
 import { makeItem, nextKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Block, Workout } from '../src/types.ts';
@@ -24,7 +25,6 @@ test('every area says what to change', () => {
   assert.match(text(only, 'balance'), /Pronacja: nie ma w planie.*Back drag albo Kąt łokcia: nie ma w planie/);
   assert.match(text(only, 'balance'), /tył barku/);
   assert.match(text(only, 'rest'), /co najmniej 2 dni wolne/);
-  assert.match(text(only, 'kind'), /Prawie sama siła/);
   assert.match(text({ ...block, priorities: '' }, 'goal'), /Zaznacz 1–3 kierunki/);
   const off = { ...block, days: block.days.map((d) => ({ ...d, items: d.items.map((i) => (i.exerciseId === 'devon' ? { ...i, progression: { on: false, step: 1, sessions: 1 } } : i)) })) };
   assert.match(text(off, 'progress'), /progresja wyłączona: Devon/);
@@ -46,4 +46,23 @@ test('the plan shows the weight for the next time', () => {
   assert.deepEqual(nextKg([done(40)], block, { ...item, role: 'maintain' }, exercises, 'Dom', now), { P: 40, L: 40 });
   const holds = nextKg([done(40)], block, { ...item, protocol: { type: 'iso', sets: 3, secs: 10 } }, exercises, 'Dom', now)!;
   assert.ok(holds.P! > 33 && holds.P! < 37, `${holds.P}`);
+});
+
+test('strength and size follow different rules', () => {
+  const ex = exercises.filter((e) => e.id === 'wrist'), rest = { id: 'r', name: '', rest: true, items: [] };
+  const plan = (reps: number, sets: number, days: number): Block => ({ ...block, priorities: 'Cup', days: Array.from({ length: 7 }, (_, n) => (n % 2 === 0 && n / 2 < days ? { id: `d${n}`, name: '', rest: false, items: [{ ...block.days[1].items[0], id: `i${n}`, protocol: { type: 'reps' as const, sets, reps, repsMax: null } }] } : rest)) });
+  const e = (r: number, s: number, d: number) => planEffect(plan(r, s, d), ex)!;
+  assert.ok(e(5, 3, 2).strength > e(12, 3, 2).strength + 0.15, 'heavy work for strength');
+  assert.equal(e(5, 3, 2).mass, e(12, 3, 2).mass, 'any load for size');
+  assert.ok(e(5, 3, 2).strength > e(5, 6, 1).strength, 'more often for strength');
+  assert.ok(Math.abs(e(10, 4, 2).mass - e(10, 8, 1).mass) < 1e-9, 'not for size');
+  const more = (k: 'strength' | 'mass') => e(5, 5, 3)[k] - e(5, 3, 3)[k];
+  assert.ok(more('mass') > 2 * more('strength'), 'strength levels off sooner');
+});
+
+test('the aim changes the verdict, and the suggested changes really help', () => {
+  const heavy = rate({ ...block, aim: 'strength' }), size = rate({ ...block, aim: 'mass' });
+  assert.ok(heavy.score > size.score, `${heavy.score} ${size.score}`);
+  assert.ok(size.changes.length > 0 && size.changes.every((c) => c.gain > 0 && c.mass > size.effect!.mass));
+  assert.match(text({ ...block, aim: 'mass' }, 'mass'), /Masa rośnie od liczby serii/);
 });

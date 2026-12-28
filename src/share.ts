@@ -24,7 +24,7 @@ async function pipe(data: Uint8Array<ArrayBuffer>, stream: CompressionStream | D
 export async function encodePlan(block: Block, exercises: Exercise[]): Promise<string> {
   const used = [...new Set(block.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))))].filter((id) => exercises.some((e) => e.id === id));
   const data = {
-    v: 1, name: block.name, priorities: block.priorities,
+    v: 1, name: block.name, priorities: block.priorities, aim: block.aim ?? 'both',
     ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, split: _s, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
     days: block.days.map((d) => ({
       name: d.name, rest: d.rest,
@@ -73,7 +73,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
       }];
     };
     const days = list(raw.days, 60).map((d) => ({ id: uid(), name: str(d.name), rest: d.rest === true, items: list(d.items, 60).flatMap(item) }));
-    return { exercises, block: { id: uid(), name: str(raw.name) || 'Plan', priorities: str(raw.priorities), days, pos: 0, status: 'planned', order: 0 } };
+    return { exercises, block: { id: uid(), name: str(raw.name) || 'Plan', priorities: str(raw.priorities), aim: raw.aim === 'strength' || raw.aim === 'mass' ? raw.aim : 'both', days, pos: 0, status: 'planned', order: 0 } };
   } catch { return null; }
 }
 

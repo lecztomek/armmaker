@@ -1,3 +1,4 @@
+import { AIMS, type Aim } from './effect.ts';
 import { withGoals } from './goals.ts';
 import type { Block, Exercise } from './types.ts';
 import { chosen, toggleDirection, weakLinks, type Link } from './focus.ts';
@@ -7,12 +8,13 @@ import { save, useStore } from './store.ts';
 import { NumInput } from './ui.tsx';
 
 /** Weak links from the maxes, and what the block should be about; RatingCard says whether the plan delivers it. */
-export function FocusCard({ block, onPriorities }: { block: Block; onPriorities: (p: string) => void }) {
+export function FocusCard({ block, onPriorities, onAim }: { block: Block; onPriorities: (p: string) => void; onAim: (a: Aim) => void }) {
   const s = useStore(), links = weakLinks(s.workouts, s.exercises, today());
   const weak = [...new Set(links.filter((l) => l.weak).map((l) => l.exercise.direction))], picked = chosen(block);
   return (
     <section className="card focus">
       <h2>Na czym się skupiam</h2>
+      <div className="aimpick" role="group" aria-label="Po co jest ten plan">{AIMS.map(([id, name]) => <button type="button" key={id} aria-pressed={(block.aim ?? 'both') === id} onClick={() => onAim(id)}>{name}</button>)}</div>
       {links.length > 0 && (
         <details>
           <summary>{weak.length ? <>Słabe ogniwa: <b>{weak.join(', ')}</b></> : 'Twoje maksy i cele'}</summary>

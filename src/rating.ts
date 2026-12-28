@@ -1,11 +1,12 @@
 import type { Block, Exercise, Workout } from './types.ts';
-import { analyse, MUSCLES, musclesOf, roleOf, styleOf, total, volume, type Muscle } from './analysis.ts';
+import { analyse, MUSCLES, musclesOf, roleOf, total, volume, type Muscle } from './analysis.ts';
+import { bestChanges, planEffect, SESSION_CAP, type Aim, type Change, type Effect } from './effect.ts';
 import { focusReport, type Link } from './focus.ts';
 import type { LiftStatus } from './status.ts';
 import { addDays, daysBetween, fmt, hasWeight, plural, progressionLabel, progressionOf } from './logic.ts';
 
 export interface Area { id: string; title: string; /** 0–1 */ score: number; weight: number; summary: string; tips: string[] }
-export interface Rating { score: number; word: string; areas: Area[]; /** The most important things to change. */ first: string[] }
+export interface Rating { score: number; word: string; areas: Area[]; /** The most important things to change. */ first: string[]; aim: Aim; effect: Effect | null; /** Small changes with the biggest gain. */ changes: Change[] }
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const low = (s: string) => s.toLowerCase();
@@ -27,18 +28,31 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
   const items = training.flatMap((d) => d.items.map((i) => ({ i, ex: exercises.find((e) => e.id === i.exerciseId) }))).flatMap(({ i, ex }) => (ex ? [{ i, ex, role: roleOf(i, ex, b) }] : []));
   const live = items.filter((x) => x.role !== 'rehab');
 
-  // Purpose
-  const f = focusReport(b, exercises, links, lifts), met = f.goals.filter((g) => !g.issues.some((x) => !x.startsWith('dużo serii'))).length;
-  const issues = f.goals.flatMap((g) => g.issues.filter((x) => !x.startsWith('dużo serii') /* told by muscle below */).map((x) => `${g.direction}: ${x}`));
-  add('goal', 'Cel planu', 3, f.goals.length ? f.goals.reduce((n, g) => n + (g.ok || !g.issues.some((x) => !x.startsWith('dużo serii')) ? 1 : g.sets ? Math.max(0.2, 1 - 0.35 * g.issues.length) : 0), 0) / f.goals.length - (f.goals.length > 3 ? 0.3 : 0) : 0.3,
-    f.goals.length ? `${met} z ${f.goals.length} kierunków bez uwag` : 'nie wybrano, na czym się skupiasz', [...issues, ...f.hints]);
+  // What it gives for strength and for size
+  const aim = b.aim ?? 'both', effect = planEffect(b, exercises), changes = bestChanges(b, exercises, aim), ten = (n: number) => fmt(Math.round(n * 100) / 10);
+  if (effect) {
+    const weak = effect.directions.filter((d) => d.score < 0.75).sort((x, y) => x.score - y.score), thin = effect.muscles.filter((m) => m.score < 0.6).sort((x, y) => x.score - y.score);
+    const held = live.some((x) => effect.directions.some((d) => d.name === x.ex.direction) && (x.i.protocol.type === 'iso' || x.i.protocol.type === 'over'));
+    add('strength', 'Siła', aim === 'strength' ? 5 : aim === 'mass' ? 1 : 3, effect.strength - (held || aim === 'mass' ? 0 : 0.1), effect.directions.map((d) => `${d.name} ${ten(d.score)}`).join(', '), [
+      ...weak.map((d) => `${d.name}: ${one(d.dose)} ciężkiej serii i ${one(d.perWeek)} sesji na tydzień. ${d.perWeek < 1.9 ? 'Siła lubi częste powtarzanie, zrób to na 2 sesjach.' : 'Dołóż serie po 3–5 powtórzeń albo Iso10.'}`),
+      ...(held || aim === 'mass' ? [] : ['Brakuje pracy statycznej, a siła rośnie głównie w kącie, w którym trzymasz. Dodaj Iso10 albo Ch10 w pozycji ze stołu.']),
+    ]);
+    add('mass', 'Masa', aim === 'mass' ? 5 : aim === 'strength' ? 1 : 3, effect.mass, effect.muscles.map((m) => `${low(m.name)} ${ten(m.score)}`).join(', '), [
+      ...thin.map((m) => `${m.name}: liczy się ${one(m.dose)} serii na tydzień. Masa rośnie od liczby serii: celuj w 10 i więcej, 6–15 powtórzeń, blisko upadku.`),
+    ]);
+  }
 
-  // Volume
-  const w = MUSCLES.map((k) => ({ k, ...a.weeks[k] })), many = w.filter((x) => x.level === 'high'), few = w.filter((x) => x.priority && (x.level === 'low' || x.level === 'none'));
-  const sets = total(a.split) * week;
-  add('volume', 'Ilość pracy', 2, 1 - 0.25 * many.length - 0.3 * few.length, `${one(sets)} serii tygodniowo${many.length ? `, za dużo na: ${many.map((x) => low(x.k)).join(', ')}` : few.length ? `, za mało na: ${few.map((x) => low(x.k)).join(', ')}` : ', mięśnie dostają w sam raz'}`, [
+  // Purpose; the amount, order and frequency are judged above
+  const f = focusReport(b, exercises, links, lifts), own = (x: string) => !/serii|raz w cyklu|dalszej części/.test(x), met = f.goals.filter((g) => !g.issues.some(own)).length;
+  add('goal', 'Cel planu', 2, f.goals.length ? f.goals.reduce((n, g) => n + (!g.issues.some(own) ? 1 : g.sets ? 0.5 : 0), 0) / f.goals.length - (f.goals.length > 3 ? 0.3 : 0) : 0.3,
+    f.goals.length ? `${met} z ${f.goals.length} kierunków bez uwag` : 'nie wybrano, na czym się skupiasz', [...f.goals.flatMap((g) => g.issues.filter(own).map((x) => `${g.direction}: ${x}`)), ...f.hints]);
+
+  // Too much
+  const many = MUSCLES.map((k) => ({ k, ...a.weeks[k] })).filter((x) => x.level === 'high'), sets = total(a.split) * week;
+  const packed = training.flatMap((d) => MUSCLES.map((k) => ({ d, k, n: Object.values(volume(d.items, exercises).muscles[k] ?? {}).reduce((n, x) => n + x, 0) }))).filter((x) => x.n > SESSION_CAP);
+  add('volume', 'Czy nie za dużo', 2, 1 - many.reduce((n, x) => n + Math.min(0.5, 0.1 + x.sets / x.max - 1), 0) - 0.15 * packed.length, `${one(sets)} serii tygodniowo${many.length ? `, za dużo na: ${many.map((x) => low(x.k)).join(', ')}` : ', żaden mięsień nie jest przeciążony'}`, [
     ...many.map((x) => `${x.k}: ${fmt(x.sets)} serii tygodniowo, rozsądnie do ${x.max}. Zdejmij ok. ${plural(Math.ceil((x.sets - x.max) / week), 'serię', 'serie', 'serii')} w cyklu.`),
-    ...few.map((x) => `${x.k}: rozwijasz, a ma ${fmt(x.sets)} serii tygodniowo. Dołóż ok. ${plural(Math.ceil((x.min - x.sets) / week), 'serię', 'serie', 'serii')} w cyklu.`),
+    ...packed.map((x) => `Dzień ${x.d.n}: ${one(x.n)} serii na ${low(x.k)} w jednej sesji. Powyżej ok. ${SESSION_CAP} to głównie zmęczenie, rozłóż je na dwa dni.`),
   ]);
 
   // Recovery
@@ -58,14 +72,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
     ...uneven.map(([x, xs, y, ys, , tip]) => `${x[0].toUpperCase()}${x.slice(1)}: ${one(sum(xs))} serii tygodniowo, a ${y}: ${one(sum(ys))}. ${tip}.`),
   ]);
 
-  // Kind of work, judged on what is being developed
-  const grow = live.filter((x) => x.role === 'progress'), count = (ok: (x: (typeof live)[number]) => boolean) => grow.filter(ok).reduce((n, x) => n + x.i.protocol.sets, 0), all = count(() => true);
-  const heavy = all ? count((x) => styleOf(x.i) === 'strength') / all : 0, held = count((x) => x.i.protocol.type === 'iso' || x.i.protocol.type === 'over');
-  if (all) add('kind', 'Rodzaj pracy', 1, 1 - (heavy > 0.85 || heavy < 0.25 ? 0.4 : 0) - (held ? 0 : 0.3), `${Math.round(heavy * 100)}% serii na progres to siła${held ? `, ${plural(held, 'seria statyczna', 'serie statyczne', 'serii statycznych')} w cyklu` : ', bez pracy statycznej'}`, [
-    ...(heavy > 0.85 ? ['Prawie sama siła. Kilka serii po 8–12 powtórzeń da masę i odciąży ścięgna.'] : heavy < 0.25 ? ['Mało ciężkiej pracy. Dodaj serie po 3–5 powtórzeń albo Iso10, jeśli chcesz siły na stole.'] : []),
-    ...(held ? [] : ['Przy stole ręka głównie trzyma pozycję. Dodaj Iso10 albo Ch10 w jednym z rozwijanych kierunków.']),
-  ]);
-
+  const grow = live.filter((x) => x.role === 'progress');
   // Sessions
   const layout = training.flatMap((d) => {
     const v = volume(d.items, exercises), name = `Dzień ${d.n}`;
@@ -75,7 +82,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
       ...(v.minutes < 20 && training.length > 2 ? [`${name}: tylko ok. ${v.minutes} min, można go połączyć z innym.`] : []),
     ];
   });
-  const late = a.notes.filter((n) => /przenieś je na początek/.test(n.text)).map((n) => n.text);
+  const late = aim === 'mass' ? [] /* order matters for strength only */ : a.notes.filter((n) => /przenieś je na początek/.test(n.text)).map((n) => n.text);
   const times = training.map((d) => volume(d.items, exercises).minutes);
   add('session', 'Układ sesji', 1, 1 - 0.25 * (layout.length + late.length), `sesje po ${Math.min(...times) === Math.max(...times) ? times[0] : `${Math.min(...times)}–${Math.max(...times)}`} min`, [...late, ...layout]);
 
@@ -104,5 +111,5 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
   if (bare.length) areas.find((x) => x.id === 'volume')!.tips.push(`Zaznacz w Bazie mięśnie, bo teraz się nie liczą: ${bare.join(', ')}.`);
   const score = Math.round((areas.reduce((n, x) => n + x.score * x.weight, 0) / areas.reduce((n, x) => n + x.weight, 0)) * 100) / 10;
   const worst = areas.filter((x) => x.score < 0.95 && x.tips.length).sort((x, y) => (1 - y.score) * y.weight - (1 - x.score) * x.weight);
-  return { score, word: score >= 8.5 ? 'Bardzo dobry plan' : score >= 7 ? 'Dobry plan' : score >= 5 ? 'Plan do poprawy' : 'Słaby plan', areas, first: worst.slice(0, 3).map((x) => x.tips[0]) };
+  return { score, word: score >= 8.5 ? 'Bardzo dobry plan' : score >= 7 ? 'Dobry plan' : score >= 5 ? 'Plan do poprawy' : 'Słaby plan', areas, aim, effect, changes, first: worst.slice(0, 3).map((x) => x.tips[0]) };
 }

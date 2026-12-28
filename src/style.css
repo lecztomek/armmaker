@@ -270,6 +270,10 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .maxes .add { margin-top: auto; } .goalbar .track { height: 8px; }
 .spark[aria-pressed='true'] { background: var(--field); box-shadow: 0 0 0 8px var(--field); border-color: transparent; }
 
+/* Plan rating: strength and size apart */
+.aimpick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .aimpick button { min-height: 44px; border-radius: 12px; background: var(--field); border: 2px solid transparent; font-size: 15px; padding: 0 4px; } .aimpick button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.effect b { font-size: 18px; } .effect b small { display: inline; font-weight: 400; } .gains { text-align: right; } .gains small { white-space: nowrap; color: var(--ok); font-weight: 600; } .why li { overflow-wrap: anywhere; } .rating .why ul { padding-left: 20px; } .why a { color: var(--accent); }
+
 /* Computer: menu at the side, a 12-part grid with the same gap everywhere */
 @media (min-width: 900px) {
   body:has(.tabs) #root { padding-left: 92px; } .tabs { inset: 0 auto 0 0; width: 92px; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 14px 8px; border-top: 0; border-right: 1px solid var(--line); } .tabs button { flex: none; width: 100%; min-height: 66px; border-radius: 12px; font-size: 13px; } .tabs button:hover, .tabs [aria-current] { background: var(--field); }

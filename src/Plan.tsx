@@ -145,7 +145,7 @@ export function BlockEditor({ id }: { id: string }) {
       <Header title={b.name || 'Plan'} back="plan" />
       <section className="card"><PlanBrief block={b} exercises={s.exercises} /></section>
       <div className="overview">
-        <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} />
+        <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
         <section className="card">
           <Field label="Nazwa planu"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
           <div className="actions">

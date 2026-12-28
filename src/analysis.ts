@@ -34,12 +34,17 @@ export function musclesOf(ex: Pick<Exercise, 'id' | 'direction' | 'main' | 'seco
 
 export type Style = 'strength' | 'mass' | 'endurance';
 export const STYLE_NAME: Record<Style, string> = { strength: 'siła', mass: 'masa', endurance: 'wytrzymałość' };
+/** Reps of one set, the middle of a range; for MAX the goal or a guess. */
+export function repsOf(i: PlanItem): number {
+  const p = i.protocol;
+  return p.type === 'max' ? (i.progression?.kind !== 'reps' && i.progression?.goal) || 10 : p.repsMax ? ((p.reps ?? p.repsMax) + p.repsMax) / 2 : p.reps ?? 5;
+}
 /** By reps (≤5, 6–15, more) or by time under tension (≤12 s, ≤45 s, more). */
 export function styleOf(i: PlanItem): Style {
   const p = i.protocol;
   if (p.type === 'free') return 'endurance';
   if (p.type === 'iso' || p.type === 'over') return (p.secs ?? 10) <= 12 ? 'strength' : (p.secs ?? 10) <= 45 ? 'mass' : 'endurance';
-  const reps = p.type === 'max' ? (i.progression?.kind !== 'reps' && i.progression?.goal) || 10 : p.repsMax ? ((p.reps ?? p.repsMax) + p.repsMax) / 2 : p.reps ?? 5;
+  const reps = repsOf(i);
   return reps <= 5 ? 'strength' : reps <= 15 ? 'mass' : 'endurance';
 }
 
