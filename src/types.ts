@@ -71,6 +71,8 @@ export interface Block {
   pos: number;
   status: 'planned' | 'active' | 'done'; order: number;
   startedAt?: string | null; finishedAt?: string | null;
+  /** Reasons written next to changes of the running plan, by the key from changes.ts. */
+  why?: Record<string, string>;
 }
 
 export type Hand = 'P' | 'L' | 'B';

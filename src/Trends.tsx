@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ProgressChart } from './Chart.tsx';
 import { AHEAD, allSeries, at, phases, stagnation } from './forecast.ts';
 import { Builders, maxOutlook } from './Builders.tsx';
+import { planChanges } from './changes.ts';
 import { lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
 import { useStore } from './store.ts';
@@ -23,6 +24,7 @@ export function Trends({ pick }: { pick?: string }) {
   const ex = s.exercises.find((e) => e.id === series.exerciseId);
   const { usual: pace, e: found, f: forecasts, by } = maxOutlook(series, { series: every, all: lifts(s.workouts, s.exercises), plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') });
   const est = series.hands.map((h) => ({ h, e: found.find((x) => x.hand === h) ?? null }));
+  const marks = series.kind === 'work' ? planChanges(s.workouts, s.blocks, s.exercises).filter((c) => c.exerciseId === series.exerciseId && series.points.some((p) => p.date === c.date)).map((c) => ({ date: c.date, text: c.what.join(', ') })) : [];
   const goals = series.kind === 'max' ? ex?.goals ?? {} : {};
   const last = Object.fromEntries(series.hands.map((h) => [h, series.points.filter((p) => p.kg[h] != null).at(-1)?.kg[h]]));
   const gap = last.P && last.L ? last.P - last.L : null;
@@ -38,7 +40,7 @@ export function Trends({ pick }: { pick?: string }) {
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
           <optgroup label="Maksy">{group('max')}</optgroup><optgroup label="Ciężary robocze">{group('work')}</optgroup>
         </select>
-        <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} height={wide ? 380 : 250} />
+        <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} marks={marks} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
         {series.kind === 'max' && current && <Builders by={by} f={forecasts} now={now} />}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
+import { ChangesCard } from './ChangesCard.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
 import { Growth, PlanCards, RealityCard, TimeCard, useInsight, WeekChart } from './Insight.tsx';
@@ -16,7 +17,7 @@ export function Records({ tab = '' }: { tab?: string }) {
     <main className="broad">
       <Header title="Postęp" />
       <div className="chips tabs3" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={at === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
-      {at === '' && <div className="halfs"><StatusCard /><PlanCards results={results} /></div>}
+      {at === '' && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
       {at === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
       {at === 'serie' && <><WeekChart /><TimeCard /></>}
     </main>
@@ -53,6 +54,7 @@ export function BlockReport({ id }: { id: string }) {
         {a.extra > 0 && <div><span>Ćwiczenia spoza planu</span><b>{a.extra}</b></div>}
         {a.rest != null && <div><span>Średni odstęp między seriami<small>przerwa w planie {time(a.plannedRest!)}</small></span><b>{time(a.rest)}</b></div>}
       </div></RealityCard>}
+      <ChangesCard blockId={b.id} />
       </div></div>
     </main>
   );

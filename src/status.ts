@@ -94,7 +94,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   const easy = [...lazy].filter(([, v]) => v.length >= 2 && v.filter(Boolean).length * 2 > v.length).map(([k]) => k);
   if (easy.length) notes.push(`Serie na masę kończysz z dużym zapasem: ${easy.join(', ')}. Masa rośnie lepiej blisko upadku.`);
   const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);
-  if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń.`);
+  if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń. Zmień jedną rzecz naraz, a w „Zmianach w planie” zobaczysz, czy pomogło.`);
   const fading = lifts.filter((l) => l.role === 'maintain' && l.trend === 'down');
   if (fading.length) notes.push(`Na utrzymanie, ale ${plural(fading.length, 'spada', 'spadają', 'spada')}: ${fading.map((l) => l.name).join(', ')}. Na utrzymanie zwykle wystarcza raz w tygodniu, ale z niezmniejszonym ciężarem.`);
   return { verdict, lifts, notes, up, flat, down };
