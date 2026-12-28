@@ -44,7 +44,7 @@ export function lastTest(ws: Workout[], ex: Exercise, exercises: Exercise[]): La
 }
 
 /** Directions the plan develops: the max of each should be tested on some exercise, not always one from the plan. */
-function priorities(block: Block | undefined, exercises: Exercise[]): Set<string> {
+export function priorities(block: Block | undefined, exercises: Exercise[]): Set<string> {
   // Directions the block develops; a priority with no exercise in the block counts too.
   const roles = (block?.days ?? []).flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => {
     const ex = exercises.find((e) => e.id === i.exerciseId);
@@ -55,19 +55,24 @@ function priorities(block: Block | undefined, exercises: Exercise[]): Set<string
     ...exercises.map((e) => e.direction).filter((d) => isNamed(block, d) && !roles.some((r) => r.dir === d)),
   ]);
 }
-/** Developed directions in which nothing is marked as fit for a max test. */
-export const noTest = (ws: Workout[], block: Block | undefined, exercises: Exercise[]): string[] =>
-  [...priorities(block, exercises)].filter((d) => d && !exercises.some((e) => !e.archived && e.direction === d && isTestable(e, ws)));
-
+/** The exercises the plan tests its max on. */
+export const planTests = (block: Block | undefined, exercises: Exercise[]): Exercise[] => (block?.tests ?? []).flatMap((id) => exercises.find((e) => e.id === id && !e.archived) ?? []);
+/** What to set in a plan without tests: for each developed direction the exercise tested last, else one marked for tests. */
+export function guessTests(ws: Workout[], block: Block, exercises: Exercise[]): Exercise[] {
+  const last = (e: Exercise) => ws.filter((w) => w.kind === 'test' && w.status === 'done' && w.items.some((i) => i.exerciseId === e.id)).map((w) => w.date).sort().at(-1) ?? '';
+  return [...priorities(block, exercises)].flatMap((d) => exercises.filter((e) => !e.archived && e.direction === d && isTestable(e, ws)).sort((a, b) => last(b).localeCompare(last(a)))[0] ?? []);
+}
+/** Developed directions without a test in the plan. */
+export const uncovered = (block: Block, exercises: Exercise[]): string[] => { const dirs = planTests(block, exercises).map((e) => e.direction); return [...priorities(block, exercises)].filter((d) => d && !dirs.includes(d)); };
 export function testAdvice(ws: Workout[], block: Block | undefined, exercises: Exercise[], now: string): TestAdvice[] {
-  const priorityDirs = priorities(block, exercises), fit = exercises.filter((e) => !e.archived && isTestable(e, ws));
+  const priorityDirs = priorities(block, exercises), own = planTests(block, exercises), fit = own.length ? own : exercises.filter((e) => !e.archived && isTestable(e, ws));
   const tested = new Map<string, LastTest>();
   for (const e of fit) {
     const t = lastTest(ws, e, exercises);
     if (t) tested.set(e.id, t);
   }
   // A priority never tested: propose what the user marked for tests in that direction.
-  const untested = [...priorityDirs].filter((d) => !fit.some((e) => tested.has(e.id) && e.direction === d)).flatMap((d) => fit.find((e) => e.direction === d) ?? []);
+  const untested = own.length ? own.filter((e) => !tested.has(e.id)) : [...priorityDirs].filter((d) => !fit.some((e) => tested.has(e.id) && e.direction === d)).flatMap((d) => fit.find((e) => e.direction === d) ?? []);
 
   const trained = block ? blockWorkouts(ws, block) : [];
   const start = trained.at(-1)?.date ?? block?.startedAt ?? now;
@@ -75,12 +80,12 @@ export function testAdvice(ws: Workout[], block: Block | undefined, exercises: E
   const recovery = recoveryUntil(ws, now);
 
   const advise = (exercise: Exercise): TestAdvice => {
-    const last = tested.get(exercise.id), priority = priorityDirs.has(exercise.direction);
+    const last = tested.get(exercise.id), priority = own.length > 0 || priorityDirs.has(exercise.direction);
     const lastWork = ws.filter((w) => w.status === 'done' && w.kind !== 'test' && w.date <= now && (w.kind === 'sparring' || w.items.some((i) =>
       !i.skipped && i.sets.some((s) => s.done) && exercises.find((e) => e.id === i.exerciseId)?.direction === exercise.direction))).sort(newestFirst)[0]; // a sparring tires every direction
     const rested = max(now, ...(lastWork ? [addDays(lastWork.date, DAYS_FRESH)] : []), ...(recovery ? [addDays(recovery, 1)] : []));
     const make = (level: TestAdvice['level'], reason: string, from = rested): TestAdvice => ({ exercise, priority, level, reason, from, last });
-    if (!last) return make('due', 'Priorytet planu bez żadnego maksa: potrzebny punkt startowy');
+    if (!last) return make('due', own.length ? 'Test tego planu, a nie ma jeszcze maksa: potrzebny punkt startowy' : 'Priorytet planu bez żadnego maksa: potrzebny punkt startowy');
     const age = daysBetween(last.date, now), gain = `ciężary robocze wzrosły o ${Math.round(last.growth * 100)}% od testu`;
     if (!block) return age >= REGULAR_GAP ? make('optional', `Ostatni test ${age} dni temu`) : make('later', 'Kontrolnie', addDays(last.date, REGULAR_GAP));
     if (priority) {

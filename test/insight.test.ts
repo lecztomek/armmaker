@@ -87,3 +87,15 @@ test('trainings in another place move the max of the same exercise', () => {
   assert.equal(e.same, true);
   assert.ok(e.y > 60, String(e.y));
 });
+test('the lifts a plan is measured by decide about it, also from outside the plan', () => {
+  const list = [...exercises, { ...ex('row', 'Plecy') }], rate = (tests: string[], more: Workout[] = []) => { const all = [...ws, ...more]; return planResults(all, [{ ...plan, tests }], list, ph, lifts(all, list), allSeries(all, list), now)[0]; };
+  const max = (id: string, date: string, kg: number) => maxWorkout(list.find((e) => e.id === id)!, date, 'Dom', { P: kg, L: kg });
+  const row = rate(['row'], [max('row', '2026-10-01', 80), max('row', '2026-10-27', 84)]);
+  assert.deepEqual([row.measures[0].tested, Math.round(row.gain! * 10) / 10, row.measures[0].hands[0]], [true, 5, { hand: 'P', was: 80, is: 84 }]);
+  const guess = rate(['curl'], [max('curl', '2026-10-05', 60)]);
+  assert.equal(guess.measures[0].tested, false);
+  assert.ok(guess.gain! > 3);
+  const still = rate(['row'], [max('row', '2026-10-01', 80)]);
+  assert.deepEqual([still.measures[0].pct, still.gain, still.grade], [null, null, 'wait'], 'an old max and no work for it tell nothing');
+  assert.ok(rate(['curl']).measures[0].pct! > 5, 'never tested: its working sets');
+});

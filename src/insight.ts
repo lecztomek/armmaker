@@ -133,7 +133,33 @@ export function reality(b: Block, ws: Workout[], exercises: Exercise[], phase: P
 }
 
 export type Grade = 'good' | 'mixed' | 'stuck' | 'down' | 'wait';
-export interface PlanResult { block: Block; phase: Phase; weeks: number; split: Split; real: Reality; grade: Grade; text: string;
+/** How one of the lifts that the plan is measured by has moved since the plan started. */
+export interface Measure { exerciseId: string; name: string; hands: { hand: Hand; was: number; is: number }[]; /** Percent; null: nothing to compare yet. */ pct: number | null; /** By a test done during the plan, not only by an estimate. */ tested: boolean }
+export function measures(b: Block, exercises: Exercise[], from: string, to: string, series: Series[], all: Lift[], now: string): Measure[] {
+  return (b.tests ?? []).flatMap((id): Measure[] => {
+    const ex = exercises.find((e) => e.id === id && !e.archived);
+    if (!ex) return [];
+    const none: Measure = { exerciseId: id, name: ex.name, hands: [], pct: null, tested: false }, mean = (v: number[]) => (v.length ? v.reduce((a, x) => a + x, 0) / v.length : null);
+    const late = [addDays(to, 14), now].sort()[0], s = series.filter((x) => x.kind === 'max' && x.exerciseId === id && x.points.some((p) => p.date <= late)).sort((a, z) => z.points.at(-1)!.date.localeCompare(a.points.at(-1)!.date))[0];
+    if (!s) {
+      // Never tested: at least its own working sets, as a percent only.
+      const own = all.filter((l) => l.key.split('|')[0] === id).map((l) => l.points.filter((p) => p.date >= from && p.date <= to)).filter((p) => p.length >= 3);
+      return [{ ...none, pct: mean(own.map((p) => { const k = Math.min(2, Math.floor(p.length / 2)); return (Math.max(...p.slice(-k).map((x) => x.score)) / Math.max(...p.slice(0, k).map((x) => x.score)) - 1) * 100; })) }];
+    }
+    let guessed = false;
+    const level = (hand: Hand, day: string): number | null => {
+      const cut = { ...s, points: s.points.filter((p) => p.date <= day) }, last = cut.points.filter((p) => p.kg[hand]).at(-1);
+      if (!last) return null;
+      const e = estimateMax(cut, hand, all.map((l) => ({ ...l, points: l.points.filter((p) => p.date <= day) })), day);
+      if (e) guessed = true;
+      return e?.y ?? last.kg[hand]!;
+    };
+    const tests = s.points.map((p) => p.date), first = tests.find((d) => d >= from && d <= addDays(from, 14)) ?? (tests[0] <= from ? from : tests[0]), after = tests.filter((d) => d > first && d <= late), end = [to, after.at(-1) ?? to].sort()[1];
+    const hands = s.hands.flatMap((hand) => { const was = level(hand, first), is = level(hand, end); return was && is ? [{ hand, was, is }] : []; });
+    return [{ ...none, hands, pct: end > first && (after.length || guessed) ? mean(hands.map((h) => (h.is / h.was - 1) * 100)) : null, tested: after.length > 0 }];
+  });
+}
+export interface PlanResult { /** The lifts the plan is measured by; when they are set, they alone decide about `gain`. */ measures: Measure[];  block: Block; phase: Phase; weeks: number; split: Split; real: Reality; grade: Grade; text: string;
   /** Average change of strength in the directions the plan develops, over the plan. */ gain: number | null; gains: { direction: string; pct: number; focus: boolean }[] }
 /** Did the plan work: growth of what it was meant to develop, read together with how much of it was done. */
 export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[], plan: Phase[], all: Lift[], series: Series[], now: string): PlanResult[] {
@@ -152,15 +178,15 @@ export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[
       if (was && is && is.date > addDays(phase.from, 14)) add(s.direction, was.kg[h]!, is.kg[h]!);
     }
     const gains = [...by].map(([direction, v]) => ({ direction, pct: v.reduce((a, b) => a + b, 0) / v.length, focus: ['progress', 'size'].includes(phase.focus(direction)) })).sort((a, b) => Number(b.focus) - Number(a.focus) || b.pct - a.pct);
-    const main = gains.filter((g) => g.focus), gain = main.length ? main.reduce((n, g) => n + g.pct, 0) / main.length : null;
+    const main = gains.filter((g) => g.focus), own = measures(block, exercises, phase.from, real.to, series, all, now), known = own.flatMap((m) => m.pct ?? []), gain = own.length ? (known.length ? known.reduce((n, x) => n + x, 0) / known.length : null) : main.length ? main.reduce((n, g) => n + g.pct, 0) / main.length : null;
     const kept = Math.min(1, real.trainings.done / real.trainings.planned) * (real.sets.planned ? real.sets.done / real.sets.planned : 1);
-    const [grade, text]: [Grade, string] = gain == null || weeks < 2 ? ['wait', 'Za wcześnie na ocenę: potrzeba co najmniej 2 tygodni i 3 sesji ćwiczenia, które plan rozwija.']
+    const [grade, text]: [Grade, string] = gain == null || weeks < 2 ? ['wait', own.length ? 'Za wcześnie na ocenę: potrzeba co najmniej 2 tygodni i maksa w ćwiczeniach testujących.' : 'Za wcześnie na ocenę: potrzeba co najmniej 2 tygodni i 3 sesji ćwiczenia, które plan rozwija.']
       : gain <= -2 ? ['down', kept < 0.7 ? 'Siła spada, ale zrobiona jest tylko część planu. Najpierw regularność.' : 'Siła spada mimo trzymania się planu. Zmniejsz objętość albo weź lżejszy tydzień.']
         // About 5% in 8 weeks is a decent pace; half of it is still something.
         : (gain / Math.min(weeks, 12)) * 8 >= 2.5 ? ['good', kept < 0.7 ? 'Działa, choć zrobiona jest tylko część planu.' : 'Plan działa: rośnie to, co miało rosnąć.']
           : gain >= 1 ? ['mixed', kept < 0.7 ? 'Rośnie powoli. Więcej wykonanych treningów powinno pomóc.' : 'Rośnie powoli mimo trzymania się planu.']
             : ['stuck', kept < 0.7 ? 'Stoi, ale zrobiona jest tylko część planu. Trudno winić sam plan.' : 'Stoi mimo trzymania się planu. W następnym zmień zakres powtórzeń albo dobór ćwiczeń.'];
-    return [{ block, phase, weeks, split: real.split.done, real, grade, text, gain, gains }];
+    return [{ measures: own, block, phase, weeks, split: real.split.done, real, grade, text, gain, gains }];
   }).sort((a, b) => b.phase.from.localeCompare(a.phase.from));
 }
 

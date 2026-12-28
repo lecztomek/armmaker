@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { Exercise, PerHand, Workout } from './types.ts';
 import { Thumb } from './Dir.tsx';
-import { noTest, testAdvice, type TestAdvice } from './advice.ts';
-import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
+import { planTests, testAdvice, type TestAdvice } from './advice.ts';
+import { fmt, fmtDate, handsOf, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { confirmed } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { MaxesChart } from './MaxesChart.tsx';
 import { EstimateWhy } from './Goals.tsx';
+import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
@@ -94,9 +95,10 @@ function MaxForm({ ex, entry, onClose }: { ex: Exercise; entry?: MaxEntry; onClo
 function TestPlan() {
   const s = useStore();
   const now = today();
-  const all = testAdvice(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises, now);
-  const [pick, setPick] = useState<string | null>(null), missing = noTest(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises);
-  if (!all.length && !missing.length) return null;
+  const block = s.blocks.find((b) => b.status === 'active'), all = testAdvice(s.workouts, block, s.exercises, now), unset = block && !planTests(block, s.exercises).length;
+  // Stays after the first one is picked, so that the rest can be picked too.
+  const [setting] = useState(!!unset), asking = block && (unset || setting);
+  if (!all.length && !asking) return null;
   const current = all.filter((a) => a.level !== 'later'), later = all.filter((a) => a.level === 'later');
   const ready = current.filter((a) => a.from <= now);
   const goal = (a: TestAdvice) => a.last?.targets.map((t) => `${t.hand === 'B' ? '' : `${t.hand} `}${fmt(t.last)} → ${fmt(t.target)} kg`).join(' · ');
@@ -104,20 +106,8 @@ function TestPlan() {
   const start = (ready.some((a) => a.level === 'due') ? ready.filter((a) => a.level === 'due') : ready).slice(0, 3);
   return (
     <>
-      {(current.length > 0 || missing.length > 0) && <h2 className="section">Kiedy testować maks</h2>}
-      {missing.length > 0 && (
-        <section className="card">
-          <b>Na czym testujesz maks?</b>
-          <p className="muted">Plan rozwija te kierunki, a żadne ćwiczenie nie jest oznaczone do testu. Może być inne niż w treningu.</p>
-          <div className="chips">{missing.map((d) => <button type="button" key={d} onClick={() => setPick(d)}>{d}</button>)}</div>
-        </section>
-      )}
-      {pick && (
-        <Sheet title={`Test maksa: ${pick}`} onClose={() => setPick(null)}>
-          {s.exercises.filter((e) => !e.archived && e.direction === pick && isWeighted(e)).map((e) => <button type="button" key={e.id} className="row" onClick={() => { save('exercises', { ...e, testable: true }); setPick(null); }}><span><b>{e.name}</b></span></button>)}
-          <button type="button" className="ghost wide" onClick={() => { setPick(null); go('cwiczenia'); }}>Innego ćwiczenia: dodaj w Bazie</button>
-        </Sheet>
-      )}
+      {asking && <TestsCard block={block} />}
+      {current.length > 0 && <h2 className="section">Kiedy testować maks</h2>}
       {current.map((a) => (
         <section key={a.exercise.id} className={`card advice ${a.level}`}>
           <span className="blockline"><b>{a.exercise.name}</b><span>{a.level === 'due' ? 'zalecany' : 'opcjonalny'}</span></span>
@@ -127,7 +117,7 @@ function TestPlan() {
         </section>
       ))}
       {start.length > 0 && <button type="button" className="primary wide" onClick={() => beginTest(start.map((a) => a.exercise))}>Zacznij test ({start.length})</button>}
-      {!current.length && !missing.length && !later.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
+      {!current.length && !asking && !later.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
       {later.length > 0 && (
         <section className="card facts">
           <h2>Następne testy</h2>

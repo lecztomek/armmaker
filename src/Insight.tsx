@@ -2,7 +2,7 @@ import { hours, timeSpent } from './review.ts';
 import { useState, type ReactNode } from 'react';
 import { STYLE_NAME, total, type Split, type Style } from './analysis.ts';
 import { allSeries, phases, type Phase, type Series } from './forecast.ts';
-import { drift, lifts, planResults, weekly, type PlanResult, type Reality } from './insight.ts';
+import { drift, lifts, planResults, weekly, type Measure, type PlanResult, type Reality } from './insight.ts';
 import { addDays, daysBetween, fmt, fmtDate, plural, today } from './logic.ts';
 import { VERDICT } from './status.ts';
 import { useStore } from './store.ts';
@@ -169,14 +169,19 @@ export function RealityCard({ r, title, children }: { r: Reality; title: string;
 }
 
 /** Plans side by side: growth, the kind of work and how much of it was done. */
+/** The lifts the plan is measured by: from its start until now. */
+export function Measures({ list }: { list: Measure[] }) {
+  return list.length > 0 && <div className="lines">{list.map((m) => <div key={m.exerciseId}><span>{m.name}<small>{m.hands.length ? `${m.hands.map((h) => `${h.hand === 'B' ? '' : `${h.hand} `}${m.pct == null ? one(h.is) : `${one(h.was)} → ${one(h.is)}`}`).join(' · ')} kg` : 'jeszcze bez maksa'}{m.pct != null && (m.tested ? ' · potwierdzone testem' : ' · szacunek z treningów')}{m.pct == null && m.hands.length > 0 && ' · czeka na treningi albo test'}</small></span><b className={m.pct == null ? 'muted' : dir(m.pct)}>{m.pct == null ? '–' : signed(m.pct)}</b></div>)}</div>;
+}
 export function PlanCards({ results }: { results: PlanResult[] }) {
   if (!results.length) return <p className="empty">Ocena planu pojawi się po pierwszych treningach.</p>;
   const top = Math.max(5, ...results.flatMap((r) => r.gains.map((g) => Math.abs(g.pct))));
   return <div className="column">{results.map((r) => (
     <section key={r.block.id} className="card planres">
       <span className="blockline"><b>{r.block.name}</b><span>{r.block.status === 'active' ? 'trwa' : fmtDate(r.real.to)}</span></span>
-      <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${signed(r.gain)} w priorytetach`}</b><small>{r.text}</small></span></div>
-      {r.gains.length > 0 && <div className="gaps">{r.gains.map((g) => <div key={g.direction}><span>{g.direction}{g.focus && ' ★'}</span><div className="track mid"><i className={dir(g.pct)} style={{ width: `${(Math.abs(g.pct) / top) * 50}%`, [g.pct < 0 ? 'right' : 'left']: '50%' }} /></div><b>{signed(g.pct)}</b></div>)}</div>}
+      <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${signed(r.gain)} ${r.measures.length ? 'w ćwiczeniach testujących' : 'w priorytetach'}`}</b><small>{r.text}</small></span></div>
+      <Measures list={r.measures} />
+      {r.gains.length > 0 && <div className="gaps">{r.measures.length > 0 && <h3>Kierunki, z serii i maksów</h3>}{r.gains.map((g) => <div key={g.direction}><span>{g.direction}{g.focus && ' ★'}</span><div className="track mid"><i className={dir(g.pct)} style={{ width: `${(Math.abs(g.pct) / top) * 50}%`, [g.pct < 0 ? 'right' : 'left']: '50%' }} /></div><b>{signed(g.pct)}</b></div>)}</div>}
       <p className="muted">{Math.round(r.weeks)} tyg. · {plural(r.real.trainings.done, 'trening', 'treningi', 'treningów')} z {r.real.trainings.planned} · {Math.round(total(r.split) / r.weeks)} serii na tydzień</p>
       {total(r.split) > 0 && <><SplitBar split={r.split} /><StyleLegend /></>}
       <button type="button" className="ghost" onClick={() => go(`raport/${r.block.id}`)}>Pełny raport</button>

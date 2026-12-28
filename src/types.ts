@@ -66,6 +66,8 @@ export interface Block {
   id: string; name: string; priorities: string;
   /** What the plan is for; missing: both. Strength and size are judged by different rules, see effect.ts. */
   aim?: 'strength' | 'mass' | 'both';
+  /** Exercises whose max shows what the plan gives; they need not be in it. */
+  tests?: string[];
   days: Day[];
   /** Index of the next day in the cycle. */
   pos: number;

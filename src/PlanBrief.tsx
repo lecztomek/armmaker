@@ -1,6 +1,7 @@
 import type { Block, Exercise } from './types.ts';
 import { DirIcon } from './Dir.tsx';
 import { character, roleOf, STYLE_NAME, total, volume, type Style } from './analysis.ts';
+import { planTests } from './advice.ts';
 import { chosen } from './focus.ts';
 import { fmt } from './logic.ts';
 import { SplitBar } from './PlanTable.tsx';
@@ -10,7 +11,7 @@ const one = (n: number) => fmt(Math.round(n * 10) / 10);
 
 /** What a plan is about, without reading it: directions, strength or mass, how much and on which days. */
 export function PlanBrief({ block, exercises, noScore }: { block: Block; exercises: Exercise[]; noScore?: boolean }) {
-  const score = useRating(block)?.score, week = 7 / Math.max(1, block.days.length), focus = chosen(block);
+  const score = useRating(block)?.score, week = 7 / Math.max(1, block.days.length), focus = chosen(block), tests = planTests(block, exercises);
   const days = block.days.map((d) => (d.rest ? [] : d.items)), items = days.flat(), v = volume(items, exercises), sum = total(v.split);
   if (!sum) return <p className="muted">Pusty plan. Dodaj dni i ćwiczenia, a zobaczysz tu, na czym się skupia.</p>;
   const direction = (id: string) => exercises.find((e) => e.id === id)?.direction ?? 'Inne';
@@ -24,6 +25,7 @@ export function PlanBrief({ block, exercises, noScore }: { block: Block; exercis
         <h3>Kierunki, serie na tydzień</h3>
         <div className="briefbars">{bars.map(([d, n]) => <div key={d} className={focus.includes(d) ? 'chosen' : ''}><DirIcon d={d} small /><span>{d}</span><span className="track"><i style={{ width: `${(n / top) * 100}%` }} /></span><b>{one(n)}</b></div>)}</div>
         <small>{focus.length ? 'Różowe: na tym skupia się plan.' : 'Nie wybrano, na czym skupia się plan.'}</small>
+        {(tests.length > 0 || block.status !== 'done') && <small className={tests.length ? '' : 'warn'}>{tests.length ? `Testy: ${tests.map((e) => e.name).join(', ')}` : 'Testy: nie wybrano, na czym sprawdzasz maksa.'}</small>}
       </div>
       <div className="briefcol">
         <h3>Rodzaj pracy: {kind}</h3>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyse, character, methodsOf, effective, muscleDays, musclesOf, around, freshOf, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
 import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
-import { decodePlan, encodePlan } from '../src/share.ts';
+import { decodePlan, encodePlan, mergePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
 
 const { block, exercises } = starterPlan(0);
@@ -110,4 +110,10 @@ test('one set counts for strength and for size', () => {
   assert.deepEqual(of({ reps: 10 }), { strong: 1.5, big: 3 });
   assert.deepEqual(of({ reps: 2 }), { strong: 3, big: 1.5 });
   assert.deepEqual(of({ type: 'iso', secs: 10 }), { strong: 3, big: 1 });
+});
+test('tests of a plan travel in the link and become the receiver\'s own exercises', async () => {
+  const outside = { ...exercises[0], id: 'outside', name: 'Tylko test' }, got = (await decodePlan(await encodePlan({ ...block, tests: ['outside', block.days.find((d) => d.items.length)!.items[0].exerciseId] }, [...exercises, outside])))!;
+  assert.equal(got.block.tests!.length, 2);
+  assert.equal(got.exercises.find((e) => e.id === got.block.tests![0])!.name, 'Tylko test');
+  assert.equal(mergePlan(got, [{ ...outside, id: 'mine' }], 1).block.tests![0], 'mine');
 });

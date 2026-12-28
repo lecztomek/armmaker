@@ -1,3 +1,4 @@
+import { planTests } from './advice.ts';
 import { joinedNext, linkNext, nextInSuperset, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
@@ -192,10 +193,10 @@ const muscleLine = (e: Exercise) => {
   const { main, secondary } = musclesOf(e);
   return [main.join(', ') || e.direction, secondary.length && `pobocznie: ${secondary.join(', ').toLowerCase()}`].filter(Boolean).join(' · ');
 };
-export function ExercisePicker({ onPick, onClose, tests, near }: { /** What an exercise would overlap with in the plan. */ near?: (e: Exercise) => { level: string; text: string }; onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
+export function ExercisePicker({ onPick, onClose, tests, near, find = '' }: { /** Searched for at the start, e.g. a direction. */ find?: string; /** What an exercise would overlap with in the plan. */ near?: (e: Exercise) => { level: string; text: string }; onPick: (e: Exercise) => void; onClose: () => void; /** For a max: exercises fit for tests come first, the rest on demand. */ tests?: boolean }) {
   const { exercises, workouts } = useStore(), fit = exercises.some((e) => !e.archived && isTestable(e, workouts));
   const [every, setEvery] = useState(!tests || !fit);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(find);
   const [creating, setCreating] = useState(false);
   if (creating) return <ExerciseEditor initial={{ name: q }} onClose={() => setCreating(false)} onSaved={onPick} />;
   const list = exercises.filter((e) => !e.archived && (every || !!q || isTestable(e, workouts)) && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()));
@@ -360,6 +361,10 @@ function Session({ w }: { w: Workout }) {
           onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={(hand) => setHold({ id: i.id, hand })}
           turn={supersetOf(w.items, i.id).map((x) => x.id)} joined={joinedNext(w.items, i.id)} />
       ))}
+      {running && isTest(w) && (() => {
+        const left = planTests(s.blocks.find((b) => b.id === w.blockId), s.exercises).filter((e) => !w.items.some((i) => i.exerciseId === e.id));
+        return left.length > 0 && <section className="card"><b>Testy tego planu</b><div className="chips">{left.map((e) => <button type="button" key={e.id} onClick={() => pick(e)}>+ {e.name}</button>)}</div><small className="muted">Najwyżej 3 maksy jednego dnia, następne wyjdą zaniżone.</small></section>;
+      })()}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
       {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
       <button type="button" className="danger" onClick={drop}>{isTest(w) ? 'Usuń test' : 'Usuń trening'}</button>

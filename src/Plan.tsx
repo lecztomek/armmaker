@@ -6,6 +6,7 @@ import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, useWide } from './ui.tsx';
 import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
+import { TestsCard } from './TestsCard.tsx';
 import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
@@ -167,6 +168,7 @@ export function BlockEditor({ id }: { id: string }) {
       <RatingCard block={b} />
       <section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section>
       <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
+      <TestsCard block={b} />
       {!wide && <div className="actions">{actions}</div>}
       <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />
       <MuscleMap block={b} exercises={s.exercises} />
