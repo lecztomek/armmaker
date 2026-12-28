@@ -36,3 +36,11 @@ test('a goal with a deadline has a chance: an easy one bigger than a hard one, n
   const c = (P: number) => { const e = withGoals(ex, { P }, now, { P: 40 }); return view({ ...e, goalInfo: { ...e.goalInfo, by: '2027-02-20' } }, s(40, 43, 45))!.hands[0].chance!; };
   assert.ok(c(45.5) > c(48) && c(48) > c(60) && c(60) === 0.05 && c(45.5) <= 0.95, `${c(45.5)} ${c(48)} ${c(60)}`);
 });
+
+test('training moves the goal between tests, but only a test reaches it', () => {
+  const s = { key: 'k', exerciseId: 'x', name: 'x', detail: '', direction: '', kind: 'max' as const, hands: ['P' as const], points: [{ date: '2026-10-01', kg: { P: 40 } }] };
+  const e = { id: 'x', name: 'x', direction: '', description: '', perLocation: false, twoHanded: false, step: 0.5, goals: { P: 50 }, goalInfo: { start: { P: 40 } } };
+  const h = goalView(e, s, [], [{ hand: 'P', y: 45 }])!.hands[0];
+  assert.deepEqual([h.part, h.today, h.todayPart, h.reached], [0, 45, 0.5, null]);
+  assert.equal(goalView(e, s, [], [{ hand: 'P', y: 52 }])!.state === 'reached', false);
+});

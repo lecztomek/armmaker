@@ -3,7 +3,7 @@ import { at, type Forecast, type Series } from './forecast.ts';
 import { addDays, daysBetween } from './logic.ts';
 
 export type GoalState = 'reached' | 'onTrack' | 'late' | 'open' | 'noMax';
-export interface HandGoal { hand: Hand; goal: number; start: number | null; last: number | null; /** Part of the way from the start to the goal, 0–1. */ part: number; reached: string | null; hit: string | null; /** Forecast on the deadline. */ byThen: number | null; /** Chance, 0–1, that a test on the deadline reaches the goal. */ chance: number | null }
+export interface HandGoal { hand: Hand; goal: number; start: number | null; last: number | null; /** What the trainings since the last test say it is today. */ today: number | null; todayPart: number; /** Part of the way from the start to the goal, 0–1. */ part: number; reached: string | null; hit: string | null; /** Forecast on the deadline. */ byThen: number | null; /** Chance, 0–1, that a test on the deadline reaches the goal. */ chance: number | null }
 export interface GoalView { exercise: Exercise; series: Series | null; hands: HandGoal[]; state: GoalState; by: string | null; part: number }
 
 /** Stores a goal and, the first time, where it started from. An emptied goal forgets its start. */
@@ -24,14 +24,15 @@ function chanceOf(p: ReturnType<typeof at>, goal: number): number | null {
   const z = (p.mid - goal) / ((p.hi - p.lo) / 2);
   return Math.min(0.95, Math.max(0.05, Math.round(20 / (1 + Math.exp(-1.7 * z))) / 20));
 }
-export function goalView(ex: Exercise, series: Series | null, forecasts: Forecast[]): GoalView | null {
+export function goalView(ex: Exercise, series: Series | null, forecasts: Forecast[], ests: { hand: Hand; y: number }[] = []): GoalView | null {
   const info = ex.goalInfo, by = info?.by ?? null;
   const hands = (Object.keys(ex.goals ?? {}) as Hand[]).filter((h) => ex.goals![h]).sort((a) => (a === 'P' ? -1 : 1)).map((hand): HandGoal => {
     const goal = ex.goals![hand]!, pts = series?.points.filter((p) => p.kg[hand] != null) ?? [], last = pts.at(-1)?.kg[hand] ?? null;
     const start = info?.start?.[hand] ?? pts[0]?.kg[hand] ?? null, best = pts.length ? Math.max(...pts.map((p) => p.kg[hand]!)) : 0;
     const reached = pts.find((p) => p.kg[hand]! >= goal)?.date ?? null, f = forecasts.find((x) => x.hand === hand);
-    return { hand, goal, start, last, reached, part: reached ? 1 : start == null ? 0 : goal <= start ? 1 : Math.max(0, Math.min(1, (best - start) / (goal - start))),
-      hit: reached ?? f?.points.find((p) => p.mid >= goal)?.date ?? null, byThen: by && f ? at(f, by)?.mid ?? null : null, chance: reached || !by || !f ? null : chanceOf(at(f, by), goal) };
+    const way = (kg: number) => (start == null ? 0 : goal <= start ? 1 : Math.max(0, Math.min(1, (kg - start) / (goal - start)))), e = reached ? undefined : ests.find((x) => x.hand === hand)?.y;
+    return { hand, goal, start, last, reached, part: reached ? 1 : way(best), today: e == null ? null : Math.round(e * 10) / 10, todayPart: e == null ? 0 : way(e),
+      hit: reached ?? f?.points.find((p) => p.date >= (f.from ?? '') && p.mid >= goal)?.date ?? null, byThen: by && f ? at(f, by)?.mid ?? null : null, chance: reached || !by || !f ? null : chanceOf(at(f, by), goal) };
   });
   if (!hands.length) return null;
   const state: GoalState = hands.every((h) => h.reached) ? 'reached' : hands.some((h) => h.last == null) ? 'noMax' : !by ? 'open' : hands.every((h) => h.hit && h.hit <= by) ? 'onTrack' : 'late';

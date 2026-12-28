@@ -75,12 +75,12 @@ export function Stepper({ value, onChange, step, label, placeholder, from, class
 }
 
 /** Progress as a circle; a second, inner circle for the other hand. */
-export function Ring({ parts, label, children }: { parts: { part: number; cls?: string }[]; label: string; children: ReactNode }) {
+export function Ring({ parts, label, children }: { parts: { part: number; /** Estimated part, drawn paler. */ soft?: number; cls?: string }[]; label: string; children: ReactNode }) {
   return (
     <div className="ring" role="img" aria-label={label}>
-      <svg viewBox="0 0 100 100">{parts.map(({ part, cls = '' }, i) => {
+      <svg viewBox="0 0 100 100">{parts.map(({ part, soft = 0, cls = '' }, i) => {
         const r = 44 - i * 11, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, part));
-        return <g key={i} className={cls}><circle cx="50" cy="50" r={r} />{v > 0 && <circle cx="50" cy="50" r={r} className="v" strokeDasharray={`${Math.max(0.02, v) * c} ${c}`} transform="rotate(-90 50 50)" />}</g>;
+        return <g key={i} className={cls}><circle cx="50" cy="50" r={r} />{soft > v && <circle cx="50" cy="50" r={r} className="v soft" strokeDasharray={`${Math.min(1, soft) * c} ${c}`} transform="rotate(-90 50 50)" />}{v > 0 && <circle cx="50" cy="50" r={r} className="v" strokeDasharray={`${Math.max(0.02, v) * c} ${c}`} transform="rotate(-90 50 50)" />}</g>;
       })}</svg>
       <span>{children}</span>
     </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ProgressChart } from './Chart.tsx';
 import { AHEAD, allSeries, at, forecast, ownSlope, phases, stagnation, type Forecast } from './forecast.ts';
-import { estimateMax, lifts } from './insight.ts';
+import { estimateTrack, lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
 import { useStore } from './store.ts';
 import { go, useWide } from './ui.tsx';
@@ -20,7 +20,7 @@ export function Trends({ pick }: { pick?: string }) {
   if (!list.length) return null;
   const series = list.find((x) => x.key === key) ?? [...list].sort((a, b) => b.points.length - a.points.length)[0];
   const ex = s.exercises.find((e) => e.id === series.exerciseId);
-  const pace = ownSlope(every, series, plan), work = lifts(s.workouts, s.exercises), est = series.hands.map((h) => ({ h, e: estimateMax(series, h, work, now) }));
+  const pace = ownSlope(every, series, plan), work = lifts(s.workouts, s.exercises), est = series.hands.map((h) => ({ h, e: estimateTrack(series, h, work, now) }));
   const forecasts = series.hands.flatMap((h, i): Forecast | Forecast[] => forecast(series, h, plan, now, est[i].e, pace) ?? []);
   const goals = series.kind === 'max' ? ex?.goals ?? {} : {};
   const last = Object.fromEntries(series.hands.map((h) => [h, series.points.filter((p) => p.kg[h] != null).at(-1)?.kg[h]]));
@@ -39,7 +39,7 @@ export function Trends({ pick }: { pick?: string }) {
         </select>
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
-        {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń tego samego kierunku od ostatniego testu, liczonych za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
+        {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
         {forecasts.length > 0 && (
           <div className="facts">
             <h3>Prognoza</h3>

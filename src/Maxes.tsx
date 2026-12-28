@@ -5,6 +5,7 @@ import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { useInsight } from './Insight.tsx';
 import { MaxesChart } from './MaxesChart.tsx';
+import { EstimateWhy } from './Goals.tsx';
 import { estimateMax } from './insight.ts';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
@@ -45,7 +46,7 @@ export function Maxes() {
             })}</div>
             {own && (() => {
               const est = own.hands.flatMap((h) => { const e = estimateMax(own, h, all, now); return e ? [{ h, e }] : []; });
-              return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z innych ćwiczeń tego kierunku, ich przyrost liczę za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div></div>;
+              return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z ćwiczeń na te same mięśnie, ich przyrost liczę najwyżej za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div><EstimateWhy e={{ ...est[0].e, hand: est[0].h }} /></div>;
             })()}
             {Math.abs(gap) >= 0.1 && <small className="muted">{gap > 0 ? 'Prawa' : 'Lewa'} mocniejsza o {fmt(Math.abs(gap))} kg ({Math.round((Math.abs(gap) / Math.max(both.P!, both.L!)) * 100)}%)</small>}
             {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}

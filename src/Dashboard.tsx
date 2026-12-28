@@ -100,8 +100,8 @@ export function Dashboard() {
       <section className="card">
         <Head title="Cele" to="cele" />
         {goals.length > 0 ? <div className="rings">{goals.slice(0, 4).map((g) => (
-          <div key={g.exercise.id}><Ring parts={g.hands.map((h) => ({ part: h.part, cls: h.hand }))} label={g.hands.map((h) => `${tag(h.hand)}${Math.round(h.part * 100)}%`).join(', ')}><b>{Math.round(g.part * 100)}%</b></Ring>
-            <b>{g.exercise.name}</b>{g.hands.map((h) => <small key={h.hand}>{tag(h.hand)}{fmt(h.last)} z {fmt(h.goal)} kg</small>)}{g.state === 'late' && <small>za wolno</small>}</div>
+          <div key={g.exercise.id}><Ring parts={g.hands.map((h) => ({ part: h.part, soft: h.todayPart, cls: h.hand }))} label={g.hands.map((h) => `${tag(h.hand)}${Math.round(h.part * 100)}%`).join(', ')}><b>{g.hands.some((h) => h.today != null) && '~'}{Math.round((g.hands.reduce((n, h) => n + (h.today != null ? h.todayPart : h.part), 0) / g.hands.length) * 100)}%</b></Ring>
+            <b>{g.exercise.name}</b>{g.hands.map((h) => <small key={h.hand}>{tag(h.hand)}{h.today != null && 'ok. '}{fmt(h.today ?? h.last)} z {fmt(h.goal)} kg</small>)}{g.state === 'late' && <small>za wolno</small>}</div>
         ))}</div> : <p className="muted">Ustaw, jaki maks i do kiedy. Zobaczysz, czy zdążysz.</p>}
       </section>
 

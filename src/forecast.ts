@@ -1,9 +1,9 @@
 import type { Block, Exercise, Hand, Workout } from './types.ts';
-import { roleOf } from './analysis.ts';
+import { musclesOf, roleOf } from './analysis.ts';
 import { addDays, blockWorkouts, daysBetween, handsOf, newestFirst, protocolLabel, topValue, variantKey } from './logic.ts';
 
 export interface Point { date: string; kg: Partial<Record<Hand, number>> }
-export interface Series { key: string; exerciseId: string; name: string; detail: string; direction: string; kind: 'max' | 'work'; hands: Hand[]; points: Point[] }
+export interface Series { key: string; exerciseId: string; name: string; detail: string; direction: string; kind: 'max' | 'work'; hands: Hand[]; points: Point[]; /** Muscles that do the lift. */ main?: string[] }
 
 /** Tested maxes and working weights over time; only comparable results share a line. */
 export function allSeries(ws: Workout[], exercises: Exercise[]): Series[] {
@@ -15,7 +15,7 @@ export function allSeries(ws: Workout[], exercises: Exercise[]): Series[] {
     if (!Object.keys(kg).length) continue;
     const place = ex?.perLocation ? w.location : '', key = `${variantKey(i)}|${place}`;
     const s = map.get(key) ?? {
-      key, exerciseId: i.exerciseId, name: ex?.name ?? i.name, direction: ex?.direction ?? '', kind: max ? 'max' : 'work', hands, points: [],
+      key, exerciseId: i.exerciseId, name: ex?.name ?? i.name, direction: ex?.direction ?? '', main: ex ? musclesOf(ex).main : [], kind: max ? 'max' : 'work', hands, points: [],
       detail: [max ? 'maks' : protocolLabel(i.protocol), place].filter(Boolean).join(' · '),
     } satisfies Series;
     const same = s.points.find((p) => p.date === w.date);
@@ -51,7 +51,7 @@ export interface FPoint { date: string; mid: number; lo: number; hi: number }
 /** What the pace comes from: this exercise's own results, the user's other exercises, or a typical value. */
 export type Basis = 'own' | 'others' | 'typical';
 export interface Gain { from: string; to: string; kg: number; weeks: number }
-export interface Forecast { hand: Hand; basis: Basis; points: FPoint[]; /** The logarithmic curve through past results. */ curve: { date: string; v: number }[]; gains: Gain[] }
+export interface Forecast { hand: Hand; basis: Basis; points: FPoint[]; /** Where the past ends: the last test or the estimate after it. */ from?: string; /** The logarithmic curve through past results. */ curve: { date: string; v: number }[]; gains: Gain[] }
 /**
  * Assumed gain over the first 8 weeks of focus when there is no own trend yet. On the logarithmic curve this makes 9% in
  * a year; thousands of powerlifters gained about 7.5–12.5% in their first year of competing (sources in Why.tsx).
@@ -109,7 +109,7 @@ export function ownSlope(all: Series[], s: Series, plan: Phase[]): number | null
  * the more it leans on the user's other exercises or, without them, on a typical pace. The clock runs only while
  * the direction is being developed, so in plans that merely maintain it the line stays flat.
  */
-export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number } | null, others?: number | null): Forecast | null {
+export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number; track?: { date: string; y: number }[] } | null, others?: number | null): Forecast | null {
   const pts = marks(s, hand), tested = pts.at(-1);
   if (!tested) return null;
   const until = addDays(now, HORIZON);
@@ -128,6 +128,8 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
   const gain = (d: string) => { const w = clock.get(d)! - w0; return Math.min(b * Math.log((1 + base + w) / (1 + base)), last.y * GAIN_CAP * (w / 8)); };
   const points: FPoint[] = tested !== last ? [{ date: tested.date, mid: tested.y, lo: tested.y, hi: tested.y }] : [];
   const unsure = tested !== last ? 0.02 : 0;
+  // The way between the last test and today, as the training shows it.
+  if (tested !== last) for (const t of est?.track ?? []) if (t.date > tested.date && t.date < last.date) points.push({ date: t.date, mid: t.y, lo: t.y * (1 - unsure), hi: t.y * (1 + unsure) });
   points.push({ date: last.date, mid: last.y, lo: last.y * (1 - unsure), hi: last.y * (1 + unsure) });
   // Weekly, plus plan borders so that every change of direction is visible.
   const stops = new Set(plan.flatMap((p) => [p.from, p.to]));
@@ -138,7 +140,7 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
   const curve: Forecast['curve'] = [];
   if (own && pts.length > 2) for (let d = pts[0].date, k = 0; d <= tested.date; d = addDays(d, 1), k++) if (k % 7 === 0 || d === tested.date) curve.push({ date: d, v: own.a + own.b * Math.log(1 + clock.get(d)!) });
   const gains = pts.slice(1).map((p, i) => ({ from: pts[i].date, to: p.date, kg: p.y - pts[i].y, weeks: daysBetween(pts[i].date, p.date) / 7 }));
-  return points.length > 1 ? { hand, basis: own ? 'own' : others != null ? 'others' : 'typical', points, curve, gains } : null;
+  return points.length > 1 ? { hand, basis: own ? 'own' : others != null ? 'others' : 'typical', points, from: last.date, curve, gains } : null;
 }
 
 /** Interpolated forecast at a date. */

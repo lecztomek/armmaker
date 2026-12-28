@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
 import { allSeries, forecast, phases } from '../src/forecast.ts';
-import { drift, estimateMax, lifts, planResults, reality, weekly } from '../src/insight.ts';
+import { drift, estimateMax, estimateTrack, lifts, planResults, reality, weekly } from '../src/insight.ts';
 import { addDays, makeItem, maxWorkout } from '../src/logic.ts';
 
 const ex = (id: string, direction: string): Exercise => ({ id, name: id, direction, twoHanded: false, perLocation: false, step: 1, types: [], description: '', archived: false }) as unknown as Exercise;
@@ -45,4 +45,15 @@ test('working sets since the last test move the estimated max and its forecast',
   assert.equal(f.points[0].mid, 60);
   assert.equal(f.points[1].mid, e.y);
   assert.ok(f.points.at(-1)!.mid > e.y);
+});
+
+test('a max nobody trains moves with lifts for the same muscles, wherever they are filed', () => {
+  const muscles = { main: ['Zginacze nadgarstka'], secondary: [] }, list = [{ ...exercises[0], ...muscles }, exercises[1], { ...ex('cupMax', 'Inne'), ...muscles }, ex('row', 'Plecy')] as Exercise[];
+  const all = [...ws, maxWorkout(list[2], '2026-10-05', 'Dom', { P: 60, L: 60 }), maxWorkout(list[3], '2026-10-05', 'Dom', { P: 80, L: 80 })], l = lifts(all, list), s = (id: string) => allSeries(all, list).find((x) => x.kind === 'max' && x.exerciseId === id)!;
+  const e = estimateTrack(s('cupMax'), 'P', l, now)!;
+  assert.equal(e.same, false);
+  assert.equal(e.from[0].part, 0.5);
+  assert.ok(Math.abs(e.y - 60 * (1 + e.from[0].gain / 2)) < 0.01, String(e.y));
+  assert.ok(e.from[0].gain > 0);
+  assert.equal(estimateMax(s('row'), 'P', l, now), null, 'other muscles say nothing');
 });

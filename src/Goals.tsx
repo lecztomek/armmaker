@@ -4,7 +4,8 @@ import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { AHEAD, forecast, ownSlope, type Forecast, type Series } from './forecast.ts';
 import { goalView, lastOf, maxSeries, realistic, weeksTo, withGoals, type GoalState, type GoalView } from './goals.ts';
-import { estimateMax } from './insight.ts';
+import { estimateTrack } from './insight.ts';
+import type { Estimate } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
@@ -24,13 +25,22 @@ export function useGoals() {
   /** `own`: one of the exercise's lines, when it is tested in several places. */
   const look = (ex: Exercise, own?: Series) => {
     const m = own ?? maxSeries(series, ex), pace = m && ownSlope(series, m, plan);
-    return { m, f: m ? m.hands.flatMap((h) => forecast(m, h, plan, now, estimateMax(m, h, all, now), pace) ?? []) : [] };
+    const e = m ? m.hands.flatMap((hand) => { const x = estimateTrack(m, hand, all, now); return x ? [{ ...x, hand }] : []; }) : [];
+    return { m, e, f: m ? m.hands.flatMap((h) => forecast(m, h, plan, now, e.find((x) => x.hand === h), pace) ?? []) : [] };
   };
-  const views = s.exercises.flatMap((ex) => { const { m, f } = look(ex); return goalView(ex, m, f) ?? []; })
+  const views = s.exercises.flatMap((ex) => { const { m, f, e } = look(ex); return goalView(ex, m, f, e) ?? []; })
     .sort((a, b) => Number(a.state === 'reached') - Number(b.state === 'reached') || (a.by ?? '9').localeCompare(b.by ?? '9') || b.part - a.part);
   return { s, now, plan, series, all, look, views };
 }
 
+const pct = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${one(Math.abs(n) * 100)}%`;
+/** Which lifts moved the estimate, so that the number can be checked. */
+export const EstimateWhy = ({ e }: { e: Estimate & { hand?: string } }) => (
+  <details className="estwhy"><summary>Skąd szacunek na dziś{e.hand === 'P' && ' (prawa)'}</summary>
+    <div className="lines">{e.from.slice(0, 5).map((x) => <div key={x.name}><span>{x.name}<small>{x.part === 1 ? 'to samo ćwiczenie, liczy się w całości' : `te same mięśnie, liczę ${Math.round(x.part * 100)}% przyrostu`}</small></span><b>{pct(x.gain)}</b></div>)}</div>
+    <small className="muted">Przyrost serii roboczych od ostatniego testu. {e.same ? '' : 'Siła przenosi się między ćwiczeniami tylko częściowo, więc to ostrożny szacunek. '}Prawdziwy maks pokaże test.</small>
+  </details>
+);
 /** Results so far, twelve weeks of forecast and the goal. */
 export const MaxChart = ({ ex, m, f, plan, now, height = 190 }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number }) =>
   <ProgressChart compact height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
@@ -51,7 +61,7 @@ export function GoalsScreen() {
       <Header title="Cele"><button type="button" className="primary" onClick={() => setPicking(true)}>+ Nowy cel</button></Header>
       {!views.length && <p className="empty">Ustaw cel: jaki maks i do kiedy. Zobaczysz, ile już zrobione i czy zdążysz.</p>}
       <div className="aimgrid">{views.map((v) => {
-        const { m, f } = look(v.exercise), [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
+        const { m, f, e } = look(v.exercise), [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
         return (
           <section key={v.exercise.id} className="card aim">
             <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
@@ -59,12 +69,13 @@ export function GoalsScreen() {
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
             <div className={`goalrings n${v.hands.length}`}>{v.hands.map((h) => (
               <div key={h.hand}>
-                <Ring parts={[{ part: h.part, cls: h.hand }]} label={`${Math.round(h.part * 100)}% drogi do celu`}><b>{Math.round(h.part * 100)}%</b></Ring>
-                <span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><b>{fmt(h.last)} / {fmt(h.goal)} kg</b>
-                <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `brakuje ${fmt(h.goal - h.last)} kg${h.start != null ? `, start ${fmt(h.start)}` : ''}`}</small>
+                <Ring parts={[{ part: h.part, soft: h.todayPart, cls: h.hand }]} label={`${Math.round(h.part * 100)}% drogi do celu według testu${h.today != null ? `, ${Math.round(h.todayPart * 100)}% według treningów` : ''}`}><b>{h.today != null && '~'}{Math.round((h.today != null ? h.todayPart : h.part) * 100)}%</b></Ring>
+                <span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span>{h.today != null ? <><b>ok. {fmt(h.today)} / {fmt(h.goal)} kg</b><small>ostatni test: {fmt(h.last)} kg</small></> : <b>{fmt(h.last)} / {fmt(h.goal)} kg</b>}
+                <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `${h.today != null && h.today >= h.goal ? 'cel w zasięgu: zrób test' : `brakuje ${h.today != null ? 'ok. ' : ''}${one(h.goal - (h.today ?? h.last))} kg`}${h.start != null ? `, start ${fmt(h.start)}` : ''}`}</small>
                 {!h.reached && h.last != null && <small>{h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && `, szansa ok. ${Math.round(h.chance * 100)}%`}</small>}
               </div>
             ))}</div>
+            {e.length > 0 && v.state !== 'reached' && <EstimateWhy e={e[0]} />}
             {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && <p className="notice">{role === 'size' ? `Obecny plan buduje tu mięsień (${v.exercise.direction.toLowerCase()}), nie maksa, więc prognozę rysuję płasko.` : `Obecny plan nie rozwija tego kierunku (${v.exercise.direction.toLowerCase()}), więc cel stoi.`}</p>}
             {v.state === 'noMax' && <button type="button" className="ghost" onClick={() => beginTest([v.exercise])}>Zacznij test maksów</button>}
             {v.state === 'reached' && <button type="button" className="primary" onClick={() => next(v)}>Ustaw wyższy cel</button>}
