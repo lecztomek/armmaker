@@ -81,7 +81,7 @@ export interface SetLog { done: boolean; r: PerHand; w: PerHand; /** When it was
 export interface WorkoutItem extends PlanItem {
   /** Sets the plan starts from, when their number grows from session to session. */
   baseSets?: number;
-  name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; effort?: Effort;
+  name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; /** The worse hand when they were rated apart. */ effort?: Effort; /** Present when each hand has its own rating. */ efforts?: Partial<Record<Hand, Effort>>;
   /** Warm-up sets ticked off, `n` being the step in the plan. For the history only: never counted in progress, volume or suggestions. */
   warm?: { n: number; reps: number; w: PerHand }[];
 }

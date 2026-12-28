@@ -3,7 +3,7 @@ import { SetBar, SetLegend } from './SetBar.tsx';
 import { useMemo, useState } from 'react';
 import type { Hand, Workout, WorkoutItem } from './types.ts';
 import { DirIcon } from './Dir.tsx';
-import { EFFORT, fmt, fmtDate, handsOf, handSummary, newestFirst, plural, protocolLabel, summary, topValue, variantKey, warmText } from './logic.ts';
+import { effortText, fmt, fmtDate, handsOf, handSummary, newestFirst, plural, protocolLabel, summary, topValue, variantKey, warmText } from './logic.ts';
 import { PastSheet } from './Training.tsx';
 import { useStore } from './store.ts';
 import { Chips, go, Header, useWide } from './ui.tsx';
@@ -72,7 +72,7 @@ export function History() {
                   </button></td></tr>
                   {w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
                   {items.map((i) => {
-                    const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = EFFORT.find(([k]) => k === i.effort)?.[1];
+                    const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = effortText(i);
                     return (
                       <tr key={i.id} className={none ? 'skipped' : ''}>
                         <td><span className="named"><DirIcon small d={dirOf(i.exerciseId)} /><span>{i.name}{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}<SetBar marks={none && i.optional ? [] : setMarks(i)} /></span></span></td>

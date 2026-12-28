@@ -4,7 +4,7 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, prefill, progressionLabel, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
+  nextDay, nextTrainingDay, plural, effortText, isRated, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
@@ -395,12 +395,15 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
         <span>
           <b>{item.key && '★ '}{item.name}</b>
           <small>{[protocolLabel(p), turn.length && `superseria ${turn.indexOf(item.id) + 1}/${turn.length}`, item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
-          {!open && (done > 0 || item.skipped) && <small>{summary(item)}{item.effort && ` · ${EFFORT.find(([k]) => k === item.effort)![1].toLowerCase()}`}</small>}
+          {!open && (done > 0 || item.skipped) && <small>{summary(item)}{item.effort && ` · ${effortText(item)}`}</small>}
         </span>
         <span className="state">{item.skipped ? '–' : complete ? '✓' : test ? '' : `${done}/${item.sets.length}`}</span>
       </button>
-      {rate && (open || !item.effort) && (
-        <div className="effort"><span>Jak poszło?</span><div className="chips" role="group" aria-label="Jak poszło">{EFFORT.map(([k, text]) => <button type="button" key={k} aria-pressed={item.effort === k} onClick={() => onChange((i) => ({ ...i, effort: i.effort === k ? undefined : k }))}>{text}</button>)}</div></div>
+      {rate && (open || !isRated(item)) && (
+        <div className="effort"><span>Jak poszło?</span>
+          {(item.efforts ? hands : [null]).map((h) => <div key={h ?? ''} className="felt">{h && <b>{handName(h)}</b>}<div className="chips" role="group" aria-label={`Jak poszło${h ? `, ${handName(h)}` : ''}`}>{EFFORT.map(([k, text]) => { const on = (h ? item.efforts?.[h] : item.effort) === k; return <button type="button" key={k} aria-pressed={on} onClick={() => onChange((i) => (h ? rateHand(i, h, on ? undefined : k) : { ...i, effort: on ? undefined : k }))}>{text}</button>; })}</div></div>)}
+          {hands.length > 1 && <button type="button" className="inlink" onClick={() => onChange((i) => { const { efforts, ...rest } = i; return efforts ? rest : { ...i, efforts: i.effort ? Object.fromEntries(hands.map((h) => [h, i.effort])) : {} }; })}>{item.efforts ? 'Oceń obie razem' : 'Każda ręka inaczej?'}</button>}
+        </div>
       )}
       {open && (
         <div className="item-body">

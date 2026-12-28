@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
+import { effortText, isRated, makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, rateHand, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, presets, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
@@ -211,4 +211,21 @@ test('one warm-up weight for both hands, from the weaker one', () => {
   const it = (warm: { n: number; reps: number; w: { P: number; L: number } }[]) => ({ ...makeItem(item('a'), { ...ex, twoHanded: false }), warm });
   assert.equal(warmText(it([{ n: 0, reps: 5, w: { P: 18, L: 18 } }, { n: 1, reps: 3, w: { P: 25, L: 25 } }])), '18/25 kg');
   assert.equal(warmText(it([{ n: 0, reps: 5, w: { P: 20, L: 18 } }])), 'P 20 · L 18 kg');
+});
+
+test('each hand goes by its own rating', () => {
+  const two = { ...ex, twoHanded: false }, run = (kind: 'careful' | 'feel' | 'sets', P: 'ok' | 'easy', L: 'hard' | 'pain') => {
+    let it = makeItem(pickPreset(item('a'), kind, two), two);
+    it = { ...it, sets: it.sets.map(() => ({ done: true, w: { P: 40, L: 40 }, r: { P: 5, L: 5 } })) };
+    it = rateHand(it, 'P', P);
+    assert.equal(isRated(it), false);
+    it = rateHand(it, 'L', L);
+    const done: Workout = { ...maxWorkout(two, '2026-12-01', 'Dom', { P: 1 }), kind: 'training', items: [it] }, cur: Workout = { ...done, id: 'now', date: '2026-12-08', status: 'active', items: [makeItem(pickPreset(item('a'), kind, two), two)] };
+    return { it, next: suggest([done], cur, cur.items[0], two).map((x) => [x.to, x.sets ?? 0]) };
+  };
+  assert.deepEqual(run('careful', 'ok', 'hard').next, [[41, 0], [40, 0]]);
+  assert.deepEqual(run('feel', 'easy', 'pain').next, [[42, 0], [40, 0]]);
+  assert.deepEqual(run('sets', 'ok', 'pain').next, [[40, 0], [40, 0]], 'sets are shared, so pain in one hand stops both');
+  const { it } = run('careful', 'ok', 'hard');
+  assert.deepEqual([it.effort, effortText(it), isRated(it)], ['hard', 'P zapas 1–2 · L ledwo', true]);
 });
