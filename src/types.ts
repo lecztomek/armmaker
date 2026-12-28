@@ -10,12 +10,23 @@ export interface Exercise {
   twoHanded: boolean; step: number; archived?: boolean;
   /** Muscles from MUSCLES; both missing: defaults by direction. */
   main?: string[]; secondary?: string[];
+  /** Is there any weight to write down? Missing: see isWeighted. Progression belongs to the plan, not here. */
+  weighted?: boolean;
+  /** Kinds of sets offered in the plan; missing: see typesOf. */
+  types?: ProtocolType[];
   /** Long-term max per hand (kg). */
   goals?: PerHand;
 }
 
-/** Add `step` kg after `sessions` successful sessions in a row; `goal` is the reps needed in every MAX set. */
-export interface Progression { on: boolean; step: number; sessions: number; goal?: number | null }
+/** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; reps / time: more reps or seconds. */
+export type ProgressionKind = 'feel' | 'weight' | 'double' | 'reps' | 'time';
+/** How the exercise went: reps left in reserve (3+, 1–2, none) or pain / lost position. */
+export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
+/**
+ * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
+ * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
+ */
+export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; sessions: number; goal?: number | null }
 
 /** What the exercise is in the block for. */
 export type Role = 'progress' | 'maintain' | 'rehab';
@@ -52,7 +63,7 @@ export type PerHand = Partial<Record<Hand, number | null>>;
 export interface SetLog { done: boolean; r: PerHand; w: PerHand; /** When it was ticked off (ms), for actual rest times. */ at?: number | null }
 /** A copy of the plan item, so later plan edits never change history. */
 export interface WorkoutItem extends PlanItem {
-  name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string;
+  name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; effort?: Effort;
   /** Indexes of warm-up steps already done. */
   warmed?: number[];
 }

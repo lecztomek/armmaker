@@ -2,7 +2,7 @@ import { StatusLine } from './StatusCard.tsx';
 import { useEffect, useState } from 'react';
 import type { Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import {
-  blockWorkouts, daysBetween, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -56,7 +56,7 @@ export function Home() {
     const day = block.days[i];
     start({
       kind: 'training', blockId: block.id, blockName: block.name, dayIndex: i, title: day.name || `Dzień ${i + 1}`, plan: day.items,
-      items: day.items.flatMap((p) => { const ex = s.exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p, ex.direction, block) }, ex)] : []; }),
+      items: day.items.flatMap((p) => { const ex = s.exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p, ex, block) }, ex)] : []; }),
     });
   };
   const startOther = (kind: 'free' | 'sparring') => {
@@ -183,7 +183,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (e: Exercise) => v
 }
 
 const TEST_PLAN = { protocol: { type: 'test' as const, sets: 1 }, restSec: 240, optional: false, intensity: '', note: '' };
-const EXTRA_PLAN = { protocol: { type: 'reps' as const, sets: 3, reps: 5 }, restSec: 180, optional: false, intensity: '', note: '' };
+const EXTRA_PLAN = { restSec: 180, optional: false, intensity: '', note: '' };
 
 export function WorkoutScreen({ id }: { id: string }) {
   const w = useStore().workouts.find((x) => x.id === id);
@@ -252,7 +252,7 @@ function Session({ w }: { w: Workout }) {
   const pick = (ex: Exercise) => {
     const old = w.items.find((i) => i.id === picking);
     const usual = isTest(w) ? undefined : usualPlan(s.workouts, s.blocks.find((b) => b.id === w.blockId), ex.id);
-    const plan: PlanItem = old ?? usual ?? { ...(isTest(w) ? TEST_PLAN : EXTRA_PLAN), id: uid(), exerciseId: ex.id };
+    const plan: PlanItem = old ?? usual ?? { ...(isTest(w) ? TEST_PLAN : { ...EXTRA_PLAN, protocol: firstProtocol(ex) }), id: uid(), exerciseId: ex.id };
     const item = makeItem({ ...plan, exerciseId: ex.id }, ex);
     const items = old ? w.items.map((i) => (i.id === old.id ? item : i)) : [...w.items, item];
     save('workouts', prefill({ ...w, items }, s.workouts, s.exercises));
@@ -309,7 +309,7 @@ function Session({ w }: { w: Workout }) {
       {picking && <ExercisePicker onPick={pick} onClose={() => setPicking(null)} />}
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol} onClose={() => setProtocol(null)} />}
       {holdItem && (
-        <HoldTimer secs={holdItem.protocol.secs ?? 10} title={holdItem.name} onClose={() => setHold(null)}
+        <HoldTimer secs={holdSecs(holdItem)} title={holdItem.name} onClose={() => setHold(null)}
           onDone={() => { const n = holdItem.sets.findIndex((x) => !x.done); if (n >= 0) toggle(holdItem, n); setHold(null); }} />
       )}
     </main>
@@ -326,6 +326,8 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const hands = handsOf(item.twoHanded), step = ex?.step || 0.5, p = item.protocol, test = p.type === 'test';
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
+  // Asked only where the answer changes the next session.
+  const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
   const tips = w.status === 'active' && open && !item.skipped && done === 0 ? suggest(s.workouts, w, item, ex) : [];
   return (
     <section className={`card item ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
@@ -333,10 +335,13 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
         <span>
           <b>{item.key && '★ '}{item.name}</b>
           <small>{[protocolLabel(p), item.intensity, item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
-          {!open && (done > 0 || item.skipped) && <small>{summary(item)}</small>}
+          {!open && (done > 0 || item.skipped) && <small>{summary(item)}{item.effort && ` · ${EFFORT.find(([k]) => k === item.effort)![1].toLowerCase()}`}</small>}
         </span>
         <span className="state">{item.skipped ? '–' : complete ? '✓' : test ? '' : `${done}/${item.sets.length}`}</span>
       </button>
+      {rate && (open || !item.effort) && (
+        <div className="effort"><span>Jak poszło?</span><div className="chips" role="group" aria-label="Jak poszło">{EFFORT.map(([k, text]) => <button type="button" key={k} aria-pressed={item.effort === k} onClick={() => onChange((i) => ({ ...i, effort: i.effort === k ? undefined : k }))}>{text}</button>)}</div></div>
+      )}
       {open && (
         <div className="item-body">
           <Context s={s} w={w} item={item} ex={ex} />
@@ -345,7 +350,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
           {ex?.description && <p className="note">{ex.description}</p>}
           {!item.skipped && (test ? <Attempts item={item} step={step} onChange={onChange} /> : (
             <>
-              {hasWeight(p) && (
+              {hasWeight(p, ex) && (
                 <div className={`hands n${hands.length}`}>
                   {hands.map((h) => (
                     <div key={h}>
@@ -360,20 +365,21 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   <p className="muted">Progresja w planie: {progressionLabel(item, ex)}</p>
                   {tips.map((t) => {
                     const pre = t.hand === 'B' ? '' : `${t.hand}: `;
-                    if (t.to === t.from) return <p key={t.hand}>{pre}zostań przy {fmt(t.from)} kg <small>(udane sesje: {t.ok} z {t.need})</small></p>;
-                    const taken = item.w[t.hand] === t.to;
+                    if (t.total) return <p key={t.hand}>{pre}ostatnio razem {t.from}, dziś pobij: <b>{t.to} powt.</b></p>;
+                    if (t.to === t.from) return <p key={t.hand}>{pre}zostań przy {fmt(t.from)} {t.unit} <small>({t.why ?? `udane sesje: ${t.ok} z ${t.need}`})</small></p>;
+                    const kg = t.unit === 'kg', taken = (kg ? item.w[t.hand] : item.sets.find((x) => !x.done)?.r[t.hand]) === t.to, next = taken ? t.from : t.to;
                     return (
-                      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [t.hand]: taken ? t.from : t.to } }))}>
-                        {pre}{fmt(t.from)} → <b>{fmt(t.to)} kg</b><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
+                      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => (kg ? { ...i, w: { ...i.w, [t.hand]: next } } : { ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: next } })) }))}>
+                        <em>{pre}{fmt(t.from)} → <b>{fmt(t.to)} {t.unit}</b>{t.why && <small>{t.why}</small>}</em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
                       </button>
                     );
                   })}
                 </div>
               )}
-              {done === 0 && warmupOf(item).length > 0 && hands.some((h) => item.w[h]) && (
+              {done === 0 && warmupOf(item, ex).length > 0 && hands.some((h) => item.w[h]) && (
                 <div className="warm">
                   <h3>Rozgrzewka</h3>
-                  {warmupOf(item).map((x, n) => {
+                  {warmupOf(item, ex).map((x, n) => {
                     const on = item.warmed?.includes(n) ?? false;
                     return (
                       <button type="button" key={n} aria-pressed={on} onClick={() => onChange((i) => ({ ...i, warmed: on ? i.warmed!.filter((k) => k !== n) : [...(i.warmed ?? []), n] }))}>
@@ -400,7 +406,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   </div>
                 ))}
               </div>
-              {isTimed(p) && !complete && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {p.secs} s</button>}
+              {isTimed(p) && !complete && <button type="button" className="primary wide" onClick={onHold}>⏱ Timer {holdSecs(item)} s</button>}
             </>
           ))}
           <div className="actions">
@@ -425,6 +431,8 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
     </section>
   );
 }
+/** The planned time, or the longer one accepted for the next set. */
+const holdSecs = (i: WorkoutItem) => Math.max(0, ...Object.values(i.sets.find((x) => !x.done)?.r ?? {}).map((n) => n ?? 0)) || (i.protocol.secs ?? 10);
 const handName = (h: Hand) => ({ P: 'Prawa', L: 'Lewa', B: 'Oburącz' })[h];
 
 /** What happened last time; while testing also when the exercise and its direction were last trained. */
@@ -450,7 +458,7 @@ function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; 
     <div className="context">
       {same && line('Ostatnio', same)}
       {!same && other && line(`Dla orientacji (${[other.item.intensity, protocolLabel(other.item.protocol)].filter(Boolean).join(' ')})`, other)}
-      {!same && !other && <p className="prev"><span>Pierwszy raz. Wpisz ciężar, następnym razem podpowie się sam.</span></p>}
+      {!same && !other && hasWeight(item.protocol, ex) && <p className="prev"><span>Pierwszy raz. Wpisz ciężar, następnym razem podpowie się sam.</span></p>}
     </div>
   );
 }

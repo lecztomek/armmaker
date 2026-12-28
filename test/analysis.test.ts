@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, musclesOf, parseProtocol, roleOf, styleOf, volume, weights } from '../src/analysis.ts';
-import { protocolLabel } from '../src/logic.ts';
+import { analyse, character, musclesOf, parseProtocol, presetsOf, roleOf, styleOf, volume, weights } from '../src/analysis.ts';
+import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
 
 const { block, exercises } = starterPlan(0);
+
+import type { Exercise, PlanItem } from '../src/types.ts';
 
 test('sets go to main muscles in full and to secondary by half, scaled to a week', () => {
   const v = volume(block.days[0].items, exercises); // 4 pronation + 3 engin + 3 hammer + 4 facepull
@@ -53,5 +55,20 @@ test('order, optional and rehab change the weight; a late priority lift is point
   assert.ok(analyse(late, exercises).notes.some((n) => /priorytetowe „Hammer na kracie siedząc” jest dopiero 3\./.test(n.text)));
   const first = { ...late, days: [{ ...late.days[0], items: [{ ...c, key: true }, a, b] }] };
   assert.ok(!analyse(first, exercises).notes.some((n) => /priorytetowe/.test(n.text)));
-  assert.equal(roleOf({ ...c, key: true }, 'Riser', block), 'progress');
+  assert.equal(roleOf({ ...c, key: true }, { id: 'x', direction: 'Riser' }, block), 'progress');
+});
+
+test('an exercise without weight is never pushed; progression comes from the plan', () => {
+  const by = (id: string) => exercises.find((e) => e.id === id)!, item = block.days[0].items[3];
+  const band = by('facepull'), machine = { ...band, id: 'machine', weighted: true };
+  const reps = { ...item, role: 'progress' as const, protocol: { type: 'reps' as const, sets: 3, reps: 15 } };
+  const see = (i: PlanItem, e: Exercise) => [hasWeight(i.protocol, e), roleOf(i, e, block), progressionLabel(i, e) !== '', warmupOf(i, e).length > 0];
+  assert.deepEqual(see({ ...reps, role: undefined }, band), [false, 'maintain', false, false]);
+  assert.equal(progressionLabel(reps, band), '', 'nothing by itself');
+  assert.equal(progressionLabel(setKind(reps, 'reps', band), band), '+1 powt. po udanej sesji');
+  assert.deepEqual(see(reps, machine), [true, 'progress', true, true]);
+  assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'maintain', false, true], 'a filler with weight');
+  assert.deepEqual(presetsOf(by('wojnar')), ['4×10 s', 'Ch10', '2×Ch10']);
+  assert.equal(protocolLabel(firstProtocol(by('wojnar'))), 'Ch10');
+  assert.equal(presetsOf(by('wrist')).length, 10);
 });

@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
-import { fmt, warmupOf } from './logic.ts';
+import { fmt, isWeighted, protocolLabel, typesOf, warmupOf } from './logic.ts';
 
 /** Column order of the plan table: hand and forearm first, then arm and trunk. */
 export const MUSCLES = ['Pronatory', 'Zginacze nadgarstka', 'Zginacze palców', 'Prostowniki nadgarstka', 'Ramienno-promieniowy', 'Biceps / ramienny', 'Triceps', 'Rotatory wewn.', 'Klatka', 'Plecy', 'Tył barku / rot. zewn.'] as const;
@@ -34,7 +34,7 @@ export function styleOf(i: PlanItem): Style {
   const p = i.protocol;
   if (p.type === 'free') return 'endurance';
   if (p.type === 'iso' || p.type === 'over') return (p.secs ?? 10) <= 12 ? 'strength' : (p.secs ?? 10) <= 45 ? 'mass' : 'endurance';
-  const reps = p.type === 'max' ? i.progression?.goal ?? 10 : p.repsMax ? ((p.reps ?? p.repsMax) + p.repsMax) / 2 : p.reps ?? 5;
+  const reps = p.type === 'max' ? (i.progression?.kind !== 'reps' && i.progression?.goal) || 10 : p.repsMax ? ((p.reps ?? p.repsMax) + p.repsMax) / 2 : p.reps ?? 5;
   return reps <= 5 ? 'strength' : reps <= 15 ? 'mass' : 'endurance';
 }
 
@@ -73,7 +73,7 @@ export function volume(items: PlanItem[], exercises: Exercise[]): Volume {
       v.sets += i.protocol.sets;
       v.split[style] += i.protocol.sets;
     }
-    secs += i.protocol.sets * (i.restSec + 45) + warmupOf(i).length * 60;
+    secs += i.protocol.sets * (i.restSec + 45) + warmupOf(i, exercises.find((e) => e.id === i.exerciseId)).length * 60;
     for (const [k, n] of Object.entries(contribution(i, exercises.find((e) => e.id === i.exerciseId), w[k0]))) (v.muscles[k as Muscle] ??= empty())[style] += n;
   }
   v.minutes = Math.round(secs / 300) * 5;
@@ -86,7 +86,10 @@ export const isNamed = (b: Block | undefined, direction: string) =>
 
 export const ROLES: [Role, string][] = [['progress', 'Progres'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
 /** Set by hand, else progress for the block's priorities and maintenance for the rest. Without priorities all is progress. */
-export function roleOf(i: PlanItem, direction: string | undefined, b: Block | undefined): Role {
+/** Without weight an exercise is maintained unless the plan says otherwise. */
+export function roleOf(i: PlanItem, ex: Pick<Exercise, 'id' | 'direction' | 'weighted'> | undefined, b: Block | undefined): Role {
+  if (!isWeighted(ex)) return i.role ?? 'maintain';
+  const direction = ex?.direction;
   return i.role ?? (i.key || !b?.priorities.trim() || (direction && isNamed(b, direction)) ? 'progress' : 'maintain');
 }
 
@@ -108,7 +111,7 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   const used = exercises.filter((e) => days.flat().some((i) => i.exerciseId === e.id));
   const priority = new Set(days.flat().flatMap((i) => {
     const e = used.find((x) => x.id === i.exerciseId);
-    return e && roleOf(i, e.direction, b) === 'progress' ? musclesOf(e).main : [];
+    return e && roleOf(i, e, b) === 'progress' ? musclesOf(e).main : [];
   }));
   const weeks = Object.fromEntries(MUSCLES.map((k): [Muscle, MuscleWeek] => {
     const raw = all.muscles[k] ?? empty();
@@ -165,4 +168,6 @@ export function parseProtocol(text: string): Protocol | null {
   const lo = Number(r[2]), hi = Number(r[3] ?? 0);
   return make('reps', r[1], { reps: lo, repsMax: hi > lo ? hi : null });
 }
-export const PRESETS = ['3×5', '4×3', '3×8', '3×10–13', '3×MAX', '4×10 s', 'Ch10'];
+/** Ready sets this exercise allows. */
+export const presetsOf = (ex?: Exercise) => PRESETS.filter((x) => typesOf(ex).includes(parseProtocol(x)!.type)).map((x) => protocolLabel(parseProtocol(x)!));
+const PRESETS = ['3×5', '4×3', '3×8', '3×10–13', '3×MAX', '4×10 s', 'Ch10', '2×Ch10', '3 serie', '4 serie'];

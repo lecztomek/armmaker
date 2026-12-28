@@ -57,10 +57,10 @@ test('stagnation counts sessions since the last rise on any hand', () => {
 
 test('role comes from priorities unless set, and only progress suggests more weight', () => {
   const [pron, , hammer] = block.days[0].items;
-  assert.equal(roleOf(pron, 'Pronacja', block), 'progress');
-  assert.equal(roleOf(hammer, 'Riser', block), 'maintain');
-  assert.equal(roleOf({ ...pron, role: 'rehab' }, 'Pronacja', block), 'rehab');
-  assert.equal(roleOf(hammer, 'Riser', { ...block, priorities: '' }), 'progress');
+  assert.equal(roleOf(pron, { id: 'x', direction: 'Pronacja' }, block), 'progress');
+  assert.equal(roleOf(hammer, { id: 'x', direction: 'Riser' }, block), 'maintain');
+  assert.equal(roleOf({ ...pron, role: 'rehab' }, { id: 'x', direction: 'Pronacja' }, block), 'rehab');
+  assert.equal(roleOf(hammer, { id: 'x', direction: 'Riser' }, { ...block, priorities: '' }), 'progress');
   assert.equal(progressionLabel({ ...pron, role: 'maintain' }), '');
-  assert.equal(progressionLabel({ ...pron, role: 'progress' }), '+0,5 kg po udanej sesji');
+  assert.equal(progressionLabel({ ...pron, role: 'progress' }), '+2,5% po udanej sesji');
 });

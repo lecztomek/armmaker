@@ -32,7 +32,7 @@ const spanDays = (b: Block, trainings: number) => Math.ceil((Math.max(0, trainin
 /** Finished blocks, the running one and, after it, the planned ones in their order. */
 export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], now: string): Phase[] {
   const make = (b: Block, from: string, to: string, future: boolean): Phase => {
-    const roles = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? [{ dir: e.direction, role: roleOf(i, e.direction, b) }] : []; });
+    const roles = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? [{ dir: e.direction, role: roleOf(i, e, b) }] : []; });
     return { id: b.id, name: b.name, from, to, future, focus: (dir) => {
       const r = roles.filter((x) => x.dir === dir).map((x) => x.role);
       return r.includes('progress') ? 'progress' : r.includes('maintain') ? 'maintain' : 'none';

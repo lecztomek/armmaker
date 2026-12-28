@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
 import { roleOf } from './analysis.ts';
-import { blockWorkouts, daysBetween, fmt, handsOf, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
+import { blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
 
 export type Trend = 'up' | 'flat' | 'down' | 'wait';
 export interface HandTrend { hand: Hand; trend: Trend; pct: number; from: string; to: string }
@@ -14,14 +14,14 @@ const UP = 0.01, DOWN = -0.03;
 
 interface Mark { score: number; label: string }
 /** One number per session, so that more repetitions at the same weight also count as progress. */
-function mark(i: WorkoutItem, h: Hand): Mark | null {
+function mark(i: WorkoutItem, h: Hand, bare: boolean): Mark | null {
   const test = i.protocol.type === 'test';
-  const sets = i.sets.filter((s) => s.done && (!test || s.r[h] === 1) && (s.w[h] != null || (i.protocol.type === 'max' && s.r[h] != null)));
+  const sets = i.sets.filter((s) => s.done && (!test || s.r[h] === 1) && (s.w[h] != null || ((bare || i.protocol.type === 'max') && s.r[h] != null)));
   if (!sets.length) return null;
   const kg = Math.max(...sets.map((s) => s.w[h] ?? 0));
   if (test) return { score: kg, label: `${fmt(kg)} kg` };
   const reps = sets.reduce((n, s) => n + (s.r[h] ?? 0), 0) / sets.length, r = fmt(Math.round(reps * 10) / 10);
-  if (!kg) return reps ? { score: reps, label: `${r} powt.` } : null;
+  if (!kg) return reps ? { score: reps, label: `${r} ${isTimed(i.protocol) ? 's' : 'powt.'}` } : null;
   const score = sets.reduce((n, s) => n + (s.w[h] ?? 0) * (1 + (s.r[h] ?? 0) / (isTimed(i.protocol) ? 60 : 30)), 0) / sets.length;
   return { score, label: `${fmt(kg)} kg × ${r}${isTimed(i.protocol) ? ' s' : ''}` };
 }
@@ -41,9 +41,9 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   const start = block ? blockWorkouts(ws, block).at(-1)?.date ?? block.startedAt ?? now : '';
   const map = new Map<string, { item: WorkoutItem; date: string; place: string }[]>();
   for (const w of done) for (const item of w.items) {
-    const ex = exercises.find((e) => e.id === item.exerciseId), test = item.protocol.type === 'test';
+    const ex = exercises.find((e) => e.id === item.exerciseId), test = item.protocol.type === 'test', bare = !hasWeight(item.protocol, ex);
     if (item.skipped || (!test && daysBetween(w.date, now) > WINDOW)) continue;
-    if (!handsOf(item.twoHanded).some((h) => mark(item, h))) continue;
+    if (!handsOf(item.twoHanded).some((h) => mark(item, h, bare))) continue;
     const place = ex?.perLocation ? w.location : '', key = `${variantKey(item)}|${place}`;
     map.set(key, [...(map.get(key) ?? []), { item, date: w.date, place }]);
   }
@@ -51,9 +51,10 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   for (const [key, list] of map) {
     const { item, date, place } = list.at(-1)!, ex = exercises.find((e) => e.id === item.exerciseId), test = item.protocol.type === 'test';
     if (test && (date < start || daysBetween(date, now) > WINDOW)) continue;
-    const role = (!test && item.role) || roleOf({ ...item, role: undefined }, ex?.direction, block);
-    if (role === 'rehab') continue;
-    const marks = (h: Hand) => list.flatMap((x) => mark(x.item, h) ?? []);
+    const role = roleOf({ ...item, role: test ? undefined : item.role }, ex, block);
+    const bare = !hasWeight(item.protocol, ex);
+    if (role === 'rehab' || (bare && role !== 'progress')) continue;
+    const marks = (h: Hand) => list.flatMap((x) => mark(x.item, h, bare) ?? []);
     const hands = handsOf(item.twoHanded).filter((h) => marks(h).length).map((h) => handTrend(h, marks(h), test));
     const has = (t: Trend) => hands.some((h) => h.trend === t);
     const since = Math.min(...hands.map((h) => { const m = marks(h.hand); let top = m[0].score, n = 0; for (const x of m.slice(1)) { if (x.score > top * (1 + UP)) { top = x.score; n = 0; } else n++; } return n; }));
@@ -82,6 +83,8 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     if (missed) notes.push(`W ostatnich ${days} dniach: ${real} z około ${plan} zaplanowanych treningów. ${flat + down > up ? 'To może być główny powód.' : 'Regularność da najwięcej.'}`);
   }
   if (down >= 2 && !missed && gap < 10) notes.push('Kilka ćwiczeń spada naraz, a trenujesz regularnie: to wygląda na zmęczenie. Rozważ lżejszy tydzień, np. połowę serii.');
+  const pain = lifts.filter((l) => done.flatMap((w) => w.items).filter((i) => i.exerciseId === l.key.split('|')[0] && !i.skipped).at(-1)?.effort === 'pain').map((l) => l.name);
+  if (pain.length) notes.push(`Ostatnio ból lub utrata pozycji: ${[...new Set(pain)].join(', ')}. Nie dokładaj, najpierw oceń przyczynę.`);
   const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);
   if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń.`);
   const fading = lifts.filter((l) => l.role === 'maintain' && l.trend === 'down');

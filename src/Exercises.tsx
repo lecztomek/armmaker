@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { Exercise } from './types.ts';
-import { uid } from './logic.ts';
+import { isWeighted, typesOf, uid } from './logic.ts';
 import { MUSCLES, musclesOf, type Muscle } from './analysis.ts';
 import { DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
-import { Check, Field, Header, NumInput, Sheet } from './ui.tsx';
+import { TYPES } from './PlanItemEditor.tsx';
+import { Check, Chips, Field, Header, NumInput, Sheet } from './ui.tsx';
 
 export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial<Exercise>; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [e, set] = useState<Exercise>({
@@ -22,7 +23,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
       setAdded((a) => [...a, ...data]);
     } catch { setPhotoError('Nie udało się odczytać zdjęcia. Spróbuj z plikiem JPG lub PNG.'); }
   };
-  const muscles = musclesOf(e);
+  const muscles = musclesOf(e), weighted = isWeighted(e);
   /** Tap order: main, secondary, none. */
   const cycle = (k: Muscle) => {
     const without = (l: Muscle[]) => l.filter((x) => x !== k);
@@ -45,9 +46,18 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
           })}
         </div>
       </div>
-      <Check label="Ciężar zależy od miejsca (inny wyciąg)" checked={e.perLocation} onChange={(perLocation) => set({ ...e, perLocation })} />
+      <div className="field"><span>Ciężar</span><Chips label="Ciężar" options={[['yes', 'Z ciężarem'], ['no', 'Bez ciężaru']]} value={weighted ? 'yes' : 'no'} onChange={(v) => set({ ...e, weighted: v === 'yes', types: typesOf(e) })} />{!weighted && <small>W treningu nie będzie pola na kilogramy, np. guma albo opór nie do ruszenia.</small>}</div>
+      <div className="field"><span>Jakie serie są możliwe</span>
+        <div className="chips" role="group" aria-label="Jakie serie są możliwe">
+          {TYPES.map(([t, label]) => {
+            const types = typesOf(e), on = types.includes(t);
+            return <button type="button" key={t} aria-pressed={on} disabled={on && types.length === 1} onClick={() => set({ ...e, weighted, types: TYPES.map(([x]) => x).filter((x) => (x === t ? !on : types.includes(x))) })}>{label}</button>;
+          })}
+        </div>
+      </div>
+      {weighted && <Check label="Ciężar zależy od miejsca (inny wyciąg)" checked={e.perLocation} onChange={(perLocation) => set({ ...e, perLocation })} />}
       <Check label="Oburącz (jeden wynik zamiast P i L)" checked={e.twoHanded} onChange={(twoHanded) => set({ ...e, twoHanded })} />
-      <Field label="Skok ciężaru (kg)"><NumInput label="Skok ciężaru" value={e.step} onChange={(n) => set({ ...e, step: n ?? 0 })} /></Field>
+      {weighted && <Field label="Najmniejszy krok ciężaru (kg)"><NumInput label="Skok ciężaru" value={e.step} onChange={(n) => set({ ...e, step: n ?? 0 })} /></Field>}
       <Field label="Opis" hint="Rączka, wysokość wyciągu, kąt, zakres ruchu, link do filmu"><textarea value={e.description} onChange={(v) => set({ ...e, description: v.target.value })} /></Field>
       <div className="field"><span>Zdjęcia</span>
         <div className="photos">
@@ -57,7 +67,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
         </div>
         {photoError && <small className="error" role="alert">{photoError}</small>}
       </div>
-      <button type="button" className="primary wide" disabled={!e.name.trim()} onClick={() => commit({ ...e, ...musclesOf(e), name: e.name.trim(), step: e.step || 0.5 })}>Zapisz</button>
+      <button type="button" className="primary wide" disabled={!e.name.trim()} onClick={() => commit({ ...e, ...musclesOf(e), weighted, types: typesOf(e), name: e.name.trim(), step: e.step || 0.5 })}>Zapisz</button>
       {initial.id && <button type="button" className="danger wide" onClick={() => commit({ ...e, archived: !e.archived })}>{e.archived ? 'Przywróć' : 'Ukryj z listy'}</button>}
     </Sheet>
   );
@@ -70,11 +80,11 @@ export function Exercises() {
   return (
     <main>
       <Header title="Baza ćwiczeń" />
-      <p className="muted">Tu są ćwiczenia i ich mięśnie. Serie i powtórzenia ustawiasz dopiero w planie.</p>
+      <p className="muted">Tu są ćwiczenia i ich mięśnie. Serie, powtórzenia i rodzaj progresji ustawiasz w planie.</p>
       <button type="button" className="ghost wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
       {list.map((e) => (
         <button type="button" key={e.id} className={`row ${e.archived ? 'skipped' : ''}`} onClick={() => setEdit(e)}>
-          <span><b>{e.name}</b><small>{[e.direction, e.perLocation && 'osobno dla miejsc', e.twoHanded && 'oburącz', e.archived && 'ukryte'].filter(Boolean).join(' · ')}</small></span>
+          <span><b>{e.name}</b><small>{[e.direction, !isWeighted(e) && 'bez ciężaru', e.perLocation && isWeighted(e) && 'osobno dla miejsc', e.twoHanded && 'oburącz', e.archived && 'ukryte'].filter(Boolean).join(' · ')}</small></span>
         </button>
       ))}
       {edit && <ExerciseEditor initial={edit} onClose={() => setEdit(null)} />}

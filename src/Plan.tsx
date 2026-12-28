@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { Block, Day, PlanItem } from './types.ts';
-import { blockWorkouts, plural, progressionLabel, today, uid, usualPlan } from './logic.ts';
+import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, today, uid, usualPlan } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
-import { PRESETS, ROLES, roleOf } from './analysis.ts';
+import { ROLES, roleOf } from './analysis.ts';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
@@ -150,7 +150,7 @@ export function BlockEditor({ id }: { id: string }) {
       <Analysis block={b} exercises={s.exercises} />
       </div>
       <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · serie wpisuj jak w zeszycie: 3x5, 3x10-13, 4x10s, Ch10, 3xMAX · najedź na ćwiczenie, a podświetli jego słupki · ★ = priorytetowe · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
-      {wide && <><datalist id="protocols">{PRESETS.map((x) => <option key={x} value={x} />)}</datalist><datalist id="intensity-table"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist><PlanTable block={b} exercises={s.exercises} act={act} /></>}
+      {wide && <><datalist id="intensity-table"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist><PlanTable block={b} exercises={s.exercises} act={act} /></>}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
         <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
@@ -166,7 +166,7 @@ export function BlockEditor({ id }: { id: string }) {
                 <>
                   <Field label="Nazwa dnia"><input value={d.name} placeholder="np. Pronacja" onChange={(e) => { const name = e.target.value; setDay(d.id, (x) => ({ ...x, name })); }} /></Field>
                   {d.items.map((p) => (
-                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList items={[p]} exercises={s.exercises} /><small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e?.direction, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
+                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList items={[p]} exercises={s.exercises} /><small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
                   ))}
                   <button type="button" className="primary wide" onClick={() => setAdding(d.id)}>+ Dodaj ćwiczenie</button>
                 </>
@@ -189,7 +189,7 @@ export function BlockEditor({ id }: { id: string }) {
       {adding && (
         <ExercisePicker onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);
-          const item: PlanItem = { protocol: { type: 'reps', sets: 3, reps: 5 }, restSec: 180, optional: false, intensity: '', note: '', ...usual, id: uid(), exerciseId: ex.id };
+          const item: PlanItem = { protocol: firstProtocol(ex), restSec: isWeighted(ex) ? 180 : 90, optional: false, intensity: '', note: '', ...usual, id: uid(), exerciseId: ex.id };
           setDay(adding, (d) => ({ ...d, items: [...d.items, item] }));
           if (!wide) setEditing({ day: adding, item: item.id });
           setAdding(null);

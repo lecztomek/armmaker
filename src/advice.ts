@@ -46,8 +46,8 @@ export function lastTest(ws: Workout[], ex: Exercise, exercises: Exercise[]): La
 export function testAdvice(ws: Workout[], block: Block | undefined, exercises: Exercise[], now: string): TestAdvice[] {
   // Directions the block develops; a priority with no exercise in the block counts too.
   const roles = (block?.days ?? []).flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => {
-    const dir = exercises.find((e) => e.id === i.exerciseId)?.direction;
-    return dir ? [{ dir, role: roleOf(i, dir, block) }] : [];
+    const ex = exercises.find((e) => e.id === i.exerciseId);
+    return ex ? [{ dir: ex.direction, role: roleOf(i, ex, block) }] : [];
   });
   const priorityDirs = new Set([
     ...roles.filter((r) => r.role === 'progress').map((r) => r.dir),
@@ -62,7 +62,7 @@ export function testAdvice(ws: Workout[], block: Block | undefined, exercises: E
   // A priority never tested: propose the lift the block trains it with.
   const untested = [...priorityDirs].filter((d) => !exercises.some((e) => tested.has(e.id) && e.direction === d))
     .flatMap((d) => {
-      const item = block?.days.flatMap((x) => (x.rest ? [] : x.items)).find((i) => hasWeight(i.protocol) && exercises.some((e) => e.id === i.exerciseId && e.direction === d && !e.archived));
+      const item = block?.days.flatMap((x) => (x.rest ? [] : x.items)).find((i) => exercises.some((e) => hasWeight(i.protocol, e) && e.id === i.exerciseId && e.direction === d && !e.archived));
       return item ? [exercises.find((e) => e.id === item.exerciseId)!] : [];
     });
 
