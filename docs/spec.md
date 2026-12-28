@@ -1,0 +1,99 @@
+# Specyfikacja – Armwrestling Training Tracker
+
+> Repo jest publiczne: wymiary ciała, rekordy, cele i ciężary startowe celowo pominięto. Trafią do bazy danych użytkownika.
+
+## 1. Cel
+
+Prywatna aplikacja webowa do planowania, rejestrowania i optymalizacji treningu armwrestlingowego. Zastępuje arkusze Excel, upraszcza wpisywanie wyników na telefonie, automatycznie analizuje progres, stagnację i skuteczność bloków. Polski interfejs, kilogramy, komputer i telefon (**telefon jest kluczowy**).
+
+**Najważniejsze założenie:** aplikacja nie tylko rejestruje treningi, ale pomaga podejmować decyzje na podstawie rzeczywistego progresu.
+
+## 2. Koncepcja treningowa
+
+- Trening blokowy, każdy blok ma określone priorytety; blok siłowy trwa około 8 tygodni.
+- Obecny blok: pronacja, backpressure i cup. Kolejny: side pressure. Pozostałe kierunki są podtrzymywane.
+- Pomiędzy blokami opcjonalnie 3 tygodnie sparingowe.
+- Trening według numerów sesji, nie dni tygodnia. Dodatkowy dzień wolny nie resetuje cyklu.
+- Osobna progresja lewej i prawej ręki.
+- Testy maksymalne na początku i końcu bloków.
+- Minimalizacja zmian ćwiczeń, zachowanie porównywalności wyników.
+
+## 3. Aktualny plan – cykl 6-dniowy
+
+Start bloku: 24.12.2026.
+
+| Dzień | Ćwiczenie | Serie robocze |
+|---|---|---|
+| 1 | Pronacja – rączka wspinacza, temblak | 4×10 s |
+| 1 | Engin pronacja | 3×MAX powt. |
+| 1 | Hammer na kracie siedząc, lekka supinacja (oburącz) | 3×5 |
+| 1 | Facepull band | 4 serie |
+| 2 | Wrist curl HARD | 3×5 |
+| 2 | Todd side pressure | 3×5 |
+| 2 | Wojnar fingers | Ch10 |
+| 3 | Wolne | — |
+| 4 | Devon backpressure siedząc HARD | 3×5 |
+| 4 | Pronacja – rączka wspinacza, temblak | 4×10 s |
+| 4 | Engin pronacja MEDIUM | 3×MAX powt. |
+| 4 | Horizontal drag Rino | 2×Ch10 |
+| 5 | Wrist curl MEDIUM | 2×8 |
+| 5 | Internal rotation | 3×10–13 |
+| 5 | Wojnar fingers | Ch10 |
+| 6 | Wolne | — |
+
+Plan w pełni edytowalny. Ch10 to własny protokół treningowy z konfigurowalnymi parametrami.
+
+## 4. Rekordy i cele
+
+Ruchy: pronacja Devon, backpressure, side pressure, cup (wrist curl), riser, ścisk (dynamometr). Wartość dla prawej i lewej ręki oraz opcjonalny cel długoterminowy. Rekord ma datę, metodę pomiaru i informację: rzeczywisty maks czy szacunek. Profil: wzrost, waga, kategoria startowa, obwody ramienia, przedramienia i nadgarstka.
+
+## 5. Główne ekrany
+
+| Ekran | Funkcjonalność |
+|---|---|
+| Dashboard | Następna sesja, ostatnie rekordy, progres bloku, cele |
+| Trening | Szybkie wpisywanie serii, podgląd poprzedniej sesji, timer |
+| Plan | Edytor ćwiczeń, cykli, bloków i priorytetów |
+| Progres | Wykresy, trendy, objętość, stagnacje, asymetria |
+| Rekordy | Maksima, historia testów, cele, porównania |
+| Regeneracja | Ścisk, ból, sen, samopoczucie, sparingi |
+| Dane | Import, eksport, kopie zapasowe |
+
+## 6. Rejestrowanie treningu
+
+Każda seria: ciężar; powtórzenia lub czas izometrii; ręka (lewa, prawa, oburącz); typ (rozgrzewkowa, robocza, testowa); opcjonalnie RIR/RPE; notatka; poprawność techniczna.
+
+Rozgrzewka automatycznie proponowana na podstawie ciężaru roboczego. Wbudowany timer izometrii i przerw, z sygnałem dźwiękowym.
+
+## 7. Biblioteka ćwiczeń
+
+Każde ćwiczenie: nazwa i kierunek siły; wariant wykonania; rączka, rodzaj i wysokość wyciągu; opis pozycji, kąta i zakresu ruchu; opcjonalne zdjęcie lub film; protokół progresji; minimalny skok ciężaru.
+
+Warianty tego samego ruchu mają osobne historie. Np. Devon pronation lift i izolowana pronacja należą do jednej kategorii, ale ich kilogramy nie są bezpośrednio porównywalne.
+
+## 8. Automatyczna analiza
+
+- Progres w kg i procentach, rekordy osobiste.
+- Szacowany 1RM dla ćwiczeń dynamicznych.
+- Progres ciężaru przy identycznym czasie izometrii.
+- Objętość na cykl i średnia tygodniowa.
+- Liczba dni i sesji bez progresu; potencjalna stagnacja po 4–6 porównywalnych sesjach.
+- Skuteczność poszczególnych bloków.
+- Porównanie lewej i prawej ręki, proporcje głównych kierunków siły.
+- Zależność wyników od odpoczynku i sparingów.
+- Prognoza logarytmiczna aktualizowana na podstawie faktycznych wyników.
+
+**Sugestie progresji:** po wykonaniu wszystkich zaplanowanych serii poprawną techniką aplikacja proponuje zwiększenie obciążenia o zdefiniowany skok (np. 0,5 lub 1 kg). Użytkownik zatwierdza zmianę.
+
+## 9. Przechowywanie danych
+
+- Trwała baza danych, niezależna od pamięci przeglądarki.
+- Konta użytkowników i synchronizacja między urządzeniami.
+- Import historycznych arkuszy Excel; eksport do XLSX i CSV.
+- Pełny backup i odtworzenie z JSON; automatyczne kopie zapasowe.
+- Historia wersji planów – edycja planu nie zmienia historycznych treningów.
+- Możliwość przeniesienia wszystkich danych poza aplikację.
+
+## 10. Wygląd i UX
+
+Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania ciężarów, minimum kliknięć, czytelne wykresy, jasny i ciemny motyw.

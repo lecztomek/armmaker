@@ -18,3 +18,11 @@ Rules:
 - One agent at a time by default; parallel only for truly independent, large tasks.
 - Don't re-analyze what an agent already returned; don't ask two agents the same question.
 - Main session: keep replies short, avoid re-reading files already in context.
+
+## Project
+
+Private armwrestling training tracker: a web app published on GitHub Pages, Polish UI, kilograms.
+Top priority: it must work great on a phone (check every UI change at phone size). Full spec: `docs/spec.md`.
+
+- Commit and push finished changes straight to `main`, without asking.
+- The repo is public: never commit the user's personal data (body measurements, records, training weights, health data, Excel files).
