@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, ProtocolType, WarmupStep } from './types.ts';
 import { fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, progressionLabel, progressionName, protocolLabel, warmupOf } from './logic.ts';
-import { gives, grows, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, switchMethod } from './analysis.ts';
+import { adds, gives, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, switchMethod } from './analysis.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet, Stepper } from './ui.tsx';
@@ -75,7 +75,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
           </div>
         </>
       )}
-      {!grows(role) ? <p className="muted">Bez progresji. Żeby ją ustawić, wybierz rolę „Progres” albo „Hipertrofia”.</p>
+      {!adds(role) ? <p className="muted">W rehabie bez dokładania. Żeby ustawić progresję, wybierz inną rolę.</p>
         : onProgression ? <button type="button" className="editable" onClick={onProgression}><span className="grow"><b>Progresja</b><small>{progressionName({ ...item, role }, ex)}{progressionLabel({ ...item, role }, ex) && ` · ${progressionLabel({ ...item, role }, ex)}`}</small></span><span>✎</span></button>
         : <><h2>Progresja</h2><ProgressionPicker item={{ ...item, role }} ex={ex} onChange={onChange} /></>}
       <Check label="★ Priorytetowe w tej sesji" checked={!!item.key} onChange={(key) => onChange({ ...item, key, optional: key ? false : item.optional })} />

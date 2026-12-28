@@ -44,7 +44,8 @@ test('the plan shows the weight for the next time', () => {
   const done = (kg: number): Workout => ({ id: 'd', kind: 'training', blockId: block.id, blockName: '', dayIndex: 3, title: '', date: '2026-02-20', location: 'Dom', startedAt: 1, finishedAt: 1, status: 'done', items: [{ ...it, sets: it.sets.map((s) => ({ ...s, done: true, r: { P: 5, L: 5 }, w: { P: kg, L: kg } })) }] });
   assert.equal(nextKg([], block, item, exercises, 'Dom', now), null);
   assert.deepEqual(nextKg([done(40)], block, { ...item, role: 'progress' }, exercises, 'Dom', now), { P: 41, L: 41 });
-  assert.deepEqual(nextKg([done(40)], block, { ...item, role: 'maintain' }, exercises, 'Dom', now), { P: 40, L: 40 });
+  assert.deepEqual(nextKg([done(40)], block, { ...item, role: 'maintain' }, exercises, 'Dom', now), { P: 41, L: 41 });
+  assert.deepEqual(nextKg([done(40)], block, { ...item, role: 'rehab' }, exercises, 'Dom', now), { P: 40, L: 40 });
   const holds = nextKg([done(40)], block, { ...item, protocol: { type: 'iso', sets: 3, secs: 10 } }, exercises, 'Dom', now)!;
   assert.ok(holds.P! > 33 && holds.P! < 37, `${holds.P}`);
 });

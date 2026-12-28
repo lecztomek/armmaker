@@ -9,7 +9,7 @@ import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/typ
 const ex: Exercise = { id: 'curl', name: 'Curl', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 0.5 };
 const item = (id: string, reps = 5, more: Partial<PlanItem> = {}): PlanItem => ({ id, exerciseId: 'curl', protocol: { type: 'reps', sets: 3, reps, repsMax: null, secs: null }, restSec: 180, optional: false, note: '', role: 'progress', ...more });
 const day = (id: string, items: PlanItem[]) => ({ id, name: id, rest: !items.length, items });
-const block: Block = { id: 'b', name: 'B', goal: '', priorities: '', order: 1, status: 'planned', pos: 0, days: [day('1', [item('a')]), day('2', []), day('3', [item('b')]), day('4', []), day('5', [item('c', 10, { role: 'maintain' })]), day('6', []), day('7', [])] } as unknown as Block;
+const block: Block = { id: 'b', name: 'B', goal: '', priorities: '', order: 1, status: 'planned', pos: 0, days: [day('1', [item('a')]), day('2', []), day('3', [item('b')]), day('4', []), day('5', [item('c', 10, { role: 'rehab' })]), day('6', []), day('7', [])] } as unknown as Block;
 const g: Progression = { on: true, kind: 'weight', step: 1, pct: null, sessions: 1, goal: null };
 
 test('the same sets in two sessions share one rule, other sets do not', () => {
@@ -48,7 +48,7 @@ test('general rules from the settings reach every plan, but not exercises with a
     setMethods(DEFAULT_METHODS.map((m) => (m.id === 'r5' ? { ...m, restSec: 240, pct: 85, progression: { ...g, step: 2 } } : m)));
     assert.equal(progressionOf(item('a'), ex).step, 2);
     assert.equal(progressionOf(item('a', 5, { progression: g }), ex).step, 1);
-    assert.equal(progressionOf(item('a', 5, { role: 'maintain' }), ex).on, false);
+    assert.equal(progressionOf(item('a', 5, { role: 'rehab' }), ex).on, false);
     assert.equal(usualPct(item('a').protocol), 85);
     assert.equal(switchMethod(item('a', 10, { restSec: 120 }), '5').restSec, 240, 'an untouched rest follows');
     assert.equal(switchMethod(item('a', 10, { restSec: 90 }), '5').restSec, 90, 'a rest set by hand stays');
@@ -195,4 +195,11 @@ test('a saved list gets new ready progressions, but not those taken off it', () 
     setPresets(own, DEFAULT_PRESETS.map((p) => p.id));
     assert.equal(presets().some((p) => p.id === 'hold'), false);
   } finally { setPresets(); }
+});
+
+test('a maintained lift may grow, more slowly, and standing so far does not hold it back', () => {
+  const at8 = (role: 'progress' | 'maintain', ws: Workout[] = []) => { const b: Block = { ...block, days: [day('1', [item('a', 5, { role })])] }, [r] = rules(b, [ex]).list; return paceOf(ws, [b], b, r, 'B', [ex], 'Dom', '2026-12-28', 40, 48).at(8).mid; };
+  assert.ok(at8('maintain') > 1 && at8('maintain') < at8('progress'));
+  const flat = Array.from({ length: 8 }, (_, n): Workout => { const it = makeItem(item('a'), ex); it.sets.forEach((x) => { x.done = true; x.w = { B: 40 }; x.r = { B: 5 }; }); return { ...maxWorkout(ex, `2026-${n < 4 ? 11 : 12}-${String((n % 4) * 7 + 1).padStart(2, '0')}`, 'Dom', { B: 1 }), id: `f${n}`, kind: 'training', items: [it] }; });
+  assert.equal(at8('maintain', flat), at8('maintain'));
 });

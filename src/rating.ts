@@ -102,7 +102,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
     ...(!grow.length ? ['Wybierz kierunki, na których się skupiasz, albo ustaw rolę „Progres” albo „Hipertrofia” przy głównych ćwiczeniach.'] : []),
     ...(off.length ? [`Ćwiczenie ma rosnąć, a progresja wyłączona: ${name(off)}.`] : []),
     ...(vague.length ? [`Podaj, przy ilu powtórzeniach dołożyć ciężar: ${name(vague)}.`] : []),
-    ...(pushed > 6 ? [`Dokładasz w ${pushed} ćwiczeniach naraz. Łatwiej rosnąć w 3–5, resztę ustaw na utrzymanie.`] : []),
+    ...(pushed > 6 ? [`Dokładasz w ${pushed} ćwiczeniach naraz. Łatwiej rosnąć w 3–5, w reszcie zmniejsz liczbę serii (utrzymanie).`] : []),
   ]);
 
   // Against what was really done lately

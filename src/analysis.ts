@@ -123,9 +123,11 @@ export const isNamed = (b: Block | undefined, direction: string) =>
 export const ROLES: [Role, string][] = [['progress', 'Progres'], ['size', 'Hipertrofia'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
 /** Roles that are meant to improve. */
 export const grows = (r: Role | undefined) => r === 'progress' || r === 'size';
+/** Maintaining means fewer sets, not the same weight for ever; only rehab never adds. */
+export const adds = (r: Role | undefined) => r !== 'rehab';
 export const ROLE_HINT: Record<Role, string> = {
   progress: 'Rośnie siła: ciężko, mało powtórzeń, dokładasz ciężar.', size: 'Rośnie mięsień: zwykle 6–15 powtórzeń, blisko upadku, najpierw powtórzenia, potem ciężar.',
-  maintain: 'Trzymasz poziom: mało serii, ten sam ciężar.', rehab: 'Lekko i bez bólu, nie liczy się do objętości.',
+  maintain: 'Mniej serii, ale nadal ciężko. Ciężar może rosnąć, gdy sesje się udają.', rehab: 'Lekko i bez bólu, nie liczy się do objętości.',
 };
 /** Repetitions or holds that build muscle well. */
 export const isGrowthSet = (i: PlanItem) => i.protocol.type === 'free' || sizeSet(i) >= 0.8;

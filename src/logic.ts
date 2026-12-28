@@ -458,7 +458,7 @@ export function addKg(kg: number, g: Progression, ex?: Exercise): number {
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
 /** The progression set in the plan. Without one: from the settings of this kind of sets, else the default kind, but nothing for exercises without weight. */
 export function progressionOf(item: PlanItem, ex?: Exercise): Progression {
-  const kinds = kindsOf(item, ex), can = kinds.length > 0 && (!item.role || item.role === 'progress' || item.role === 'size');
+  const kinds = kindsOf(item, ex), can = kinds.length > 0 && item.role !== 'rehab';
   const full = (g: Progression) => { const c = current(g); return { ...c, kind: c.kind ?? (item.protocol.repsMax ? 'double' : 'weight') }; };
   const g = item.progression && full(item.progression), own = methodFor(item.protocol)?.progression, usual = own && full(own);
   if (g && kinds.includes(g.kind)) return { ...g, on: g.on && can };

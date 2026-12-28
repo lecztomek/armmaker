@@ -73,7 +73,7 @@ test('an exercise without weight is never pushed; progression comes from the pla
   assert.equal(progressionLabel(reps, band), '', 'nothing by itself');
   assert.equal(progressionLabel(setKind(reps, 'reps', band), band), '+1 powt. po udanej sesji');
   assert.deepEqual(see(reps, machine), [true, 'progress', true, true]);
-  assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'maintain', false, true], 'a filler with weight');
+  assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'maintain', true, true], 'a filler with weight');
   assert.equal(protocolLabel(firstProtocol(by('wojnar'))), '3×Ch10');
 });
 
