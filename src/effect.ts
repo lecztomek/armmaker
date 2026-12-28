@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem } from './types.ts';
-import { analyse, grows, MUSCLES, musclesOf, repsOf, roleOf } from './analysis.ts';
+import { analyse, grows, heavySet, MUSCLES, musclesOf, repsOf, roleOf, sizeSet } from './analysis.ts';
 import { chosen } from './focus.ts';
 
 /**
@@ -16,22 +16,6 @@ export const AIMS: [Aim, string][] = [['strength', 'Siła'], ['both', 'Siła i m
 export interface Part { name: string; score: number; dose: number; perWeek: number }
 export interface Effect { strength: number; mass: number; directions: Part[]; muscles: Part[]; /** All directions the plan develops. */ dirs: string[] }
 
-/** How well one set builds maximal strength: the heavier the better. */
-export function heavySet(i: PlanItem): number {
-  const p = i.protocol, secs = p.secs ?? 10;
-  if (p.type === 'free') return 0.15;
-  if (p.type === 'iso' || p.type === 'over') return secs <= 12 ? 1 : secs <= 30 ? 0.6 : 0.3;
-  const r = repsOf(i);
-  return r <= 5 ? 1 : r <= 8 ? 0.75 : r <= 12 ? 0.5 : r <= 20 ? 0.3 : 0.15;
-}
-/** How well one set builds size: from 5 to 30 reps much the same; very short work gives less. */
-export function sizeSet(i: PlanItem): number {
-  const p = i.protocol, secs = p.secs ?? 10;
-  if (p.type === 'free') return 0.5;
-  if (p.type === 'over' || p.type === 'iso') return secs <= 12 ? 0.5 : secs <= 60 ? 1 : 0.7;
-  const r = repsOf(i);
-  return r < 5 ? 0.7 : r <= 30 ? 1 : 0.5;
-}
 /** Diminishing returns, 1 at the dose where more gives next to nothing. */
 const curve = (dose: number, k: number, full: number) => Math.min(1, (1 - Math.exp(-dose / k)) / (1 - Math.exp(-full / k)));
 const strengthOf = (dose: number, perWeek: number) => curve(dose, 3, 10) * (perWeek >= 1.9 ? 1 : 0.8 + 0.2 * Math.max(0, perWeek - 1) / 0.9);
@@ -92,7 +76,7 @@ export function bestChanges(b: Block, exercises: Exercise[], aim: Aim): Change[]
     const put = (x: PlanItem) => (items: PlanItem[]) => items.map((y) => (y.id === i.id ? x : y));
     if (i.protocol.sets < 5) attempt(dir, `${one(day)}: ${ex.name} o 1 serię więcej`, day, put({ ...i, protocol: { ...i.protocol, sets: i.protocol.sets + 1 } }));
     if (i.protocol.type === 'reps' && aim !== 'mass' && !size && repsOf(i) > 5) attempt(dir, `${one(day)}: ${ex.name} po 5 powtórzeń zamiast ${Math.round(repsOf(i))}, ciężej`, day, put({ ...i, protocol: { ...i.protocol, reps: 5, repsMax: null } }));
-    if (size && sizeSet(i) < 1 && i.protocol.type === 'reps') attempt(dir, `${one(day)}: ${ex.name} po 8–12 powtórzeń zamiast ${Math.round(repsOf(i))}`, day, put({ ...i, protocol: { ...i.protocol, reps: 8, repsMax: 12 } }));
+    if (size && sizeSet(i) < 0.8 && i.protocol.type === 'reps') attempt(dir, `${one(day)}: ${ex.name} po 8–12 powtórzeń zamiast ${Math.round(repsOf(i))}`, day, put({ ...i, protocol: { ...i.protocol, reps: 8, repsMax: 12 } }));
     if (n > 1 && aim !== 'mass' && !size) attempt(dir, `${one(day)}: ${ex.name} na początek sesji`, day, (items) => [i, ...items.filter((y) => y.id !== i.id)]);
     if (i.optional) attempt(dir, `${one(day)}: ${ex.name} na stałe, nie opcjonalnie`, day, put({ ...i, optional: false }));
   }));

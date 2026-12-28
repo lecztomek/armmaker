@@ -42,7 +42,7 @@ export function WeekChart() {
           <span>{fmtDate(w.from)} – {fmtDate(addDays(w.from, 6))}{at === weeks.length - 1 && ' · trwa'}{w.planName && ` · ${w.planName}`}</span>
           <div><span><b>{plural(total(w.split), 'seria', 'serie', 'serii')}</b>{w.target != null && ` z ${Math.round(w.target)} w planie`}</span><span>{STYLES.filter((k) => w.split[k]).map((k) => `${STYLE_NAME[k]} ${w.split[k]}`).join(' · ')}{w.sparrings > 0 && ` · ${plural(w.sparrings, 'sparing', 'sparingi', 'sparingów')}`}</span></div>
         </div>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Serie na siłę, masę i wytrzymałość w kolejnych tygodniach. Dane w tabeli poniżej.">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Serie ciężkie, średnie i lekkie w kolejnych tygodniach. Dane w tabeli poniżej.">
           {groups.map((g) => g.id && <g key={g.a}><line x1={x(g.a)} x2={x(g.a)} y1={8} y2={H - B} className="grid" /><svg x={x(g.a)} y="0" width={(g.z - g.a + 1) * step - 4} height={T}><text x="4" y="16" className="phase-name">{g.name}</text></svg></g>)}
           {Array.from({ length: Math.floor(top / grid) + 1 }, (_, i) => i * grid).map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 5} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
           {weeks.map((k, i) => {

@@ -1,7 +1,7 @@
 import { joinedNext, linkNext, supersetOf } from './superset.ts';
 import { useState, type DragEvent } from 'react';
 import type { Block, Day, Exercise, PlanItem, ProgressionKind, Role } from './types.ts';
-import { analyse, character, contribution, grows, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
+import { analyse, character, contribution, effective, gives, grows, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
 import { addLabel, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, startLabel, usualPct, uid } from './logic.ts';
 import { KgLine } from './KgLine.tsx';
 import { NumInput } from './ui.tsx';
@@ -9,7 +9,6 @@ import { NumInput } from './ui.tsx';
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const LEVEL: Record<Level, string> = { none: 'brak', low: 'mało', ok: 'ok', high: 'dużo' };
 
-const one = (n: number) => fmt(Math.round(n * 10) / 10);
 
 export function SplitBar({ split }: { split: Split }) {
   const t = total(split);
@@ -71,11 +70,9 @@ export function SessionBars({ block, day, exercises, active }: { block: Block; d
       <tbody>{list.map((k) => {
         const r = days.find((x) => x.name === k), w = weeks[k], level = r && n > 1 ? freshOf(r, at) : 'fresh';
         const when = [r?.next[prev] && `wczoraj ${fmt(r.sets[prev])}`, r?.next[at] && `jutro ${fmt(r.sets[next])}`].filter(Boolean).join(', ');
-        const cell = (strong: boolean) => {
-          const segs = mine.filter((x) => x.sets[k] && (styleOf(x.p) === 'strength') === strong), sets = segs.reduce((m, x) => m + x.sets[k]!, 0);
-          return <td><span className={`${sets ? level : ''} ${active && !segs.some((x) => x.p.id === active) ? 'dim' : ''}`} title={segs.map((x) => `${x.ex?.name}: ${one(x.sets[k]!)}`).join(', ')}>{sets ? one(sets) : ''}</span></td>;
-        };
-        return <tr key={k}><th>{k}{w.priority && ' ★'}{w.level !== 'ok' && <small>tydzień: {LEVEL[w.level]}</small>}</th>{cell(true)}{cell(false)}<td><span className={level}>{when || 'świeży'}</span></td></tr>;
+        const all = effective(day, exercises, k), mark = active ? effective(day, exercises, k, active) : null;
+        const cell = (of: 'strong' | 'big') => <td><span className={`${all[of] ? level : ''} ${mark && !mark[of] ? 'dim' : ''}`} title={mine.filter((x) => x.sets[k]).map((x) => `${x.ex?.name}: ${fmt(effective(day, exercises, k, x.p.id)[of])}`).join(', ')}>{all[of] ? fmt(all[of]) : ''}</span></td>;
+        return <tr key={k}><th>{k}{w.priority && ' ★'}{w.level !== 'ok' && <small>tydzień: {LEVEL[w.level]}</small>}</th>{cell('strong')}{cell('big')}<td><span className={level}>{when || 'świeży'}</span></td></tr>;
       })}</tbody>
     </table></div>
   );
@@ -148,7 +145,7 @@ function ItemRow({ items, next, onHover, block, p, ex, day, act }: { items: Plan
       </div></td>
       <td className="setscell"><NumInput label={`${name}: liczba serii`} value={p.protocol.sets} onChange={(n) => n && set((x) => ({ ...x, protocol: { ...x.protocol, sets: Math.min(30, Math.max(1, Math.round(n))) } }))} /><small>×</small>
         <select aria-label={`${name}: typ`} value={methodOf(p.protocol)} onChange={(e) => { const m = e.target.value; if (m === OTHER) act.edit(day, p.id); else set((x) => ({ ...x, protocol: withMethod(x.protocol, m) })); }}>{methodsOf(ex, p.protocol).map((m) => <option key={m}>{m}</option>)}<option value={OTHER}>Inny…</option></select></td>
-      <td><span className="style"><i className={style} />{STYLE_NAME[style]}</span></td>
+      <td><span className="style"><i className={style} />{gives(p)}</span></td>
       <td className="startcell">{hasWeight(p.protocol, ex) && (p.start?.kg ? <button type="button" title="Ciężar na start" onClick={() => act.edit(day, p.id)}>{startLabel(p, ex) || 'start: kg'}</button>
         : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}{ex && <KgLine p={p} ex={ex} block={block} />}</td>
       <td className="rest">{joined ? <small>bez przerwy</small> : <><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></>}{next && <button type="button" className="link" aria-pressed={joined} aria-label={`${name}: superseria z następnym`} title={joined ? `Superseria z: ${next}. Dotknij, żeby rozłączyć` : `Połącz w superserię z: ${next}`} onClick={link}>{joined ? '↓ superseria' : '+ superseria'}</button>}</td>

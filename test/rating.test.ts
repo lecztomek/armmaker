@@ -54,7 +54,9 @@ test('strength and size follow different rules', () => {
   const plan = (reps: number, sets: number, days: number): Block => ({ ...block, priorities: 'Cup', days: Array.from({ length: 7 }, (_, n) => (n % 2 === 0 && n / 2 < days ? { id: `d${n}`, name: '', rest: false, items: [{ ...block.days[1].items[0], id: `i${n}`, protocol: { type: 'reps' as const, sets, reps, repsMax: null } }] } : rest)) });
   const e = (r: number, s: number, d: number) => planEffect(plan(r, s, d), ex)!;
   assert.ok(e(5, 3, 2).strength > e(12, 3, 2).strength + 0.15, 'heavy work for strength');
-  assert.equal(e(5, 3, 2).mass, e(12, 3, 2).mass, 'any load for size');
+  assert.equal(e(6, 3, 2).mass, e(12, 3, 2).mass, 'any load for size');
+  const five = e(5, 3, 2).mass / e(12, 3, 2).mass, three = e(3, 3, 2).mass / e(12, 3, 2).mass;
+  assert.ok(five > 0.85 && five < 1 && three < 0.7, `very short sets give less: ${five} ${three}`);
   assert.ok(e(5, 3, 2).strength > e(5, 6, 1).strength, 'more often for strength');
   assert.ok(Math.abs(e(10, 4, 2).mass - e(10, 8, 1).mass) < 1e-9, 'not for size');
   const more = (k: 'strength' | 'mass') => e(5, 5, 3)[k] - e(5, 3, 3)[k];
@@ -78,7 +80,7 @@ test('hypertrophy is a role of its own', () => {
   const wrist = block.days[1].items[0], as = (role: 'progress' | 'size', reps: number): Block => ({ ...block, aim: 'strength', priorities: '', days: [{ ...block.days[1], items: [{ ...wrist, role, protocol: { type: 'reps', sets: 4, reps } }] }, block.days[2]] });
   const min = (b: Block) => analyse(b, exercises).weeks['Zginacze nadgarstka'].min;
   assert.deepEqual([min(as('progress', 5)), min(as('size', 10))], [5, 10], 'size needs more sets, whatever the plan is for');
-  assert.match(text(as('size', 5), 'mass'), /rola „Hipertrofia”, a 4×5 buduje głównie siłę/);
+  assert.match(text(as('size', 3), 'mass'), /rola „Hipertrofia”, a 4×3 buduje głównie siłę/);
   assert.doesNotMatch(text(as('size', 10), 'mass'), /rola „Hipertrofia”/);
   assert.ok(progressionLabel({ ...wrist, role: 'size', protocol: { type: 'reps', sets: 3, reps: 8, repsMax: 12 } }, exercises.find((e) => e.id === 'wrist')).startsWith('do 12 powt., potem'));
   assert.ok(!rate(as('size', 10)).changes.some((c) => /po 5 powtórzeń/.test(c.text)));

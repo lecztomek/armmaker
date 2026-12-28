@@ -34,7 +34,8 @@ export function musclesOf(ex: Pick<Exercise, 'id' | 'direction' | 'main' | 'seco
 }
 
 export type Style = 'strength' | 'mass' | 'endurance';
-export const STYLE_NAME: Record<Style, string> = { strength: 'siła', mass: 'hipertrofia', endurance: 'wytrzymałość' };
+/** Names of the loads, not of the effects: a heavy set builds muscle too, see heavySet and sizeSet. */
+export const STYLE_NAME: Record<Style, string> = { strength: 'ciężkie', mass: 'średnie', endurance: 'lekkie' };
 /** Reps of one set, the middle of a range; for MAX the goal or a guess. */
 export function repsOf(i: PlanItem): number {
   const p = i.protocol;
@@ -49,6 +50,28 @@ export function styleOf(i: PlanItem): Style {
   return reps <= 5 ? 'strength' : reps <= 15 ? 'mass' : 'endurance';
 }
 
+/** How well one set builds maximal strength: the heavier the better. */
+export function heavySet(i: PlanItem): number {
+  const p = i.protocol, secs = p.secs ?? 10;
+  if (p.type === 'free') return 0.15;
+  if (p.type === 'iso' || p.type === 'over') return secs <= 12 ? 1 : secs <= 30 ? 0.6 : 0.3;
+  const r = repsOf(i);
+  return r <= 5 ? 1 : r <= 8 ? 0.75 : r <= 12 ? 0.5 : r <= 20 ? 0.3 : 0.15;
+}
+/** How well one set builds size: from 6 to 30 reps the same, nearly as much with 5; very short work gives less. */
+export function sizeSet(i: PlanItem): number {
+  const p = i.protocol, secs = p.secs ?? 10;
+  if (p.type === 'free') return 0.5;
+  if (p.type === 'over' || p.type === 'iso') return secs <= 12 ? 0.5 : secs <= 60 ? 1 : 0.7;
+  const r = repsOf(i);
+  return r <= 3 ? 0.5 : r < 5 ? 0.7 : r < 6 ? 0.85 : r <= 30 ? 1 : 0.5;
+}
+/** What an exercise is good for; most sets of 5–8 reps build both. */
+export function gives(i: PlanItem): string {
+  const strong = heavySet(i) >= 0.75, big = sizeSet(i) >= 0.75;
+  return strong && big ? 'siła + hipertr.' : strong ? 'siła' : big ? 'hipertrofia' : 'lekkie';
+}
+
 export type Split = Record<Style, number>;
 const empty = (): Split => ({ strength: 0, mass: 0, endurance: 0 });
 export const total = (s: Split) => s.strength + s.mass + s.endurance;
@@ -56,7 +79,7 @@ export function character(s: Split): string {
   const t = total(s);
   if (!t) return '';
   const top = (Object.keys(s) as Style[]).sort((a, b) => s[b] - s[a])[0];
-  return s[top] / t >= 0.65 ? { strength: 'siłowo', mass: 'na masę', endurance: 'lekko / wytrzymałość' }[top] : 'mieszanie';
+  return s[top] / t >= 0.65 ? { strength: 'głównie ciężko', mass: 'średnie ciężary', endurance: 'lekko' }[top] : 'ciężko i średnio';
 }
 
 /** Optional exercises are often skipped, rehab is no training. The order in a session matters for strength only, see effect.ts. */
@@ -100,11 +123,11 @@ export const ROLES: [Role, string][] = [['progress', 'Progres'], ['size', 'Hiper
 /** Roles that are meant to improve. */
 export const grows = (r: Role | undefined) => r === 'progress' || r === 'size';
 export const ROLE_HINT: Record<Role, string> = {
-  progress: 'Rośnie siła: ciężko, mało powtórzeń, dokładasz ciężar.', size: 'Rośnie mięsień: 6–15 powtórzeń blisko upadku, najpierw powtórzenia, potem ciężar.',
+  progress: 'Rośnie siła: ciężko, mało powtórzeń, dokładasz ciężar.', size: 'Rośnie mięsień: zwykle 6–15 powtórzeń, blisko upadku, najpierw powtórzenia, potem ciężar.',
   maintain: 'Trzymasz poziom: mało serii, ten sam ciężar.', rehab: 'Lekko i bez bólu, nie liczy się do objętości.',
 };
 /** Repetitions or holds that build muscle well. */
-export const isGrowthSet = (i: PlanItem) => { const p = i.protocol; return p.type === 'free' || (p.type === 'iso' || p.type === 'over' ? (p.secs ?? 10) >= 20 : p.type !== 'reps' || (repsOf(i) >= 6 && repsOf(i) <= 30)); };
+export const isGrowthSet = (i: PlanItem) => i.protocol.type === 'free' || sizeSet(i) >= 0.8;
 /** Set by hand, else progress for the block's priorities and maintenance for the rest. Without priorities all is progress. */
 /** Without weight an exercise is maintained unless the plan says otherwise. */
 export function roleOf(i: PlanItem, ex: Pick<Exercise, 'id' | 'direction' | 'weighted'> | undefined, b: Block | undefined): Role {
@@ -118,12 +141,22 @@ const heavyOn = (d: Block['days'][number], exercises: Exercise[]) => new Set((d.
   .flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? musclesOf(e).main : []; }));
 /** heavy: hard work on both days; light: at least 2 sets on both. */
 export type Link = 'heavy' | 'light' | null;
-export interface MuscleDays { name: Muscle; /** Sets on each day of the cycle. */ sets: number[]; /** Of them for strength; the rest builds muscle. */ strong: number[]; /** Days with heavy work for it. */ hard: boolean[]; /** Overlap of a day with the next one; the last day meets the first. */ next: Link[] }
+export interface MuscleDays { name: Muscle; /** Sets on each day of the cycle. */ sets: number[]; /** Effective sets for strength and for size; one set can count for both. */ strong: number[]; big: number[]; /** Days with heavy work for it. */ hard: boolean[]; /** Overlap of a day with the next one; the last day meets the first. */ next: Link[] }
+/** Sets of a day that count for strength and for size of a muscle, to half a set as it is an estimate. */
+export function effective(d: Block['days'][number], exercises: Exercise[], name: Muscle, only?: string): { strong: number; big: number } {
+  const items = d.rest ? [] : d.items, w = weights(items), half = (n: number) => Math.round(n * 2) / 2;
+  let strong = 0, big = 0;
+  items.forEach((i, n) => {
+    const sets = only && only !== i.id ? 0 : contribution(i, exercises.find((e) => e.id === i.exerciseId), w[n])[name] ?? 0;
+    strong += sets * heavySet(i); big += sets * sizeSet(i);
+  });
+  return { strong: half(strong), big: half(big) };
+}
 export function muscleDays(b: Block, exercises: Exercise[]): MuscleDays[] {
   const n = b.days.length, by = b.days.map((d) => volume(d.rest ? [] : d.items, exercises).muscles), heavy = b.days.map((d) => heavyOn(d, exercises));
   return MUSCLES.map((name): MuscleDays => {
     const sets = by.map((m) => Math.round((m[name] ? total(m[name]!) : 0) * 10) / 10);
-    return { name, sets, strong: by.map((m) => Math.round((m[name]?.strength ?? 0) * 10) / 10), hard: heavy.map((h) => h.has(name)), next: sets.map((x, i): Link => { const j = (i + 1) % n; return n < 2 ? null : heavy[i].has(name) && heavy[j].has(name) ? 'heavy' : x >= 2 && sets[j] >= 2 ? 'light' : null; }) };
+    return { name, sets, strong: b.days.map((d) => effective(d, exercises, name).strong), big: b.days.map((d) => effective(d, exercises, name).big), hard: heavy.map((h) => h.has(name)), next: sets.map((x, i): Link => { const j = (i + 1) % n; return n < 2 ? null : heavy[i].has(name) && heavy[j].has(name) ? 'heavy' : x >= 2 && sets[j] >= 2 ? 'light' : null; }) };
   }).filter((r) => r.sets.some((x) => x > 0));
 }
 

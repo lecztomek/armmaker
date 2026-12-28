@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
 import { addKg, DEFAULT_PCT, fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, KIND_NAME, kindsOf, progressionLabel, progressionOf, protocolLabel, setKind, stepOf, warmupOf } from './logic.ts';
-import { grows, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, STYLE_NAME, styleOf, withMethod } from './analysis.ts';
+import { gives, grows, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, withMethod } from './analysis.ts';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet, Stepper } from './ui.tsx';
 
@@ -54,7 +54,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
       {role === 'size' && !isGrowthSet(item) && <p className="notice">{protocolLabel(p)} buduje głównie siłę. <button type="button" className="ghost" onClick={() => onChange(setKind({ ...item, role, restSec: 120, protocol: { type: 'reps', sets: p.sets, reps: 8, repsMax: 12, secs: null } }, 'double', ex))}>Ustaw {p.sets}×8–12</button></p>}
       <div className="field"><span>Liczba serii</span><Stepper label="Liczba serii" step={1} value={p.sets} onChange={(n) => n && setP({ sets: Math.min(30, Math.max(1, Math.round(n))) })} /></div>
       <div className="field"><span>Typ</span><Chips label="Typ" options={methodsOf(ex, p).map((x) => [x, x] as const)} value={methodOf(p)} onChange={(x) => onChange({ ...item, protocol: withMethod(p, x) })} />
-        <small>{TYPE_HINT[p.type]} · {STYLE_NAME[styleOf(item)]}</small></div>
+        <small>{TYPE_HINT[p.type]} · {gives(item)}</small></div>
       <div className="grid2">
         {isTimed(p) && <Field label="Czas (s)"><NumInput label="Czas" value={p.secs} onChange={(n) => setP({ secs: int(n) })} /></Field>}
         {p.type === 'reps' && <Field label="Powtórzenia"><NumInput label="Powtórzenia" value={p.reps} onChange={(n) => setP({ reps: int(n) })} /></Field>}

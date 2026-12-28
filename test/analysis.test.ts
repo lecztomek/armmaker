@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, methodsOf, muscleDays, musclesOf, around, freshOf, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
+import { analyse, character, methodsOf, effective, muscleDays, musclesOf, around, freshOf, roleOf, styleOf, volume, weights, withDirection, withMethod } from '../src/analysis.ts';
 import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
@@ -24,8 +24,8 @@ test('sets go to main muscles in full and to secondary by half, scaled to a week
 test('character follows reps and time', () => {
   assert.deepEqual(block.days.flatMap((d) => d.items).map(styleOf),
     ['strength', 'mass', 'strength', 'endurance', 'strength', 'strength', 'strength', 'strength', 'strength', 'mass', 'strength', 'mass', 'mass', 'strength']);
-  assert.equal(character({ strength: 5, mass: 5, endurance: 0 }), 'mieszanie');
-  assert.equal(character({ strength: 9, mass: 1, endurance: 0 }), 'siłowo');
+  assert.equal(character({ strength: 5, mass: 5, endurance: 0 }), 'ciężko i średnio');
+  assert.equal(character({ strength: 9, mass: 1, endurance: 0 }), 'głównie ciężko');
 });
 
 test('notes: too little for a priority, heavy days in a row, unmarked muscles', () => {
@@ -101,4 +101,13 @@ test('the colour of a muscle on a day', () => {
   assert.equal(around({ ...block, days: [one, rest, empty, { ...rest, id: 'r2' }] }, two.id, pro, exercises).level, 'fresh');
   const r = muscleDays({ ...block, days: [one, one, rest, one, rest] }, exercises).find((x) => x.name === 'Pronatory')!;
   assert.deepEqual([0, 1, 3].map((d) => freshOf(r, d)), ['heavy', 'heavy', 'fresh']);
+});
+
+test('one set counts for strength and for size', () => {
+  const wrist = { ...block.days[1].items[0], role: 'progress' as const, optional: false }, day = (p: object) => ({ ...block.days[1], items: [{ ...wrist, protocol: { type: 'reps' as const, sets: 3, ...p } }] });
+  const of = (p: object) => effective(day(p), exercises, 'Zginacze nadgarstka');
+  assert.deepEqual(of({ reps: 5 }), { strong: 3, big: 2.5 });
+  assert.deepEqual(of({ reps: 10 }), { strong: 1.5, big: 3 });
+  assert.deepEqual(of({ reps: 2 }), { strong: 3, big: 1.5 });
+  assert.deepEqual(of({ type: 'iso', secs: 10 }), { strong: 3, big: 1.5 });
 });

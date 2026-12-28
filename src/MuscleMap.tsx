@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import type { Block, Exercise } from './types.ts';
 import { freshOf, muscleDays, type MuscleDays } from './analysis.ts';
 import { fmt } from './logic.ts';
+import { OVERLAP, Why } from './Why.tsx';
 import { Chips, useWide } from './ui.tsx';
 
 /** What the three colours mean; the same in the map, the sessions and the exercise picker. */
@@ -15,7 +16,7 @@ export function MuscleMap({ block, exercises }: { block: Block; exercises: Exerc
   const rows = muscleDays(block, exercises), n = block.days.length;
   if (!rows.length) return null;
   const cell = (r: MuscleDays, i: number, kind: Kind) => {
-    const x = kind === 'all' ? r.sets[i] : kind === 'strength' ? r.strong[i] : Math.round((r.sets[i] - r.strong[i]) * 10) / 10;
+    const x = kind === 'all' ? r.sets[i] : kind === 'strength' ? r.strong[i] : r.big[i];
     return <td key={`${i}${kind}`} className={`${block.days[i].rest ? 'off' : ''} ${kind === 'strength' && wide ? 'first' : ''}`}><span className={x ? freshOf(r, i) : ''}>{x ? fmt(x) : ''}</span></td>;
   };
   const cols = (i: number) => (wide && !block.days[i].rest ? 2 : 1);
@@ -29,7 +30,8 @@ export function MuscleMap({ block, exercises }: { block: Block; exercises: Exerc
           {wide && <tr className="kindrow"><th />{block.days.map((d) => (d.rest ? <th key={d.id} /> : [<th key={d.id} className="first">siła</th>, <th key={`${d.id}m`}>hipertr.</th>]))}</tr>}</thead>
         <tbody>{rows.map((r) => <tr key={r.name}><th>{r.name}</th>{block.days.map((_, i) => (cols(i) === 2 ? [cell(r, i, 'strength'), cell(r, i, 'mass')] : cell(r, i, wide ? 'all' : pick)))}</tr>)}</tbody>
       </table></div>
-      <small className="muted">Liczba to serie, mięsień poboczny liczy się za pół. Siła: do 5 powtórzeń i krótkie trzymania, reszta to hipertrofia. Czerwony: w obu dniach ciężkie ćwiczenie główne od 3 serii. Żółty: w obu dniach co najmniej 2 serie. Ostatni dzień styka się z pierwszym.</small>
+      <small className="muted">Liczby to serie skuteczne: jedna seria może budować i siłę, i mięsień, więc liczy się w obu kolumnach. Przykład: 3×5 daje 3 na siłę i 2,5 na hipertrofię, 3×10 daje 1,5 i 3. Mięsień poboczny liczy się za pół. Czerwony: w obu dniach ciężkie ćwiczenie główne od 3 serii. Żółty: w obu dniach co najmniej 2 serie.</small>
+      <Why list={OVERLAP} />
     </section>
   );
 }

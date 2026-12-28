@@ -9,6 +9,14 @@ export const PLAN: Source[] = [
   ['Siła rośnie najbardziej w ćwiczeniach z początku sesji. Dla masy kolejność nie ma znaczenia.', 'Nunes i in., 2021', 'https://pubmed.ncbi.nlm.nih.gov/32077380/'],
   ['Praca statyczna wzmacnia głównie w kącie, w którym trzymasz.', 'Lanza i in., 2019', 'https://link.springer.com/article/10.1007/s00421-019-04229-z'],
 ];
+/** What the map of muscles and days rests on. */
+export const OVERLAP: Source[] = [
+  ['Mięsień rośnie podobnie przy ciężkich i lżejszych seriach blisko upadku, siła lepiej przy ciężkich. Dlatego 3×5 liczy się po obu stronach.', 'Lopez i in., 2021', 'https://pubmed.ncbi.nlm.nih.gov/33433148/'],
+  ['Bardzo krótkie serie dają mięśniom mniej: przy tej samej liczbie serii 8–12 powtórzeń powiększyło udo bardziej niż 2–4.', 'Schoenfeld i in., 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5131226'],
+  ['7 serii po 4 powtórzenia, 4 po 8 i 3 po 12 dało podobny przyrost mięśnia. Siła rosła najsłabiej przy 12.', 'Kubo i in., 2020', 'https://pubmed.ncbi.nlm.nih.gov/32304514/'],
+  ['Trening dzień po dniu dał w badaniu taką samą siłę jak z przerwami. Czerwony to więc ostrożność, a nie dowód, że plan nie zadziała.', 'Yang i in., 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6015912'],
+  ['Powód ostrożności to ścięgna: ich przebudowa po wysiłku trwa do ok. 3 dni.', 'Miller i in., 2005', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1474228'],
+];
 /** What forecasts and verdicts on progress rest on, see forecast.ts and status.ts. */
 export const PROGRESS: Source[] = [
   ['Siła rośnie po krzywej logarytmicznej: najwięcej na początku, potem coraz wolniej. Tak wyszło u 14 690 osób śledzonych do prawie 7 lat.', 'Steele i in., 2022', 'https://pure.solent.ac.uk/en/publications/long-term-time-course-of-strength-adaptation-to-minimal-dose-resi/'],

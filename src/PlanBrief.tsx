@@ -7,7 +7,6 @@ import { SplitBar } from './PlanTable.tsx';
 import { useRating } from './RatingCard.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
-const HEAD: Record<string, string> = { siłowo: 'głównie siła', 'na masę': 'głównie hipertrofia', 'lekko / wytrzymałość': 'głównie wytrzymałość', mieszanie: 'siła i masa razem' };
 
 /** What a plan is about, without reading it: directions, strength or mass, how much and on which days. */
 export function PlanBrief({ block, exercises, noScore }: { block: Block; exercises: Exercise[]; noScore?: boolean }) {
@@ -27,7 +26,7 @@ export function PlanBrief({ block, exercises, noScore }: { block: Block; exercis
         <small>{focus.length ? 'Różowe: na tym skupia się plan.' : 'Nie wybrano, na czym skupia się plan.'}</small>
       </div>
       <div className="briefcol">
-        <h3>Rodzaj pracy: {HEAD[kind] ?? kind}</h3>
+        <h3>Rodzaj pracy: {kind}</h3>
         <SplitBar split={v.split} />
         <span className="legend">{(['strength', 'mass', 'endurance'] as Style[]).filter((k) => v.split[k]).map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]} {Math.round((v.split[k] / sum) * 100)}%</span>)}</span>
         <div className="lines">

@@ -1,3 +1,4 @@
+import { joinedNext } from './superset.ts';
 import type { Block, Exercise, Workout } from './types.ts';
 import { analyse, grows, isGrowthSet, MUSCLES, musclesOf, roleOf, total, volume, type Muscle } from './analysis.ts';
 import { bestChanges, planEffect, SESSION_CAP, type Aim, type Change, type Effect } from './effect.ts';
@@ -40,7 +41,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
     const wrong = live.filter((x) => x.role === 'size' && !isGrowthSet(x.i));
     add('mass', 'Masa', aim === 'mass' ? 5 : aim === 'strength' ? 1 : 3, effect.mass - 0.1 * Math.min(3, wrong.length), effect.muscles.map((m) => `${low(m.name)} ${ten(m.score)}`).join(', '), [
       ...thin.map((m) => `${m.name}: ${one(m.sets)} serii na tydzień${m.sets - m.dose >= 1 ? `, ale krótkie trzymania i lekkie serie dają mniej masy, więc liczy się ${one(m.dose)}` : ''}. Masa rośnie od liczby serii: celuj w ${m.min}–${m.max}, po 6–15 powtórzeń, blisko upadku.`),
-      ...wrong.map((x) => `${x.ex.name}: rola „Hipertrofia”, a ${protocolLabel(x.i.protocol)} buduje głównie siłę. Ustaw 6–15 powtórzeń, np. 8–12, albo zmień rolę na „Progres”.`),
+      ...wrong.map((x) => `${x.ex.name}: rola „Hipertrofia”, a ${protocolLabel(x.i.protocol)} buduje głównie siłę. Ustaw co najmniej 6 powtórzeń, np. 8–12, albo zmień rolę na „Progres”.`),
     ]);
   }
 
@@ -61,8 +62,8 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
   const perWeek = training.length * week, clash = a.notes.filter((n) => /dzień po dniu/.test(n.text)).map((n) => n.text);
   // Sparrings of the last four weeks load the arm as much as a training.
   const fights = ws.filter((x) => x.kind === 'sparring' && x.status === 'done' && x.date <= now && x.date > addDays(now, -28)).length / 4, dense = perWeek + fights > 5.2;
-  add('rest', 'Regeneracja', 2, 1 - 0.3 * clash.length - (dense ? 0.4 : 0), `${one(perWeek)} treningu i ${one(7 - perWeek)} dnia wolnego na tydzień${fights ? `, do tego ostatnio ${one(fights)} sparingu` : ''}${clash.length ? ', ale ciężkie dni wypadają obok siebie' : ''}`, [
-    ...clash.map((t) => `${t}. Rozdziel je dniem wolnym, zamień dni albo zrób jeden lżej.`),
+  add('rest', 'Regeneracja', 2, 1 - 0.2 * clash.length - (dense ? 0.4 : 0), `${one(perWeek)} treningu i ${one(7 - perWeek)} dnia wolnego na tydzień${fights ? `, do tego ostatnio ${one(fights)} sparingu` : ''}${clash.length ? ', ale ciężkie dni wypadają obok siebie' : ''}`, [
+    ...clash.map((t) => `${t}. Siła może rosnąć mimo to, ale ścięgna przebudowują się po wysiłku do ok. 3 dni. Bezpieczniej rozdzielić te dni albo jeden zrobić lżej.`),
     ...(dense ? ['Ścięgna wracają do siebie wolniej niż mięśnie. Zostaw co najmniej 2 dni wolne w tygodniu, sparing licz jak trening.'] : []),
   ]);
 
@@ -85,6 +86,11 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
       ...(v.minutes < 20 && training.length > 2 ? [`${name}: tylko ok. ${v.minutes} min, można go połączyć z innym.`] : []),
     ];
   });
+  // Two exercises for the same muscle in a row leave less weight and fewer reps for the second one.
+  for (const d of training) for (const [n, x] of d.items.entries()) if (joinedNext(d.items, x.id)) {
+    const [p, q] = [x, d.items[n + 1]].map((i) => exercises.find((e) => e.id === i.exerciseId)), same = p && q ? musclesOf(p).main.filter((m) => musclesOf(q).main.includes(m)) : [];
+    if (p && q && same.length) layout.push(`Dzień ${d.n}: superseria ${p.name} i ${q.name} męczy ten sam mięsień (${same.join(', ').toLowerCase()}), więc zrobisz mniej powtórzeń. Lepiej łączyć ćwiczenia na różne mięśnie.`);
+  }
   const late = aim === 'mass' ? [] /* order matters for strength only */ : a.notes.filter((n) => /przenieś je na początek/.test(n.text)).map((n) => n.text);
   const times = training.map((d) => volume(d.items, exercises).minutes);
   add('session', 'Układ sesji', 1, 1 - 0.25 * (layout.length + late.length), `sesje po ${Math.min(...times) === Math.max(...times) ? times[0] : `${Math.min(...times)}–${Math.max(...times)}`} min`, [...late, ...layout]);
