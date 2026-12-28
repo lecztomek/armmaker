@@ -29,14 +29,17 @@ function changes(done: Workout[], perPlace: (id: string) => boolean): Map<Workou
 /** Everything done, as one table: a line per training and a row per exercise. */
 export function History() {
   const { workouts, exercises } = useStore();
-  const [adding, setAdding] = useState(false), [kind, setKind] = useState<Kind>('all'), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), wide = useWide(), span = wide ? 6 : 3;
+  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), wide = useWide(), span = wide ? 6 : 3;
   const done = useMemo(() => workouts.filter((w) => w.status === 'done').sort(newestFirst), [workouts]);
+  const isKind = (w: Workout, k: Kind) => k === 'all' || w.kind === k || (k === 'training' && w.kind === 'free');
+  // Trainings first; tests and sparrings on demand.
+  const kind = picked ?? (done.some((w) => isKind(w, 'training')) ? 'training' : 'all');
   const diff = useMemo(() => changes(done, (id) => !!exercises.find((e) => e.id === id)?.perLocation), [done, exercises]);
-  const list = done.filter((w) => (kind === 'all' || w.kind === kind || (kind === 'training' && w.kind === 'free')) && (!only || w.items.some((i) => i.exerciseId === only && !i.skipped)));
-  const used = exercises.filter((e) => done.some((w) => w.items.some((i) => i.exerciseId === e.id))).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  const list = done.filter((w) => isKind(w, kind) && (!only || w.items.some((i) => i.exerciseId === only && !i.skipped)));
+  const used = exercises.filter((e) => e.id === only || done.some((w) => isKind(w, kind) && w.items.some((i) => i.exerciseId === e.id))).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
   const months = new Map<string, Workout[]>();
   for (const w of list.slice(0, shown)) months.set(w.date.slice(0, 7), [...(months.get(w.date.slice(0, 7)) ?? []), w]);
-  const kinds = ([['all', 'Wszystko'], ['training', 'Treningi'], ['test', 'Testy'], ['sparring', 'Sparingi']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => w.kind === k || (k === 'training' && w.kind === 'free')));
+  const kinds = ([['training', 'Treningi'], ['test', 'Testy maksów'], ['sparring', 'Sparingi'], ['all', 'Wszystko']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => isKind(w, k)));
   const dirOf = (id: string) => exercises.find((e) => e.id === id)?.direction;
   const cell = (i: WorkoutItem, h: Hand) => { const d = diff.get(i)?.[h]; return <>{handSummary(i, h).split(', ').map((t) => {
     // „36 kg × 5/5/5” reads quicker in a column as 36 kg and 3×5.

@@ -23,7 +23,7 @@ export function Dashboard() {
   const { s, now, plan, series } = useInsight(), goals = useGoals().views.filter((g) => g.state !== 'reached');
   const [past, setPast] = useState(false), wide = useWide();
   const { block, trainIdx, note } = nextUp(s, now), day = block?.days[trainIdx];
-  const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst), last = done.find((w) => w.kind !== 'sparring');
+  const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst), last = done.find((w) => w.kind === 'training' || w.kind === 'free');
   const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
   const weekday = new Date(`${now}T12:00:00Z`).getUTCDay(), monday = addDays(now, -((weekday + 6) % 7));
   const week = weekly(s.workouts, s.blocks, s.exercises, plan, now).at(-1), sets = week && week.from === monday ? total(week.split) : 0;
@@ -68,8 +68,8 @@ export function Dashboard() {
       <section className="card">
         <Head title="Ten tydzień" to="postep/serie" />
         <div className="week">{DAYS.map((name, i) => {
-          const d = addDays(monday, i), kinds = [...new Set(done.filter((w) => w.date === d).map((w) => KIND[w.kind]))], sparring = kinds.includes('sparing');
-          return <span key={name} className={`${kinds.length ? 'on' : ''} ${d === now ? 'now' : ''}`} aria-label={`${name}: ${kinds.join(' i ') || 'nic'}`}><small>{name}</small><i>{!kinds.length ? '' : sparring ? (kinds.length > 1 ? 'S+' : 'S') : kinds.includes('trening') ? '✓' : 'M'}</i></span>;
+          const d = addDays(monday, i), kinds = [...new Set(done.filter((w) => w.date === d && w.kind !== 'test' /* a max test is no training */).map((w) => KIND[w.kind]))], sparring = kinds.includes('sparing');
+          return <span key={name} className={`${kinds.length ? 'on' : ''} ${d === now ? 'now' : ''}`} aria-label={`${name}: ${kinds.join(' i ') || 'nic'}`}><small>{name}</small><i>{!kinds.length ? '' : sparring ? (kinds.length > 1 ? 'S+' : 'S') : '✓'}</i></span>;
         })}</div>
         {block && <div className="rings">
           <div><Ring parts={[{ part: trained / perWeek }]} label={`Treningi: ${trained} z ${perWeek}`}><b>{trained}</b><small>z {perWeek}</small></Ring><b>Treningi</b></div>
