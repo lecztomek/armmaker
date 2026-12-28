@@ -52,8 +52,9 @@ export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: 
   const usual: Pace = { own: false, at: (w) => { const g = (TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
   const maxPace = grow(all.find((x) => x.kind === 'max' && x.exerciseId === r.ex.id && x.key.endsWith(`|${at0}`))) ?? usual, pace = grow(s) ?? maxPace;
   // Without a max the first weight tells about it: it is picked as the usual share of the max for such sets.
-  const first = r.item.start?.kg?.[hand] ?? (s ? null : kg);
-  max ??= first ? (first * 100) / usualPct(r.item.protocol) : null;
+  // One exercise has one max, so the best of its sets in the plan speaks for the others too.
+  const worth = (x: PlanItem, v?: number | null) => (v && x.protocol.type !== 'test' ? (v * 100) / usualPct(x.protocol) : 0);
+  max ??= Math.max(worth(r.item, s ? null : kg), ...b.days.flatMap((d) => (d.rest ? [] : d.items)).filter((x) => x.exerciseId === r.ex.id).map((x) => worth(x, x.start?.kg?.[hand]))) || null;
   // Own results that stand still say more than the max does.
   if (!kg || !max || (pace.own && pace.at(8).mid < 1.02)) return pace;
   const room = (max * reach(r.item, progressionOf(r.item, r.ex))) / kg;

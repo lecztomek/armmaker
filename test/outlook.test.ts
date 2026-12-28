@@ -126,3 +126,9 @@ test('without a max the first weight tells how much room there is', () => {
   assert.ok(Math.abs(after(5, 50 * usualPct(item('a', 5).protocol) / 100) - 52.5 / 1.2) < 0.01);
   assert.ok(Math.abs(after(8, 50 * usualPct(item('a', 8).protocol) / 100) - 52.5 / 1.3) < 0.01);
 });
+
+test('all sets of one exercise share its max', () => {
+  const b: Block = { ...block, days: [{ id: 'd', rest: false, name: '', items: [item('a', 5, { start: { kg: { B: 40 } } }), item('b', 8, { start: { kg: { B: 30 } } })] }] };
+  const r = rules(b, [ex]).list.find((x) => x.item.id === 'b')!, max = 4000 / usualPct(item('a', 5).protocol);
+  assert.ok(Math.abs(30 * paceOf([], [b], b, r, 'B', [ex], 'Dom', '2026-12-28', 30).at(8).mid - (max * 1.05) / 1.3) < 0.01);
+});
