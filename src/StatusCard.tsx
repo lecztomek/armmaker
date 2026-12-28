@@ -1,5 +1,6 @@
 import { fmt, today } from './logic.ts';
 import { counts, status, VERDICT, type LiftStatus, type Trend } from './status.ts';
+import { PROGRESS, Why } from './Why.tsx';
 import { useStore } from './store.ts';
 import { go } from './ui.tsx';
 
@@ -29,7 +30,8 @@ export function StatusCard() {
         {group('Na progres', judged.filter((l) => l.role === 'progress'))}
         {group('Na utrzymanie', judged.filter((l) => l.role !== 'progress'))}
         {wait.length > 0 && <p className="muted">Jeszcze bez oceny: {[...new Set(wait.map((l) => l.name))].join(', ')}.</p>}
-        <small className="muted">Ostatnie 8 tygodni: najlepszy wynik z ostatnich sesji wobec wcześniejszych. Liczy się ciężar i powtórzenia.</small>
+        <small className="muted">Ostatnie 8 tygodni: najlepszy wynik z ostatnich sesji wobec wcześniejszych. Liczy się ciężar i powtórzenia. Dwa testy tej samej siły różnią się zwykle o ok. 4%, więc mniejszą zmianę maksa potwierdź kolejnym testem.</small>
+        <Why list={PROGRESS} />
       </section>
     </div>
   );
@@ -42,7 +44,7 @@ function Lift({ l }: { l: LiftStatus }) {
       <i className={ok ? 'up' : l.trend} aria-hidden="true">{ok ? '✓' : ICON[l.trend]}</i>
       <span><b>{l.star && '★ '}{l.name}</b><small>{l.detail}</small></span>
       <em>{word(l)}</em>
-      <p>{l.hands.map((h) => <small key={h.hand}>{h.hand !== 'B' && <b>{h.hand} </b>}{h.trend === 'wait' ? h.to : h.from === h.to ? `${h.to}, bez zmian` : <>{h.from} → {h.to} ({h.pct > 0 ? '+' : ''}{fmt(Math.round(h.pct * 1000) / 10)}%)</>}</small>)}</p>
+      <p>{l.hands.map((h) => <small key={h.hand}>{h.hand !== 'B' && <b>{h.hand} </b>}{h.trend === 'wait' ? h.to : h.from === h.to ? `${h.to}, bez zmian` : <>{h.from} → {h.to} ({h.pct > 0 ? '+' : ''}{fmt(Math.round(h.pct * 1000) / 10)}%{h.unsure ? ', w granicy błędu testu' : ''})</>}</small>)}</p>
     </div>
   );
 }

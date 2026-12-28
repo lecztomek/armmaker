@@ -272,7 +272,7 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 
 /* Plan rating: strength and size apart */
 .aimpick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .aimpick button { min-height: 44px; border-radius: 12px; background: var(--field); border: 2px solid transparent; font-size: 15px; padding: 0 4px; } .aimpick button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
-.effect b { font-size: 18px; } .effect b small { display: inline; font-weight: 400; } .gains { text-align: right; } .gains small { white-space: nowrap; color: var(--ok); font-weight: 600; } .why li { overflow-wrap: anywhere; } .rating .why ul { padding-left: 20px; } .why a { color: var(--accent); }
+.effect b { font-size: 18px; } .effect b small { display: inline; font-weight: 400; } .gains { text-align: right; } .gains small { white-space: nowrap; color: var(--ok); font-weight: 600; } .why li { overflow-wrap: anywhere; } .card .why ul { margin: 0; padding: 4px 0 8px 20px; display: grid; gap: 8px; font-size: 14px; } .why a { color: var(--accent); }
 
 /* Computer: menu at the side, a 12-part grid with the same gap everywhere */
 @media (min-width: 900px) {

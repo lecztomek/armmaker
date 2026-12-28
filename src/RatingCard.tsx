@@ -4,15 +4,9 @@ import { fmt, today } from './logic.ts';
 import { ratePlan } from './rating.ts';
 import { status } from './status.ts';
 import { useStore } from './store.ts';
+import { PLAN, Why } from './Why.tsx';
 import { useWide } from './ui.tsx';
 
-const WHY: [string, string, string][] = [
-  ['Seria, w której mięsień tylko pomaga, liczy się za pół. Masa rośnie z liczbą serii, siła szybciej przestaje od nich rosnąć, za to zyskuje na częstszym treningu.', 'Pelland i in., Sports Medicine 2026', 'https://link.springer.com/10.1007/s40279-025-02344-w'],
-  ['Na siłę najlepiej działa ciężar powyżej 80% maksa, na masę różne ciężary działają podobnie.', 'Currier i in., BJSM 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10579494/'],
-  ['Masa rośnie lepiej, gdy kończysz serię blisko upadku. Dla siły nie ma to dużego znaczenia, możesz zostawić zapas.', 'Robinson i in., Sports Medicine 2024', 'https://link.springer.com/article/10.1007/s40279-024-02069-2'],
-  ['Siła rośnie najbardziej w ćwiczeniach z początku sesji. Dla masy kolejność nie ma znaczenia.', 'Nunes i in., 2021', 'https://pubmed.ncbi.nlm.nih.gov/32077380/'],
-  ['Praca statyczna wzmacnia głównie w kącie, w którym trzymasz.', 'Lanza i in., 2019', 'https://link.springer.com/article/10.1007/s00421-019-04229-z'],
-];
 const mark = (n: number) => (n >= 0.85 ? ['good', '✓'] : n >= 0.5 ? ['mid', '!'] : ['poor', '✕']);
 
 const ten = (n: number) => fmt(Math.round(n * 100) / 10);
@@ -41,10 +35,7 @@ export function RatingCard({ block }: { block: Block }) {
           : <div key={a.id} className={`area ${c}`}><div className="arealine">{head}</div></div>;
       })}
       </details>
-      <details className="why"><summary>Skąd te zasady</summary><ul>
-        {WHY.map(([text, name, url]) => <li key={url}>{text} <a href={url} target="_blank" rel="noreferrer">{name}</a></li>)}
-        <li>Nie znalazłem badań, które mierzyłyby to u armwrestlerów. Kształt zasad jest z badań, dokładne progi, przeliczniki serii i kary za brak równowagi albo gęste treningi to nasze przybliżenie. Ocena nie zna Twoich kontuzji.</li>
-      </ul></details>
+      <Why list={PLAN}>Nie znalazłem badań, które mierzyłyby to u armwrestlerów. Kształt zasad jest z badań, dokładne progi, przeliczniki serii i kary za brak równowagi albo gęste treningi to nasze przybliżenie. Ocena nie zna Twoich kontuzji.</Why>
     </section>
   );
 }

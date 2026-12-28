@@ -111,5 +111,5 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
   if (bare.length) areas.find((x) => x.id === 'volume')!.tips.push(`Zaznacz w Bazie mięśnie, bo teraz się nie liczą: ${bare.join(', ')}.`);
   const score = Math.round((areas.reduce((n, x) => n + x.score * x.weight, 0) / areas.reduce((n, x) => n + x.weight, 0)) * 100) / 10;
   const worst = areas.filter((x) => x.score < 0.95 && x.tips.length).sort((x, y) => (1 - y.score) * y.weight - (1 - x.score) * x.weight);
-  return { score, word: score >= 8.5 ? 'Bardzo dobry plan' : score >= 7 ? 'Dobry plan' : score >= 5 ? 'Plan do poprawy' : 'Słaby plan', areas, aim, effect, changes, first: worst.slice(0, 3).map((x) => x.tips[0]) };
+  return { score, word: score >= 9 ? 'Bardzo dobry plan' : score >= 7 ? 'Dobry plan' : score >= 5 ? 'Plan do poprawy' : 'Słaby plan', areas, aim, effect, changes, first: worst.slice(0, 3).map((x) => x.tips[0]) };
 }

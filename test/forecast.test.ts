@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { roleOf } from '../src/analysis.ts';
-import { allSeries, at, forecast, ownSlope, phases, stagnation } from '../src/forecast.ts';
+import { allSeries, at, forecast, ownSlope, phases, stagnation, TYPICAL_GAIN } from '../src/forecast.ts';
 import { addDays, makeItem, progressionLabel } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Block, Exercise, Workout } from '../src/types.ts';
@@ -74,4 +74,10 @@ test('role comes from priorities unless set, and only progress suggests more wei
   assert.equal(roleOf(hammer, { id: 'x', direction: 'Riser' }, { ...block, priorities: '' }), 'progress');
   assert.equal(progressionLabel({ ...pron, role: 'maintain' }), '');
   assert.equal(progressionLabel({ ...pron, role: 'progress' }), '+2,5% po udanej sesji');
+});
+
+test('the range allows for the error of a test, and a year brings what studies saw in trained lifters', () => {
+  const p = series('pronMax'), f = forecast(p, 'P', [], now)!, week = at(f, '2026-12-28')!;
+  assert.ok((week.hi - week.lo) / 2 / 50 >= 0.042);
+  assert.ok(TYPICAL_GAIN / Math.log(9) * Math.log(53) > 0.075 && TYPICAL_GAIN / Math.log(9) * Math.log(53) < 0.125);
 });

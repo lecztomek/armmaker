@@ -32,3 +32,7 @@ test('goals stay out of a shared plan', async () => {
   const { block, exercises } = starterPlan(1), clean = await encodePlan(block, exercises);
   assert.equal(await encodePlan(block, exercises.map((e) => ({ ...withGoals(e, { P: 50 }, now, { P: 40 }) }))), clean);
 });
+test('a goal with a deadline has a chance: an easy one bigger than a hard one, never certain', () => {
+  const c = (P: number) => { const e = withGoals(ex, { P }, now, { P: 40 }); return view({ ...e, goalInfo: { ...e.goalInfo, by: '2027-02-20' } }, s(40, 43, 45))!.hands[0].chance!; };
+  assert.ok(c(45.5) > c(48) && c(48) > c(60) && c(60) === 0.05 && c(45.5) <= 0.95, `${c(45.5)} ${c(48)} ${c(60)}`);
+});

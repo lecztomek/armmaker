@@ -1,9 +1,10 @@
 import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
 import { roleOf } from './analysis.ts';
+import { TEST_ERROR } from './forecast.ts';
 import { blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
 
 export type Trend = 'up' | 'flat' | 'down' | 'wait';
-export interface HandTrend { hand: Hand; trend: Trend; pct: number; from: string; to: string }
+export interface HandTrend { hand: Hand; trend: Trend; pct: number; from: string; to: string; /** A test changed by less than two tests of the same strength usually differ. */ unsure: boolean }
 export interface LiftStatus { key: string; name: string; detail: string; role: Role; star: boolean; test: boolean; sessions: number; trend: Trend; hands: HandTrend[]; /** Sessions in a row without a new best. */ since: number }
 export type Verdict = 'good' | 'mixed' | 'stuck' | 'down' | 'wait';
 export interface Status { verdict: Verdict; lifts: LiftStatus[]; notes: string[]; up: number; flat: number; down: number }
@@ -29,10 +30,10 @@ export function mark(i: WorkoutItem, h: Hand, bare: boolean): Mark | null {
 const best = (m: Mark[]) => m.reduce((a, b) => (b.score > a.score ? b : a));
 function handTrend(hand: Hand, marks: Mark[], test: boolean): HandTrend {
   const n = marks.length, last = marks[n - 1]?.label ?? '';
-  if (n < (test ? 2 : 3)) return { hand, trend: 'wait', pct: 0, from: '', to: last };
+  if (n < (test ? 2 : 3)) return { hand, trend: 'wait', pct: 0, from: '', to: last, unsure: false };
   // The best of the latest sessions against the best before them: one weak day changes nothing.
   const k = test ? 1 : Math.min(3, Math.floor(n / 2)), was = best(marks.slice(test ? -2 : 0, -k)), is = best(marks.slice(-k)), pct = is.score / was.score - 1;
-  return { hand, trend: pct > UP ? 'up' : pct < DOWN ? 'down' : 'flat', pct, from: was.label, to: is.label };
+  return { hand, trend: pct > UP ? 'up' : pct < (test ? -TEST_ERROR : DOWN) ? 'down' : 'flat', pct, from: was.label, to: is.label, unsure: test && pct !== 0 && Math.abs(pct) < TEST_ERROR };
 }
 
 /** Is the training of the last 8 weeks working? Judged on lifts meant to progress; the others only have to hold. */
@@ -74,7 +75,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   const notes: string[] = [];
   if (!judged) notes.push('Ocena pojawi się po 3 sesjach tego samego ćwiczenia z takim samym zapisem serii.');
   const last = done.filter((w) => w.kind !== 'test').at(-1), gap = last ? daysBetween(last.date, now) : 0;
-  if (gap >= 10) notes.push(`Ostatni trening był ${gap} dni temu. Po przerwie zacznij trochę lżej.`);
+  if (gap >= 10) notes.push(`Ostatni trening był ${gap} dni temu. Zacznij trochę lżej${gap >= 21 ? '. Spokojnie, po przerwie siła wraca dużo szybciej, niż ją budowałeś' : ''}.`);
   let missed = false;
   if (block) {
     const days = Math.min(28, daysBetween(start, now) + 1), train = block.days.filter((d) => !d.rest).length;
@@ -88,7 +89,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);
   if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń.`);
   const fading = lifts.filter((l) => l.role === 'maintain' && l.trend === 'down');
-  if (fading.length) notes.push(`Na utrzymanie, ale ${plural(fading.length, 'spada', 'spadają', 'spada')}: ${fading.map((l) => l.name).join(', ')}.`);
+  if (fading.length) notes.push(`Na utrzymanie, ale ${plural(fading.length, 'spada', 'spadają', 'spada')}: ${fading.map((l) => l.name).join(', ')}. Na utrzymanie zwykle wystarcza raz w tygodniu, ale z niezmniejszonym ciężarem.`);
   return { verdict, lifts, notes, up, flat, down };
 }
 

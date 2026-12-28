@@ -62,7 +62,7 @@ export function GoalsScreen() {
                 <span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><b>{fmt(h.last)} / {fmt(h.goal)} kg</b>
                 <div className="track" role="img" aria-label={`${Math.round(h.part * 100)}% drogi do celu`}><i className={h.hand} style={{ width: `${Math.max(2, h.part * 100)}%` }} /></div>
                 <small>{h.start != null ? `start ${fmt(h.start)}` : ''}</small><small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `${Math.round(h.part * 100)}%, brakuje ${fmt(h.goal - h.last)} kg`}</small>
-                {!h.reached && h.last != null && <p className="muted">{h.hit ? `Prognoza: ok. ${fmtDate(h.hit)}` : 'Prognoza nie sięga celu w najbliższych miesiącach'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, a w terminie ok. ${one(h.byThen)} kg`}</p>}
+                {!h.reached && h.last != null && <p className="muted">{h.hit ? `Prognoza: ok. ${fmtDate(h.hit)}` : 'Prognoza nie sięga celu w najbliższych miesiącach'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, a w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && <>. Szansa w terminie: ok. {Math.round(h.chance * 100)}%</>}</p>}
               </div>
             ))}
             {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && <p className="notice">Obecny plan nie rozwija tego kierunku ({v.exercise.direction.toLowerCase()}), więc cel stoi.</p>}

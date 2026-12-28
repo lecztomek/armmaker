@@ -46,15 +46,23 @@ export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], no
   return out;
 }
 
+/** The range lo–hi holds about two results in three. */
 export interface FPoint { date: string; mid: number; lo: number; hi: number }
 /** What the pace comes from: this exercise's own results, the user's other exercises, or a typical value. */
 export type Basis = 'own' | 'others' | 'typical';
 export interface Gain { from: string; to: string; kg: number; weeks: number }
 export interface Forecast { hand: Hand; basis: Basis; points: FPoint[]; /** The logarithmic curve through past results. */ curve: { date: string; v: number }[]; gains: Gain[] }
-/** Assumed gain over the first 8 weeks of focus when there is no own trend yet. */
+/**
+ * Assumed gain over the first 8 weeks of focus when there is no own trend yet. On the logarithmic curve this makes 9% in
+ * a year; thousands of powerlifters gained about 7.5–12.5% in their first year of competing (sources in Why.tsx).
+ */
 export const TYPICAL_GAIN = 0.05;
 /** No forecast promises more than this per 8 weeks, whatever the first jumps looked like. */
 const GAIN_CAP = 0.1;
+/** Beginners gain at least 30% in the first year; a steeper own curve is luck of the first results. */
+const SLOPE_CAP = 0.3 / Math.log(53);
+/** Two tests of the same strength differ by about this much (median of 32 studies). */
+export const TEST_ERROR = 0.042;
 const HORIZON = 240;
 /** Charts show this many days of it. */
 export const AHEAD = 84;
@@ -110,7 +118,10 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
   const clock = clockOf(s, plan, pts[0].date, until, last.date, now), ref = basisPts.at(-1)!;
   const own = enoughFor(s, basisPts.length, clock.get(ref.date)!) ? fit(basisPts, clock) : null;
   const usual = (others ?? TYPICAL_SLOPE) * last.y, n = s.kind === 'max' ? basisPts.length - 1 : (basisPts.length - 1) / 3;
-  const b = Math.max(0, own ? (own.b * n + usual) / (n + 1) : usual);
+  const b = Math.min(last.y * SLOPE_CAP, Math.max(0, own ? (own.b * n + usual) / (n + 1) : usual));
+  // How much one result strays from the curve: the usual error of a test, corrected by the user's own scatter.
+  const misses = own ? basisPts.reduce((q, p) => q + ((p.y - own.a - own.b * Math.log(1 + clock.get(p.date)!)) / last.y) ** 2, 0) : 0;
+  const error = Math.sqrt((3 * TEST_ERROR ** 2 + misses) / (3 + Math.max(0, own ? basisPts.length - 2 : 0)));
 
   // Without an own curve the start of the clock is unknown, so the pace begins like in a new block of training.
   const w0 = clock.get(last.date)!, base = own ? w0 : 0;
@@ -121,7 +132,7 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
   // Weekly, plus plan borders so that every change of direction is visible.
   const stops = new Set(plan.flatMap((p) => [p.from, p.to]));
   for (let d = addDays(last.date, 1), k = 1; d <= until; d = addDays(d, 1), k++) if (k % 7 === 0 || stops.has(d) || d === until) {
-    const g = gain(d), noise = last.y * Math.min(0.05, unsure + 0.01 * Math.sqrt(daysBetween(last.date, d) / 7));
+    const g = gain(d), noise = last.y * Math.min(0.08, Math.hypot(error, 0.01 * Math.sqrt(daysBetween(last.date, d) / 7)));
     points.push({ date: d, mid: last.y + g, lo: last.y + g * 0.5 - noise, hi: last.y + g * 1.5 + noise });
   }
   const curve: Forecast['curve'] = [];
