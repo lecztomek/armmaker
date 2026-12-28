@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { backend, isDemo } from './backend.ts';
+import { dismissError, useStore } from './store.ts';
+import { go, useRoute } from './ui.tsx';
+import { Home, WorkoutScreen } from './Training.tsx';
+import { BlockEditor, Plan } from './Plan.tsx';
+import { Exercises } from './Exercises.tsx';
+import { BlockReport, History, Records } from './Progress.tsx';
+import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
+import './style.css';
+
+const TABS = [['', 'Trening', 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7'], ['ustawienia', 'Więcej', 'M5 12h.01M12 12h.01M19 12h.01']] as const;
+const TAB_OF: Record<string, string> = { trening: '', cwiczenia: 'plan', raport: 'postep' };
+
+function Login() {
+  const [err, setErr] = useState('');
+  const login = () => backend.signIn().catch((e: { code?: string; message: string }) => {
+    if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+    setErr(e.code === 'auth/popup-blocked' ? 'Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna i spróbuj ponownie.' : `Nie udało się zalogować: ${e.message}`);
+  });
+  return (
+    <main className="login">
+      <img src="./icon.svg" alt="" width="96" height="96" />
+      <h1>ArmMaker</h1>
+      <p>Plan, zapis i analiza treningu armwrestlingowego.</p>
+      <button type="button" className="primary wide" onClick={login}>Zaloguj się przez Google</button>
+      {err && <p className="error" role="alert">{err}</p>}
+    </main>
+  );
+}
+
+function Screen({ route: [a, b] }: { route: string[] }) {
+  switch (a) {
+    case 'trening': return <WorkoutScreen key={b} id={b} />;
+    case 'plan': return b ? <BlockEditor key={b} id={b} /> : <Plan />;
+    case 'cwiczenia': return <Exercises />;
+    case 'historia': return <History />;
+    case 'postep': return <Records />;
+    case 'raport': return <BlockReport id={b} />;
+    case 'ustawienia': return <SettingsScreen />;
+    default: return <Home />;
+  }
+}
+
+function App() {
+  const s = useStore();
+  const route = useRoute();
+  if (s.user === null) return <Login />;
+  const a = route[0] ?? '';
+  const tab = TAB_OF[a] ?? a;
+  return (
+    <>
+      {s.error && <div className="error toast" role="alert"><span>{s.error}</span><button type="button" aria-label="Zamknij" onClick={dismissError}>✕</button></div>}
+      {s.user && s.ready ? <Screen route={route} /> : <main className="loading">Wczytuję…</main>}
+      <nav className="tabs" aria-label="Główne menu">
+        {TABS.map(([id, label, d]) => (
+          <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+applyTheme(getTheme());
+createRoot(document.getElementById('root')!).render(<App />);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js');
+if (!isDemo) void navigator.storage?.persist?.();

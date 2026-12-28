@@ -1,0 +1,37 @@
+// Offline support: network first for the page, cache first for hashed assets.
+const CACHE = 'armmaker-v1';
+
+async function cachePage(cache, res) {
+  const html = await res.clone().text();
+  await cache.put('./', res);
+  const assets = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => m[1]);
+  const missing = [];
+  for (const a of assets) if (!(await cache.match(a))) missing.push(a);
+  await cache.addAll(missing);
+  const keep = new Set(['./', ...assets].map((a) => new URL(a, self.registration.scope).href));
+  for (const req of await cache.keys()) if (!keep.has(req.url)) await cache.delete(req);
+}
+
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(async (c) => cachePage(c, await fetch('./', { cache: 'no-store' }))));
+});
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await fetch(e.request, { signal: AbortSignal.timeout(5000) });
+        if (res.ok) e.waitUntil(cachePage(cache, res.clone()).catch(() => {}));
+        return res;
+      } catch {
+        return (await cache.match('./')) ?? Response.error();
+      }
+    })());
+  } else {
+    e.respondWith(caches.match(e.request, { ignoreVary: true }).then((hit) => hit ?? fetch(e.request)));
+  }
+});

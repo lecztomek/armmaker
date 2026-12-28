@@ -97,3 +97,13 @@ Warianty tego samego ruchu mają osobne historie. Np. Devon pronation lift i izo
 ## 10. Wygląd i UX
 
 Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania ciężarów, minimum kliknięć, czytelne wykresy, jasny i ciemny motyw.
+
+## 11. Ustalenia (uzupełnienie specyfikacji)
+
+- **Miejsce treningu** (Dom / Krk / Factory, edytowalne) wybierane przed startem. Ćwiczenia zależne od wyciągu mają osobną historię ciężarów w każdym miejscu.
+- **Lewa i prawa** ręka ćwiczone razem: jedna seria = wynik P i L.
+- **Protokoły:** 3×5 = 3 serie robocze po 5 powtórzeń (rozgrzewek się nie wypisuje); Iso10 = trzymanie ciężaru 10 s; Ch10 = overcoming isometric 10 s, bez ciężaru.
+- **Plan składa się z bloków**; blok trwa określoną liczbę treningów i zawiera też dni wolne. Trening to osobna kopia dnia z planu: można pomijać, zamieniać i dodawać ćwiczenia bez zmiany planu.
+- **Poza cyklem**, ale przypisane do trwającego bloku i bez przesuwania kolejki: wolny trening, sparing (z dniami regeneracji), test maksów.
+- **Test maksów** pokazuje, kiedy i jak ostatnio ćwiczono dany ruch; raport bloku porównuje maksy przed i po.
+- **Do rozbudowy:** analiza progresu z uwzględnieniem rzeczywistych przerw, dni odpoczynku i trzymania się planu. Dane zapisywane od początku: godzina każdej serii i kopia planu w treningu.

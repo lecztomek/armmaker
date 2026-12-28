@@ -1,0 +1,79 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { fmt, parseNum } from './logic.ts';
+
+export const go = (hash: string) => { location.hash = hash; };
+export function useRoute(): string[] {
+  const read = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const [r, set] = useState(read);
+  useEffect(() => {
+    const on = () => { set(read()); scrollTo(0, 0); };
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return r;
+}
+
+export function NumInput({ value, onChange, label, placeholder, className = '' }: {
+  value: number | null | undefined; onChange: (n: number | null) => void; label: string; placeholder?: string; className?: string;
+}) {
+  const show = (v: number | null | undefined) => (v == null ? '' : fmt(v));
+  const [text, setText] = useState(show(value));
+  useEffect(() => { setText((t) => (parseNum(t) === (value ?? null) ? t : show(value))); }, [value]);
+  return (
+    <input className={`num ${className}`} inputMode="decimal" autoComplete="off" aria-label={label} placeholder={placeholder} value={text}
+      onFocus={(e) => e.target.select()} onBlur={() => setText(show(value))}
+      onChange={(e) => {
+        const t = e.target.value;
+        setText(t);
+        const n = parseNum(t);
+        if (n != null || !t.trim()) onChange(n);
+      }} />
+  );
+}
+
+export function Stepper({ value, onChange, step, label, placeholder }: {
+  value: number | null | undefined; onChange: (n: number | null) => void; step: number; label: string; placeholder?: string;
+}) {
+  const bump = (d: number) => onChange(Math.max(0, Math.round(((value ?? 0) + d) * 1000) / 1000));
+  return (
+    <div className="stepper">
+      <button type="button" aria-label={`${label}: mniej`} onClick={() => bump(-step)}>−</button>
+      <NumInput value={value} onChange={onChange} label={label} placeholder={placeholder} />
+      <button type="button" aria-label={`${label}: więcej`} onClick={() => bump(step)}>+</button>
+    </div>
+  );
+}
+
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+}
+export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /><span>{label}</span></label>;
+}
+export function Chips<T extends string>({ options, value, onChange, label }: { options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      {options.map(([v, text]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
+    </div>
+  );
+}
+export function Header({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
+  return (
+    <header className="top">
+      {back != null && <button type="button" className="icon" aria-label="Wstecz" onClick={() => go(back)}>‹</button>}
+      <h1>{title}</h1>{children}
+    </header>
+  );
+}
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = ''; };
+  }, []);
+  return (
+    <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <header className="top"><h1>{title}</h1><button type="button" className="icon" aria-label="Zamknij" onClick={onClose}>✕</button></header>
+      <div className="sheet-body">{children}</div>
+    </div>
+  );
+}

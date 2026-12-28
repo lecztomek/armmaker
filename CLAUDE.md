@@ -27,3 +27,6 @@ Top priority: it must work great on a phone (check every UI change at phone size
 - Commit and push finished changes straight to `main`, without asking.
 - The repo is public: never commit the user's personal data (body measurements, records, training weights, health data, Excel files).
 - Backend: Firebase (own project, separate from robomaker-studio): Google sign-in, Firestore with offline persistence, each user reads and writes only `users/{uid}/**`.
+- `npm test` (logic), `npm run build` (types + bundle). `?demo` runs the app on localStorage without Google sign-in: use it for Playwright checks at 360 px width.
+- Pushing to `main` deploys to https://lecztomek.github.io/armmaker/ (`.github/workflows/web.yml`).
+- Layout: `src/logic.ts` pure rules (tested), `src/store.ts` state, `src/backend.ts` Firebase/demo, one file per screen. Decisions beyond the original spec: `docs/spec.md` section 11.
