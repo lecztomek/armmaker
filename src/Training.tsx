@@ -32,7 +32,6 @@ export function beginTest(exercises: Exercise[]) {
     location: s.settings.lastLocation, startedAt: Date.now(), finishedAt: null, status: 'active',
     items: exercises.map((ex) => makeItem({ ...TEST_PLAN, id: uid(), exerciseId: ex.id }, ex)),
   };
-  unlockSound();
   save('workouts', w);
   go(`trening/${w.id}`);
 }
@@ -99,7 +98,6 @@ export function StartScreen({ preset }: { preset?: string }) {
 
   const start = (w: Pick<Workout, 'kind' | 'blockId' | 'blockName' | 'dayIndex' | 'title' | 'items' | 'plan' | 'recoveryDays' | 'log'>) => {
     const full: Workout = { ...w, id: uid(), date: now, location: where ?? '', startedAt: Date.now(), finishedAt: null, status: 'active' };
-    unlockSound();
     save('workouts', prefill(full, s.workouts, s.exercises));
     go(`trening/${full.id}`);
   };
@@ -283,8 +281,9 @@ function Session({ w }: { w: Workout }) {
   const setItem = (iid: string, fn: (i: WorkoutItem) => WorkoutItem) => put({ items: w.items.map((i) => (i.id === iid ? fn(i) : i)) });
 
   const toggle = (item: WorkoutItem, n: number) => {
-    unlockSound();
     const done = !item.sets[n].done;
+    // Sound is taken only when a timer is about to need it.
+    if (done && running && !w.past) unlockSound();
     const sets = item.sets.map((x, k) => (k !== n ? x : { ...x, done, at: done && running && !w.past ? Date.now() : null, w: isTest(w) ? x.w : done ? { ...item.w } : x.w }));
     setItem(item.id, (i) => ({ ...i, sets }));
     if (!done || !running) return;

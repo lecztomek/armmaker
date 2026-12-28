@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 let ctx: AudioContext | null = null;
+/** Signals play on top of the music from other apps; without this an iPhone stops Spotify. Known only to Safari. */
+const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+if (session) try { session.type = 'ambient'; } catch { /* an older version */ }
 /** Must be called from a tap: phones block sound until the user interacts. */
 export function unlockSound() {
   ctx ??= new AudioContext();
