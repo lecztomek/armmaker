@@ -26,7 +26,7 @@ export function Maxes() {
   return (
     <main className="broad">
       <Header title="Maksy"><button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button><button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
-      {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opierają się wykresy, prognoza i słabe ogniwa.</p>}
+      {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opierają się wykresy i prognoza.</p>}
       <div className="maxpage"><div className="maxgrid">{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
         const hands = handsOf('B' in g.best).filter((h) => g.best[h]), both = g.entries[0].kg, gap = both.P && both.L ? both.P - both.L : 0;

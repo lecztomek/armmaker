@@ -8,7 +8,7 @@ import {
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
-import { Chips, Field, go, Header, NumInput, Sheet, Stepper } from './ui.tsx';
+import { Chips, Field, go, Header, Sheet, Stepper } from './ui.tsx';
 import { HoldTimer, RestBar, unlockSound, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
@@ -374,6 +374,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
   const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date) : null;
   const begin = weighted && open ? firstWeight(s.workouts, w, item, s.exercises) : null;
+  const before = open && !test ? findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same?.item : undefined;
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.
@@ -457,12 +458,13 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   <div key={n} className={`set n${hands.length} ${x.done ? 'done' : ''}`}>
                     <span className="n">{n + 1}</span>
                     {p.type === 'free' ? <span className="grow">Seria {n + 1}</span> : hands.map((h) => (
-                      <label key={h}>
-                        <NumInput label={`Seria ${n + 1}, ${handName(h)}, ${isTimed(p) ? 'sekundy' : 'powtórzenia'}`} value={x.r[h]} placeholder={h === 'B' ? '–' : h}
+                      <div key={h}>
+                        <Stepper label={`Seria ${n + 1}, ${handName(h)}, ${isTimed(p) ? 'sekundy' : 'powtórzenia'}`} value={x.r[h]} placeholder={h === 'B' ? '–' : h}
+                          step={isTimed(p) && (p.secs ?? 0) > 15 ? 5 : 1} from={item.sets.slice(0, n).findLast((y) => y.r[h])?.r[h] ?? before?.sets[n]?.r[h] ?? before?.sets.at(-1)?.r[h]}
                           className={x.done && x.r[h] == null ? 'missing' : ''}
                           onChange={(v) => onChange((i) => ({ ...i, sets: i.sets.map((y, k) => (k === n ? { ...y, r: { ...y.r, [h]: v } } : y)) }))} />
                         <small>{isTimed(p) ? 's' : 'powt.'}{x.done && x.w[h] != null && ` · ${fmt(x.w[h])} kg`}</small>
-                      </label>
+                      </div>
                     ))}
                     <button type="button" className="tick" aria-pressed={x.done} aria-label={`Seria ${n + 1} zrobiona`} onClick={() => onToggle(n)}>✓</button>
                   </div>

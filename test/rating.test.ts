@@ -7,7 +7,7 @@ import { starterPlan } from '../src/seed.ts';
 import type { Block, Workout } from '../src/types.ts';
 
 const { block, exercises } = starterPlan(0), now = '2026-03-01';
-const rate = (b: Block, ws: Workout[] = []) => ratePlan(b, exercises, ws, [], [], now)!;
+const rate = (b: Block, ws: Workout[] = []) => ratePlan(b, exercises, ws, [], now)!;
 const area = (b: Block, id: string, ws: Workout[] = []) => rate(b, ws).areas.find((a) => a.id === id)!;
 const text = (b: Block, id: string, ws: Workout[] = []) => area(b, id, ws).tips.join(' | ');
 
@@ -17,7 +17,7 @@ test('a sensible plan scores well, a careless one badly', () => {
   assert.ok(good.score > 6 && good.score <= 10, `${good.score}`);
   assert.ok(bad.score < good.score - 1.5, `${bad.score} against ${good.score}`);
   assert.ok(good.first.length <= 3);
-  assert.equal(ratePlan({ ...block, days: [] }, exercises, [], [], [], now), null);
+  assert.equal(ratePlan({ ...block, days: [] }, exercises, [], [], now), null);
 });
 
 test('every area says what to change', () => {

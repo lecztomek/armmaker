@@ -1,7 +1,7 @@
 import type { Block, Exercise, Workout } from './types.ts';
 import { analyse, MUSCLES, musclesOf, roleOf, total, volume, type Muscle } from './analysis.ts';
 import { bestChanges, planEffect, SESSION_CAP, type Aim, type Change, type Effect } from './effect.ts';
-import { focusReport, type Link } from './focus.ts';
+import { focusReport } from './focus.ts';
 import type { LiftStatus } from './status.ts';
 import { addDays, daysBetween, fmt, hasWeight, plural, progressionLabel, progressionOf } from './logic.ts';
 
@@ -20,7 +20,7 @@ const PAIRS: [string, Muscle[], string, Muscle[], number, string][] = [
 ];
 
 /** A verdict on the plan as a whole: what it does well, what to change and why. */
-export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: Link[], lifts: LiftStatus[], now: string): Rating | null {
+export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: LiftStatus[], now: string): Rating | null {
   const a = analyse(b, exercises), week = 7 / Math.max(1, b.days.length), areas: Area[] = [];
   if (!total(a.split)) return null;
   const add = (id: string, title: string, weight: number, score: number, summary: string, tips: string[]) => areas.push({ id, title, weight, score: Math.max(0, Math.min(1, score)), summary, tips });
@@ -43,7 +43,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
   }
 
   // Purpose
-  const f = focusReport(b, exercises, links, lifts), met = f.goals.filter((g) => g.ok).length;
+  const f = focusReport(b, exercises, lifts), met = f.goals.filter((g) => g.ok).length;
   add('goal', 'Cel planu', 2, f.goals.length ? f.goals.reduce((n, g) => n + (g.ok ? 1 : g.sets ? 0.5 : 0), 0) / f.goals.length - (f.goals.length > 3 ? 0.3 : 0) : 0.3,
     f.goals.length ? `${met} z ${f.goals.length} kierunków bez uwag` : 'nie wybrano, na czym się skupiasz', [...f.goals.flatMap((g) => g.issues.map((x) => `${g.direction}: ${x}`)), ...f.hints]);
 

@@ -60,12 +60,13 @@ export function NumInput({ value, onChange, label, placeholder, className = '' }
   );
 }
 
-export function Stepper({ value, onChange, step, label, placeholder }: {
-  value: number | null | undefined; onChange: (n: number | null) => void; step: number; label: string; placeholder?: string;
+/** `from`: what the first tap puts into an empty field, so nobody counts up from zero. */
+export function Stepper({ value, onChange, step, label, placeholder, from, className = '' }: {
+  value: number | null | undefined; onChange: (n: number | null) => void; step: number; label: string; placeholder?: string; from?: number | null; className?: string;
 }) {
-  const bump = (d: number) => onChange(Math.max(0, Math.round(((value ?? 0) + d) * 1000) / 1000));
+  const bump = (d: number) => onChange(value == null && from ? from : Math.max(0, Math.round(((value ?? 0) + d) * 1000) / 1000));
   return (
-    <div className="stepper">
+    <div className={`stepper ${className}`}>
       <button type="button" aria-label={`${label}: mniej`} onClick={() => bump(-step)}>−</button>
       <NumInput value={value} onChange={onChange} label={label} placeholder={placeholder} />
       <button type="button" aria-label={`${label}: więcej`} onClick={() => bump(step)}>+</button>

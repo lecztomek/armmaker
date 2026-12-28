@@ -1,5 +1,4 @@
 import type { Block } from './types.ts';
-import { weakLinks } from './focus.ts';
 import { fmt, today } from './logic.ts';
 import { ratePlan } from './rating.ts';
 import { status } from './status.ts';
@@ -12,7 +11,7 @@ const mark = (n: number) => (n >= 0.85 ? ['good', '✓'] : n >= 0.5 ? ['mid', '!
 const ten = (n: number) => fmt(Math.round(n * 100) / 10);
 export function useRating(block: Block) {
   const s = useStore(), now = today();
-  return ratePlan(block, s.exercises, s.workouts, weakLinks(s.workouts, s.exercises, now), block.status === 'active' ? status(s.workouts, block, s.exercises, now).lifts : [], now);
+  return ratePlan(block, s.exercises, s.workouts, block.status === 'active' ? status(s.workouts, block, s.exercises, now).lifts : [], now);
 }
 export function RatingCard({ block }: { block: Block }) {
   const r = useRating(block), wide = useWide();
