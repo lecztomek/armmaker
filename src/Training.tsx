@@ -213,6 +213,14 @@ export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercis
 const TEST_PLAN = { protocol: { type: 'test' as const, sets: 1 }, restSec: 240, optional: false, note: '' };
 const EXTRA_PLAN = { restSec: 180, optional: false, note: '' };
 
+/** Asks first, saying how much would be lost. */
+export function dropWorkout(w: Workout): boolean {
+  const n = w.items.reduce((k, i) => k + i.sets.filter((x) => x.done).length, 0);
+  if (!confirm(`Usunąć „${w.title}” z ${fmtDate(w.date)}? ${n ? `Przepadnie ${plural(n, 'zapisana seria', 'zapisane serie', 'zapisanych serii')}.` : w.log ? 'Przepadnie notatka.' : 'Nie ma w nim żadnej zapisanej serii.'}`)) return false;
+  remove('workouts', w.id);
+  return true;
+}
+
 export function WorkoutScreen({ id }: { id: string }) {
   const w = useStore().workouts.find((x) => x.id === id);
   if (!w) return <main><Header title="Trening" back="" /><p className="empty">Nie ma takiego treningu.</p></main>;
@@ -308,8 +316,7 @@ function Session({ w }: { w: Workout }) {
     go(isTest(w) ? 'maksy' : w.past ? 'historia' : '');
   };
   const drop = () => {
-    if (!confirm('Usunąć ten trening razem z wynikami?')) return;
-    remove('workouts', w.id);
+    if (!dropWorkout(w)) return;
     setRest(null);
     go(running ? '' : 'historia');
   };
@@ -333,7 +340,6 @@ function Session({ w }: { w: Workout }) {
         <section className="card">
           <PlaceAndDate w={w} onDate={(date) => put({ date })}
             onPlace={(location) => save('workouts', running ? prefill({ ...w, location }, s.workouts, s.exercises) : { ...w, location })} />
-          <button type="button" className="danger" onClick={drop}>Usuń trening</button>
         </section>
       )}
       {!w.items.length && <p className="empty">{isTest(w) ? 'Dodaj ćwiczenie, którego maks chcesz sprawdzić.' : 'Dodaj ćwiczenia, które dziś robisz.'}</p>}
@@ -345,6 +351,7 @@ function Session({ w }: { w: Workout }) {
       ))}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
       {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
+      <button type="button" className="danger" onClick={drop}>{isTest(w) ? 'Usuń test' : 'Usuń trening'}</button>
       {rest && <RestBar rest={rest} onChange={setRest} />}
       {picking && <ExercisePicker tests={isTest(w)} onPick={pick} onClose={() => setPicking(null)} />}
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol} onClose={() => setProtocol(null)} />}

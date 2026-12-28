@@ -6,7 +6,7 @@ import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
 import { addDays, fmt, fmtDate, newestFirst, runText, summary } from './logic.ts';
 import { StatusLine } from './StatusCard.tsx';
-import { ItemList, nextUp, PastSheet } from './Training.tsx';
+import { dropWorkout, ItemList, nextUp, PastSheet } from './Training.tsx';
 import { go, Head, Header } from './ui.tsx';
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
@@ -28,11 +28,12 @@ export function Dashboard() {
   const maxes = series.filter((x) => x.kind === 'max').sort((a, b) => focus(b.direction) - focus(a.direction) || b.points.at(-1)!.date.localeCompare(a.points.at(-1)!.date)).slice(0, 3);
   return (
     <main className="dash broad">
-      <Header title="Pulpit"><button type="button" className="tag" onClick={() => go('ustawienia')}>Ustawienia</button></Header>
+      <Header title="Pulpit" />
       {s.workouts.filter((w) => w.status === 'active').sort(newestFirst).map((w) => (
-        <button type="button" key={w.id} className="card resume" onClick={() => go(`trening/${w.id}`)}>
-          <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)} · {w.location}</small></span><b>Wróć ›</b>
-        </button>
+        <section key={w.id} className="card resume">
+          <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)}{w.location && ` · ${w.location}`}</small></span>
+          <span className="actions"><button type="button" className="danger" onClick={() => dropWorkout(w)}>Usuń</button><button type="button" className="primary" onClick={() => go(`trening/${w.id}`)}>Wróć ›</button></span>
+        </section>
       ))}
       {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
 

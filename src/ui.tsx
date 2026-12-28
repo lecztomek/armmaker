@@ -13,6 +13,8 @@ export function useRoute(): string[] {
   return r;
 }
 
+export const initial = (name?: string) => (name?.trim()[0] ?? '?').toUpperCase();
+
 /** Wide screens get the roomier plan editor. */
 export function useWide(): boolean {
   const [wide, set] = useState(() => matchMedia('(min-width: 900px)').matches);

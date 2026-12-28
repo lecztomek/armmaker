@@ -5,7 +5,7 @@ import { collection, deleteDoc, doc, initializeFirestore, onSnapshot, persistent
 export const COLLECTIONS = ['exercises', 'blocks', 'workouts', 'settings', 'photos'] as const;
 export type Col = (typeof COLLECTIONS)[number];
 export type Doc = { id: string };
-export interface User { uid: string; name: string }
+export interface User { uid: string; name: string; email?: string }
 export interface Backend {
   onUser(cb: (u: User | null) => void): void;
   signIn(): Promise<void>;
@@ -32,7 +32,7 @@ function firebaseBackend(): Backend {
     ignoreUndefinedProperties: true,
   });
   return {
-    onUser: (cb) => void onAuthStateChanged(auth, (u) => cb(u && { uid: u.uid, name: u.displayName ?? u.email ?? '' })),
+    onUser: (cb) => void onAuthStateChanged(auth, (u) => cb(u && { uid: u.uid, name: u.displayName || u.email || 'Konto Google', email: u.email ?? '' })),
     signIn: async () => void (await signInWithPopup(auth, new GoogleAuthProvider())),
     signOut: () => signOut(auth),
     subscribe: (uid, col, cb, err) =>
@@ -47,7 +47,7 @@ function demoBackend(): Backend {
   const read = (col: Col): Doc[] => JSON.parse(localStorage.getItem(`demo-${col}`) ?? '[]');
   const write = (col: Col, docs: Doc[]) => localStorage.setItem(`demo-${col}`, JSON.stringify(docs));
   return {
-    onUser: (cb) => cb({ uid: 'demo', name: 'Demo (dane tylko w tej przeglądarce)' }),
+    onUser: (cb) => cb({ uid: 'demo', name: 'Demo', email: 'dane tylko w tej przeglądarce' }),
     signIn: async () => {},
     signOut: async () => { location.href = location.pathname; },
     subscribe: (_u, col, cb) => { cb(read(col)); return () => {}; },

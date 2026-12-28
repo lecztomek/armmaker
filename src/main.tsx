@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { backend, isDemo } from './backend.ts';
 import { dismissError, useStore } from './store.ts';
-import { go, useRoute } from './ui.tsx';
+import { go, initial, useRoute, useWide } from './ui.tsx';
 import { StartScreen, WorkoutScreen } from './Training.tsx';
 import { BlockEditor, Plan } from './Plan.tsx';
 import { ImportPlan } from './ImportPlan.tsx';
@@ -16,7 +16,7 @@ import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
 import './style.css';
 
 const TABS = [['', 'Pulpit', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['cwiczenia', 'Baza', 'M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['maksy', 'Maksy', 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 5M17 6h3c0 3-1 4-3 5M12 14v5M8 20h8'], ['cele', 'Cele', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM12 11.900v.2'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7']] as const;
-const TAB_OF: Record<string, string> = { trening: '', start: '', import: 'plan', raport: 'postep', ustawienia: '' };
+const TAB_OF: Record<string, string> = { trening: '', start: '', import: 'plan', raport: 'postep' };
 
 function Login() {
   const [err, setErr] = useState('');
@@ -54,7 +54,7 @@ function Screen({ route: [a, b] }: { route: string[] }) {
 
 function App() {
   const s = useStore();
-  const route = useRoute();
+  const route = useRoute(), wide = useWide();
   if (s.user === null) return <Login />;
   const a = route[0] ?? '';
   const tab = TAB_OF[a] ?? a;
@@ -69,6 +69,9 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}
           </button>
         ))}
+        <button type="button" className="me" aria-label="Ustawienia" title={`Zalogowano: ${s.user?.name ?? ''}`} aria-current={tab === 'ustawienia' ? 'page' : undefined} onClick={() => go('ustawienia')}>
+          <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>{wide ? 'Ustawienia' : 'Konto'}
+        </button>
       </nav>}
     </>
   );

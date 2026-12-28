@@ -274,9 +274,14 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .aimpick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .aimpick button { min-height: 44px; border-radius: 12px; background: var(--field); border: 2px solid transparent; font-size: 15px; padding: 0 4px; } .aimpick button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .effect b { font-size: 18px; } .effect b small { display: inline; font-weight: 400; } .gains { text-align: right; } .gains small { white-space: nowrap; color: var(--ok); font-weight: 600; } .why li { overflow-wrap: anywhere; } .card .why ul { margin: 0; padding: 4px 0 8px 20px; display: grid; gap: 8px; font-size: 14px; } .why a { color: var(--accent); }
 
+/* Account */
+.avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--card); font-style: normal; font-size: 13px; font-weight: 700; flex: none; } .account { display: flex; align-items: center; gap: 12px; } .account .avatar { width: 44px; height: 44px; font-size: 20px; } .account > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .account small { display: block; }
+.resume { gap: 10px; } .resume > span:first-child { flex: 1; min-width: 0; } .resume .actions { display: flex; flex-wrap: nowrap; gap: 8px; } .resume .actions button { min-height: 44px; padding: 8px 14px; white-space: nowrap; }
+
 /* Computer: menu at the side, a 12-part grid with the same gap everywhere */
 @media (min-width: 900px) {
   body:has(.tabs) #root { padding-left: 92px; } .tabs { inset: 0 auto 0 0; width: 92px; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 14px 8px; border-top: 0; border-right: 1px solid var(--line); } .tabs button { flex: none; width: 100%; min-height: 66px; border-radius: 12px; font-size: 13px; } .tabs button:hover, .tabs [aria-current] { background: var(--field); }
+  .tabs .me { margin-top: auto; } .tabs .me .avatar { width: 32px; height: 32px; font-size: 15px; }
   main.broad { max-width: 1320px; padding: 0 28px 48px; gap: 20px; } .broad > .top { margin: 0 -28px; padding: 16px 28px 12px; } .broad > .top h1 { font-size: 26px; } .broad .card { padding: 20px; gap: 14px; } .broad .column { gap: 20px; }
   .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dash > * { grid-column: auto; } .dash > .top, .dash > .resume, .dash > .lastone { grid-column: 1 / -1; } .dash > .today { grid-column: span 2; } .startbar .big { flex: 2 1 0; }
   .lastone .lines { grid-template-columns: 1fr 1fr; column-gap: 40px; }

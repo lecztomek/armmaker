@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { backend, COLLECTIONS } from './backend.ts';
 import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { Chips, Header } from './ui.tsx';
+import { Chips, Header, initial } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
 export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
@@ -46,8 +46,14 @@ export function SettingsScreen() {
     setName('');
   };
   return (
-    <main>
-      <Header title="Ustawienia" back="" />
+    <main className="broad">
+      <Header title="Ustawienia" />
+      <div className="halfs">
+      <section className="card">
+        <h2>Konto</h2>
+        <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>
+          <button type="button" className="ghost" onClick={() => void backend.signOut()}>Wyloguj</button></div>
+      </section>
       <section className="card">
         <h2>Miejsca treningu</h2>
         <p className="muted">Ćwiczenia na wyciągu mają osobną historię ciężarów w każdym miejscu.</p>
@@ -74,11 +80,7 @@ export function SettingsScreen() {
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setMsg(await restore(f)); }} />
         {msg && <p role="status">{msg}</p>}
       </section>
-      <section className="card">
-        <h2>Konto</h2>
-        <p>{s.user?.name}</p>
-        <button type="button" className="ghost wide" onClick={() => void backend.signOut()}>Wyloguj</button>
-      </section>
+      </div>
     </main>
   );
 }
