@@ -1,3 +1,5 @@
+import { setMarks } from './review.ts';
+import { SetBar, SetLegend } from './SetBar.tsx';
 import { useMemo, useState } from 'react';
 import type { Hand, Workout, WorkoutItem } from './types.ts';
 import { DirIcon } from './Dir.tsx';
@@ -48,6 +50,7 @@ export function History() {
         {used.length > 1 && <select aria-label="Pokaż ćwiczenie" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Wszystkie ćwiczenia</option>{used.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}
         {kinds.length > 2 && <Chips label="Rodzaj" options={kinds} value={kind} onChange={setKind} />}
       </div>
+      {list.some((w) => w.items.some((i) => setMarks(i).length)) && <SetLegend />}
       {adding && <PastSheet onClose={() => setAdding(false)} />}
       {!done.length && <p className="empty">Tu pojawią się zakończone treningi.</p>}
       {done.length > 0 && !list.length && <p className="empty">Nic nie pasuje.</p>}
@@ -62,14 +65,14 @@ export function History() {
               return (
                 <tbody key={w.id}>
                   <tr className="session"><td colSpan={span}><button type="button" className="history" onClick={() => go(`trening/${w.id}`)}>
-                    <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii')].filter(Boolean).join(' · ')}</small></span><i aria-hidden="true">›</i>
+                    <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii')].filter(Boolean).join(' · ')}</small><SetBar marks={items.filter((i) => !(i.skipped && i.optional)).flatMap((i) => setMarks(i))} /></span><i aria-hidden="true">›</i>
                   </button></td></tr>
                   {w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
                   {items.map((i) => {
                     const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = EFFORT.find(([k]) => k === i.effort)?.[1];
                     return (
                       <tr key={i.id} className={none ? 'skipped' : ''}>
-                        <td><span className="named"><DirIcon small d={dirOf(i.exerciseId)} /><span>{i.name}{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}</span></span></td>
+                        <td><span className="named"><DirIcon small d={dirOf(i.exerciseId)} /><span>{i.name}{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}<SetBar marks={none && i.optional ? [] : setMarks(i)} /></span></span></td>
                         {wide && <td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>}
                         {none || i.twoHanded || i.protocol.type === 'free' ? <td colSpan={2}>{none ? 'pominięte' : i.protocol.type === 'free' ? summary(i) : cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}
                         {wide && <><td className="warmline">{warm}</td><td>{feel}</td></>}

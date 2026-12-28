@@ -7,9 +7,10 @@ import { weekly } from './insight.ts';
 import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural, runText } from './logic.ts';
 import { MaxesChart } from './MaxesChart.tsx';
 import { lastTraining, weekReview } from './review.ts';
+import { SetBar, SetLegend } from './SetBar.tsx';
 import { StatusLine } from './StatusCard.tsx';
 import { dropWorkout, ItemList, nextUp, PastSheet } from './Training.tsx';
-import { go, Head, Header, Ring } from './ui.tsx';
+import { go, Head, Header, Ring, useWide } from './ui.tsx';
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 const LONG = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
@@ -20,7 +21,7 @@ const TREND = { up: '▲', flat: '=', down: '▼' };
 /** The first screen: what to do today and how things stand, each part leading to its own screen. */
 export function Dashboard() {
   const { s, now, plan, series } = useInsight(), goals = useGoals().views.filter((g) => g.state !== 'reached');
-  const [past, setPast] = useState(false);
+  const [past, setPast] = useState(false), wide = useWide();
   const { block, trainIdx, note } = nextUp(s, now), day = block?.days[trainIdx];
   const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst), last = done.find((w) => w.kind !== 'sparring');
   const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
@@ -80,6 +81,20 @@ export function Dashboard() {
           {!(block && week?.target) && <div><span>Serie</span><b>{sets}</b></div>}
           {sets > 0 && (['strength', 'mass', 'endurance'] as Style[]).filter((k) => week!.split[k]).map((k) => <div key={k}><span className="sub">w tym {STYLE_NAME[k]}</span><span>{week!.split[k]}</span></div>)}
         </div>
+        {review && (
+          <details className="review" open={wide || undefined}>
+            <summary>{review.from === monday ? 'Podsumowanie' : 'Poprzedni tydzień'}: {review.planned ? `${review.trainings} z ${plural(review.planned, 'treningu', 'treningów', 'treningów')}` : plural(review.trainings, 'trening', 'treningi', 'treningów')}
+              <small>{[review.records.length && plural(review.records.length, 'nowy maks', 'nowe maksy', 'nowych maksów'), `${review.up.length} w górę`, `${review.flat.length} bez zmian`, review.down.length && `${review.down.length} słabiej`].filter(Boolean).join(' · ')}</small></summary>
+            <div className="lines">
+              <div><span>Serie</span><b>{review.sets}{review.target ? ` z ${review.target}` : ''}</b></div>
+              {review.sparrings > 0 && <div><span>Sparingi</span><b>{review.sparrings}</b></div>}
+              {review.records.length > 0 && <div><span>Nowy maks<small>{review.records.join(', ')}</small></span></div>}
+              {review.up.length > 0 && <div className="up"><span>Urosło<small>{review.up.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>▲</b></div>}
+              {review.down.length > 0 && <div className="down"><span>Słabiej<small>{review.down.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>▼</b></div>}
+              {review.pain.length > 0 && <div className="down"><span>Ból<small>{review.pain.join(', ')}</small></span></div>}
+            </div>
+          </details>
+        )}
       </section>
 
       <section className="card">
@@ -92,7 +107,7 @@ export function Dashboard() {
 
       <section className="card">
         <Head title="Maksy" to="maksy" />
-        {maxes.length > 0 ? <MaxesChart list={maxes} height={200} /> : <p className="muted">Dopisz maksy, a podpowiem ciężary w treningu.</p>}
+        {maxes.length > 0 ? <MaxesChart list={maxes} height={200} brief /> : <p className="muted">Dopisz maksy, a podpowiem ciężary w treningu.</p>}
       </section>
 
       {last && how && (
@@ -103,26 +118,13 @@ export function Dashboard() {
             const hits = r.sets.filter((x) => x === 'hit').length, all = hits === r.sets.length;
             return (
               <div key={r.id}><span>{r.name}{r.pain && ' (ból)'}<small>{r.did}{r.trend && r.trend !== 'flat' && ` · ${r.trend === 'up' ? 'lepiej' : 'słabiej'} niż ostatnio`}{!all && r.sets.length > 0 && ` · cel ${r.goal}`}</small></span>
-                {r.sets.length > 0 && <><b className={all ? 'hit' : 'short'} aria-label={`${hits} z ${r.sets.length} serii zgodnie z celem`}>{all ? '✓ ' : ''}{hits}/{r.sets.length}</b><span className="setbar" aria-hidden="true">{r.sets.map((x, n) => <i key={n} className={x} />)}</span></>}</div>
+                {r.sets.length > 0 && <><b className={all ? 'hit' : 'short'} aria-hidden="true">{all ? '✓ ' : ''}{hits}/{r.sets.length}</b><SetBar marks={r.sets} /></>}</div>
             );
           })}</div>
-          {how.rows.some((r) => r.sets.length > 0) && <p className="legend"><span><i className="hit" />cel zrobiony</span><span><i className="short" />za mało powtórzeń</span><span><i className="none" />nie zrobiona</span></p>}
+          {how.rows.some((r) => r.sets.length > 0) && <SetLegend />}
         </section>
       )}
 
-      {review && (
-        <section className="card review">
-          <Head title="Podsumowanie tygodnia" note={`${fmtDate(review.from).slice(0, 5)} – ${fmtDate(review.to)}`} />
-          <p className="lead">{review.planned ? `${review.trainings} z ${plural(review.planned, 'treningu', 'treningów', 'treningów')}` : plural(review.trainings, 'trening', 'treningi', 'treningów')}, {review.target ? `${review.sets} z ${review.target} serii` : plural(review.sets, 'seria', 'serie', 'serii')}{review.sparrings > 0 && `, ${plural(review.sparrings, 'sparing', 'sparingi', 'sparingów')}`}</p>
-          <div className="lines">
-            {review.records.length > 0 && <div><span>Nowy maks<small>{review.records.join(', ')}</small></span></div>}
-            {review.up.length > 0 && <div className="up"><span>Urosło<small>{review.up.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>{review.up.length}</b></div>}
-            {review.flat.length > 0 && <div><span>Bez zmian<small>{review.flat.join(', ')}</small></span><b>{review.flat.length}</b></div>}
-            {review.down.length > 0 && <div className="down"><span>Słabiej<small>{review.down.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>{review.down.length}</b></div>}
-            {review.pain.length > 0 && <div className="down"><span>Ból<small>{review.pain.join(', ')}</small></span><b>{review.pain.length}</b></div>}
-          </div>
-        </section>
-      )}
       {past && <PastSheet onClose={() => setPast(false)} />}
     </main>
   );
