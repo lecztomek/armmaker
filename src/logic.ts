@@ -246,10 +246,11 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
   };
 }
 
-/** Warm-up as it was done, e.g. „P 15/21/25,5 · L 14/19,5/24 kg”. */
+/** Warm-up as it was done, e.g. „15/21/25,5 kg”; older ones could differ between hands: „P 15/21 · L 14/19,5 kg”. */
 export function warmText(item: WorkoutItem): string {
   const list = [...(item.warm ?? [])].sort((a, b) => a.n - b.n);
-  return list.length ? `${handsOf(item.twoHanded).filter((h) => list.some((x) => x.w[h])).map((h) => `${h === 'B' ? '' : `${h} `}${list.map((x) => fmt(x.w[h])).join('/')}`).join(' · ')} kg` : '';
+  const hands = handsOf(item.twoHanded).filter((h) => list.some((x) => x.w[h])), line = (h: Hand) => list.map((x) => fmt(x.w[h])).join('/'), one = hands.every((h) => line(h) === line(hands[0]));
+  return !hands.length ? '' : `${one ? line(hands[0]) : hands.map((h) => `${h} ${line(h)}`).join(' · ')} kg`;
 }
 /** What one hand did: „36 kg × 5/5/4”. Empty when nothing was done or there is nothing to tell about a hand. */
 export function handSummary(item: WorkoutItem, h: Hand): string {
@@ -324,9 +325,14 @@ export function records(ws: Workout[], exercises: Exercise[]): RecordRow[] {
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, 'pl') || a.location.localeCompare(b.location, 'pl'));
 }
 
-export const DEFAULT_WARMUP: WarmupStep[] = [{ pct: 50, reps: 5 }, { pct: 70, reps: 3 }, { pct: 85, reps: 2 }];
+export const DEFAULT_WARMUP: WarmupStep[] = [{ pct: 50, reps: 8 }, { pct: 70, reps: 3 }, { pct: 85, reps: 2 }];
 export const warmupOf = (item: PlanItem, ex?: Exercise): WarmupStep[] =>
   (hasWeight(item.protocol, ex) && item.protocol.type !== 'test' ? item.warmup ?? DEFAULT_WARMUP : []);
+/** The warm-up is the same for both hands, counted from the weaker one. */
+export function warmupW(w: PerHand, twoHanded: boolean, pct: number, step: number): PerHand {
+  const hands = handsOf(twoHanded), kg = hands.flatMap((h) => w[h] || []), one = kg.length ? warmupKg(Math.min(...kg), pct, step) : 0;
+  return one ? Object.fromEntries(hands.map((h) => [h, one])) : {};
+}
 /** Warm-up weight rounded to the exercise's step. */
 export function warmupKg(kg: number, pct: number, step: number): number {
   const s = step > 0 ? step : 0.5;

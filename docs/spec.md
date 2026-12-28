@@ -109,7 +109,7 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Do rozbudowy:** analiza progresu z uwzględnieniem rzeczywistych przerw, dni odpoczynku i trzymania się planu. Dane zapisywane od początku: godzina każdej serii i kopia planu w treningu.
 - **Progresja** ustawiana przy ćwiczeniu w bloku: o ile kg, po ilu udanych sesjach z rzędu (dla MAX: od ilu powtórzeń w każdej serii). Trening proponuje nowy ciężar osobno dla P i L, użytkownik zatwierdza.
 - **Zdjęcia ćwiczeń** zmniejszane w telefonie i trzymane w Firestore (kolekcja `photos`), bo Firebase Storage wymaga płatnego planu.
-- **Rozgrzewka** ustawiana w planie jako % ciężaru roboczego × powtórzenia; trening przelicza ją na kg dla każdej ręki.
+- **Rozgrzewka** ustawiana w planie jako % ciężaru roboczego × powtórzenia; trening przelicza ją na kg od słabszej ręki: jeden ciężar dla obu.
 - **Dwa tryby:** realizacja treningu maksymalnie prosta i czytelna na telefonie; układanie planu może być rozbudowane, bo odbywa się głównie na komputerze.
 - **Wysyłanie planu:** blok zakodowany w samym linku (`#/import/…`); odbiorca dostaje niezależną kopię. Bez wyników, ciężarów i zdjęć.
 - **Doradca testów** (`src/advice.ts`): proponuje, który maks i kiedy sprawdzić. Priorytety bloku: początek, połowa i koniec bloku albo gdy ciężary robocze wzrosły o ≥5%; pozostałe: koniec bloku lub po 84 dniach. Minimum 28 dni między testami (14 na końcu bloku), 2 pełne dni wolnego od danego kierunku, nie w regeneracji po sparingu. Cel = ostatni maks + przyrost ciężarów roboczych (maks. 10%), co najmniej jeden skok.

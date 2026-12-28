@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan } from '../src/logic.ts';
+import { makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, presets, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
@@ -202,4 +202,13 @@ test('a maintained lift may grow, more slowly, and standing so far does not hold
   assert.ok(at8('maintain') > 1 && at8('maintain') < at8('progress'));
   const flat = Array.from({ length: 8 }, (_, n): Workout => { const it = makeItem(item('a'), ex); it.sets.forEach((x) => { x.done = true; x.w = { B: 40 }; x.r = { B: 5 }; }); return { ...maxWorkout(ex, `2026-${n < 4 ? 11 : 12}-${String((n % 4) * 7 + 1).padStart(2, '0')}`, 'Dom', { B: 1 }), id: `f${n}`, kind: 'training', items: [it] }; });
   assert.equal(at8('maintain', flat), at8('maintain'));
+});
+
+test('one warm-up weight for both hands, from the weaker one', () => {
+  assert.deepEqual(warmupW({ P: 40, L: 36 }, false, 50, 0.5), { P: 18, L: 18 });
+  assert.deepEqual(warmupW({ P: 40 }, false, 50, 0.5), { P: 20, L: 20 });
+  assert.deepEqual([warmupW({ B: 40 }, true, 70, 0.5), warmupW({}, false, 50, 0.5)], [{ B: 28 }, {}]);
+  const it = (warm: { n: number; reps: number; w: { P: number; L: number } }[]) => ({ ...makeItem(item('a'), { ...ex, twoHanded: false }), warm });
+  assert.equal(warmText(it([{ n: 0, reps: 5, w: { P: 18, L: 18 } }, { n: 1, reps: 3, w: { P: 25, L: 25 } }])), '18/25 kg');
+  assert.equal(warmText(it([{ n: 0, reps: 5, w: { P: 20, L: 18 } }])), 'P 20 · L 18 kg');
 });

@@ -4,7 +4,7 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, prefill, progressionLabel, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupKg, warmupOf,
+  nextDay, nextTrainingDay, plural, prefill, progressionLabel, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
@@ -451,10 +451,10 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                 <div className="warm">
                   <h3>Rozgrzewka: dotknij, gdy zrobisz</h3>
                   {warmupOf(item, ex).map((x, n) => {
-                    const was = item.warm?.find((y) => y.n === n), kg = was?.w ?? Object.fromEntries(hands.filter((h) => item.w[h]).map((h) => [h, warmupKg(item.w[h]!, x.pct, step)])) as PerHand;
+                    const was = item.warm?.find((y) => y.n === n), kg = was?.w ?? warmupW(item.w, item.twoHanded, x.pct, step), one = hands.every((h) => kg[h] === kg[hands[0]]);
                     return (
                       <button type="button" key={n} aria-pressed={!!was} onClick={() => onChange((i) => ({ ...i, warm: [...(i.warm ?? []).filter((y) => y.n !== n), ...(was ? [] : [{ n, reps: x.reps, w: kg }])] }))}>
-                        {hands.filter((h) => kg[h]).map((h) => <span key={h}>{h !== 'B' && <small>{h} </small>}{fmt(kg[h])}</span>)}
+                        {one ? <span>{fmt(kg[hands[0]])} kg</span> : hands.filter((h) => kg[h]).map((h) => <span key={h}>{h !== 'B' && <small>{h} </small>}{fmt(kg[h])}</span>)}
                         <small>{was ? '✓ zrobione' : `×${x.reps}${isTimed(p) ? ' s' : ''}`}</small>
                       </button>
                     );
