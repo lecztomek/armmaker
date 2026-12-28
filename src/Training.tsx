@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, maxFor, pctOf, planStart, stepOf, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -363,7 +363,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
   const hands = handsOf(item.twoHanded), step = stepOf(item.progression, ex), p = item.protocol, test = p.type === 'test';
   const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date, item.start?.of) : null;
-  const begin = weighted && open ? planStart(s.workouts, w, item, s.exercises) : null;
+  const begin = weighted && open ? firstWeight(s.workouts, w, item, s.exercises) : null;
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.
@@ -402,7 +402,16 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                 </div>
               )}
               {max && <p className="muted maxref">Maks {max.own ? '' : `(${max.name}) `}{hands.filter((h) => max.kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(max.kg[h])}`).join(' · ')} kg z {fmtDate(max.date)}</p>}
-              {begin && done === 0 && <p className="notice">Ciężar na start z planu: <b>{hands.filter((h) => begin[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(begin[h])}`).join(' · ')} kg</b>{item.start?.pct ? ` (${fmt(item.start.pct)}% maksa)` : ''}</p>}
+              {begin && done === 0 && (
+                <div className="tips">
+                  <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}{!begin.sure && '. To orientacyjnie, zacznij ostrożnie.'}</> : 'Ciężar na start z planu'}</p>
+                  {hands.filter((h) => begin.kg[h] && !(begin.sure && item.w[h] === begin.kg[h])).map((h) => {
+                    const taken = item.w[h] === begin.kg[h];
+                    return <button type="button" key={h} className="tip" aria-pressed={taken} onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: taken ? null : begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span></button>;
+                  })}
+                </div>
+              )}
+              {weighted && !begin && !max && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani wcześniejszych serii w tym kierunku. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
               {tips.length > 0 && (
                 <div className="tips">
                   <p className="muted">Progresja w planie: {progressionLabel(item, ex)}</p>
@@ -502,7 +511,6 @@ function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; 
     <div className="context">
       {same && line('Ostatnio', same)}
       {!same && other && line(`Dla orientacji (${protocolLabel(other.item.protocol)})`, other)}
-      {!same && !other && hasWeight(item.protocol, ex) && !item.w.P && !item.w.L && !item.w.B && <p className="prev"><span>Pierwszy raz. Wpisz ciężar, następnym razem podpowie się sam.</span></p>}
     </div>
   );
 }

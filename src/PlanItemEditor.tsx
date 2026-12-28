@@ -19,8 +19,8 @@ function StartField({ item, ex, onChange }: { item: PlanItem; ex: Exercise; onCh
   const pick = (m: string) => onChange({ ...item, start: !m ? null : m === 'pct' ? { pct: start?.pct ?? usualPct(item.protocol), of: start?.of ?? null } : { kg: kg ?? {}, of: start?.of ?? null } });
   return (
     <>
-      <div className="field"><span>Ciężar na start</span><Chips label="Ciężar na start" options={[['', 'Jak ostatnio'], ['pct', '% maksa'], ['kg', 'W kg']]} value={mode} onChange={pick} />
-        {start && <small>Na pierwszy raz w tym planie. Potem ciężar prowadzi progresja.</small>}</div>
+      <div className="field"><span>Ciężar na start</span><Chips label="Ciężar na start" options={[['', 'Auto'], ['pct', '% maksa'], ['kg', 'W kg']]} value={mode} onChange={pick} />
+        <small>{start ? 'Na pierwszy raz w tym planie. Potem ciężar prowadzi progresja.' : `Tyle co ostatnio, a za pierwszym razem ${usualPct(item.protocol)}% maksa.`}</small></div>
       {mode === 'pct' && (
         <div className="grid2">
           <Field label="% maksa"><NumInput label="Procent maksa" value={start!.pct} onChange={(n) => n && onChange({ ...item, start: { ...start, pct: Math.min(200, n) } })} /></Field>

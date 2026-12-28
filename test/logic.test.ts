@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, firstWeight, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Effort, Exercise, PlanItem, ProgressionKind, Protocol, Workout } from '../src/types.ts';
 
@@ -192,4 +192,21 @@ test('starting weight from the plan: a share of the max or kilograms, only for t
   const m = maxFor([tested], press, list, 'Dom', '2026-02-01')!;
   assert.deepEqual([m.name, m.own, pctOf(34, m.kg.P)], ['Belt', false, 83]);
   assert.equal(maxFor([tested], press, list, 'Dom', '2025-12-01'), null, 'a later test does not count');
+});
+
+test('a weight is proposed the first time also without a setting in the plan', () => {
+  const press: Exercise = { ...exercises[0], id: 'press', name: 'Press', direction: 'Cup', perLocation: true, twoHanded: false }, belt: Exercise = { ...press, id: 'belt', name: 'Belt', perLocation: false, testable: true };
+  const list = [press, belt], sets = (reps: number) => ({ type: 'reps' as const, sets: 3, reps });
+  const make = (id: string, date: string, reps: number, kg?: number, location = 'Dom'): Workout => {
+    const i = makeItem({ id: 'p', exerciseId: 'press', protocol: sets(reps), restSec: 60, optional: false, note: '' }, press);
+    return { id, kind: 'training', blockId: 'b', blockName: '', dayIndex: 0, title: '', date, location, startedAt: 1, finishedAt: 1, status: 'done', items: [kg ? { ...i, sets: i.sets.map((x) => ({ ...x, done: true, r: { P: reps, L: reps }, w: { P: kg, L: kg } })) } : i] };
+  };
+  const max = (ex: Exercise, kg: number, place = 'Dom'): Workout => ({ ...maxWorkout(ex, '2026-01-01', place, { P: kg, L: kg }), id: `t-${ex.id}` });
+  const cur = make('c', '2026-02-01', 5), see = (all: Workout[]) => { const f = firstWeight(all, cur, cur.items[0], list); return f && [f.kg.P, f.pct, f.sure, prefill(cur, all, list).items[0].w.P]; };
+  assert.equal(see([]), null, 'nothing to count from');
+  assert.deepEqual(see([max(press, 40), max(belt, 60)]), [32, 80, true, 32]);
+  assert.deepEqual(see([max(belt, 60)]), [48, 80, false, undefined], 'another lift: offered, not filled in');
+  assert.deepEqual(see([max(press, 40, 'Krk')]), [32, 80, false, undefined], 'another pulley');
+  assert.deepEqual(see([make('o', '2026-01-10', 10, 30), max(belt, 60)]), [32, 80, true, 32], 'estimated from sets of 10');
+  assert.equal(see([make('o', '2026-01-10', 5, 30), max(press, 40)]), null, 'done before: the last weight and the progression');
 });

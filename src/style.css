@@ -231,3 +231,4 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 @media (max-width: 480px) { .tabs button { font-size: 11px; min-width: 0; } }
 .halves { display: grid; gap: 8px; } .halves .ghost { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
 .ofmax { float: right; font-style: normal; color: var(--dir, var(--accent)); font-weight: 700; } .maxref { font-size: 14px; }
+.inlink { min-height: 0; padding: 0; color: var(--accent); text-decoration: underline; font-weight: 600; }

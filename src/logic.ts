@@ -168,6 +168,36 @@ export function planStart(all: Workout[], w: Workout, item: WorkoutItem, exercis
   const begun = all.some((x) => x.id !== w.id && x.status === 'done' && x.blockId === w.blockId && newestFirst(w, x) < 0 && (!ex.perLocation || x.location === w.location) && x.items.some((i) => variantKey(i) === variantKey(item) && hasResult(i)));
   return begun ? null : startKg(item, ex, maxFor(all, ex, exercises, w.location, w.date, item.start.of));
 }
+export interface FirstWeight { kg: PerHand; pct: number; /** What it is counted from, in words. */ from: string; /** Counted from this very exercise and place, so it may be filled in; otherwise only offered. */ sure: boolean }
+/**
+ * What to lift when these sets were never done here: the plan's share of the max (or the usual one for such sets).
+ * The max is a tested one of this exercise, else estimated from its other sets, else a tested one of the same direction.
+ */
+export function firstWeight(all: Workout[], w: Workout, item: WorkoutItem, exercises: Exercise[]): FirstWeight | null {
+  const ex = exercises.find((e) => e.id === item.exerciseId);
+  if (!ex || item.protocol.type === 'test' || !hasWeight(item.protocol, ex)) return null;
+  const set = planStart(all, w, item, exercises), pct = item.start?.pct ?? usualPct(item.protocol);
+  const max = maxFor(all, ex, exercises, w.location, w.date, item.start?.of), here = (place: string) => !ex.perLocation || place === w.location;
+  const tested = max && `maksa${max.own ? '' : ` w: ${max.name}`}${max.location && max.location !== w.location ? ` (${max.location})` : ''}`;
+  if (set) return { kg: set, pct, from: item.start?.pct ? tested! : '', sure: true };
+  const { same, other } = findPrevious(all, w, item, ex.perLocation);
+  if (same) return null;
+  const count = (kg: PerHand, from: string, sure: boolean): FirstWeight | null => {
+    const v = startKg({ ...item, start: { pct } }, ex, { exerciseId: ex.id, name: ex.name, own: true, date: w.date, location: w.location, kg });
+    return v && { kg: v, pct, from, sure };
+  };
+  if (max?.own && here(max.location)) return count(max.kg, tested!, true);
+  if (other && (other.item.protocol.type === 'reps' || other.item.protocol.type === 'max')) {
+    const kg = Object.fromEntries(handsOf(ex.twoHanded).flatMap((h) => {
+      // Epley; beyond 12 repetitions it promises too much.
+      const v = other.item.sets.flatMap((s) => (s.done && s.w[h] && s.r[h] ? [s.w[h]! * (1 + Math.min(12, s.r[h]!) / 30)] : []));
+      return v.length ? [[h, Math.max(...v)]] : [];
+    })) as PerHand, sure = here(other.workout.location);
+    const v = count(kg, `maksa szacowanego z serii ${protocolLabel(other.item.protocol)}${sure ? '' : ` (${other.workout.location})`}`, sure);
+    if (v) return v;
+  }
+  return max ? count(max.kg, tested!, false) : null;
+}
 export const startLabel = (item: PlanItem, ex?: Exercise): string => {
   const { start } = item, kg = handsOf(!!ex?.twoHanded).filter((h) => start?.kg?.[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(start!.kg![h])}`);
   return !start || !hasWeight(item.protocol, ex) ? '' : start.pct ? `start ${fmt(start.pct)}% maksa` : kg.length ? `start ${kg.join(' · ')} kg` : '';
@@ -185,7 +215,8 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
       const reached = Object.fromEntries(suggest(all, w, it, ex).filter((x) => x.unit !== 'kg' && !x.total).map((x) => [x.hand, x.from]));
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
       const { same } = hasWeight(it.protocol, ex) ? findPrevious(all, w, it, perLoc) : {};
-      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...planStart(all, w, it, exercises) } };
+      const first = firstWeight(all, w, it, exercises);
+      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...(first?.sure && first.kg) } };
     }),
   };
 }
