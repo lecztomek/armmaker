@@ -185,3 +185,7 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .plan .ex .prog { width: 158px; font-size: 12px; min-height: 26px; padding: 0 6px; color: var(--accent); } .chips button:disabled { opacity: 1; }
 .effort { display: grid; gap: 6px; padding: 0 14px 14px; } .effort > span { font-weight: 600; } .effort .chips button { padding: 8px 12px; } .tip small { display: block; }
 .tip em { font-style: normal; text-align: left; } .tip small { font-size: 13px; color: var(--muted); }
+.column { display: grid; gap: 12px; min-width: 0; } .focus .chips small { display: block; font-size: 11px; color: var(--warn); } .focus summary { padding: 8px 0; } .focus ul { padding-left: 18px; margin: 0; display: grid; gap: 6px; }
+.link { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .link span small { display: block; color: var(--muted); } .link label small { color: var(--muted); }
+.goal { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; } .goal > i { font-style: normal; font-weight: 700; } .goal.ok > i { color: var(--ok); } .goal.bad > i { color: var(--warn); } .goal small { display: block; color: var(--muted); } .goal .issue { color: var(--warn); }
+.focus summary { line-height: 1.4; min-height: 0; } .focus .link b { color: var(--text); } .link em { font-style: normal; } .link.weak em { color: var(--warn); }

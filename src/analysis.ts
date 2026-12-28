@@ -144,7 +144,7 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   });
   const unmarked = used.filter((e) => !musclesOf(e).main.length).map((e) => e.name);
   if (unmarked.length) notes.push({ bad: false, text: `Zaznacz mięśnie w: ${unmarked.join(', ')}` });
-  if (used.length && !priority.size) notes.push({ bad: false, text: 'Żadne ćwiczenie nie jest na progres: ustaw rolę albo wpisz priorytety bloku' });
+  if (used.length && !priority.size) notes.push({ bad: false, text: 'Żadne ćwiczenie nie jest na progres: zaznacz, na czym się skupiasz, albo ustaw rolę' });
   return { weeks, split: all.split, notes };
 }
 

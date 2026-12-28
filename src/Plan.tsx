@@ -5,6 +5,7 @@ import { newBlock, starterPlan } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
 import { ROLES, roleOf } from './analysis.ts';
+import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
@@ -132,9 +133,9 @@ export function BlockEditor({ id }: { id: string }) {
     <main className="planner">
       <Header title={b.name || 'Blok'} back="plan" />
       <div className="overview">
+      <div className="column">
       <section className="card">
         <Field label="Nazwa bloku"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
-        <Field label="Priorytety"><input value={b.priorities} placeholder="np. side pressure" onChange={(e) => put({ priorities: e.target.value })} /></Field>
         <Field label="Długość (liczba treningów)" hint={trainings ? `${plural(trainings, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym, razem około ${Math.round((b.length / trainings) * b.days.length / 7)} tyg.` : undefined}>
           <NumInput label="Długość" value={b.length} onChange={(n) => n && put({ length: Math.round(n) })} />
         </Field>
@@ -147,6 +148,8 @@ export function BlockEditor({ id }: { id: string }) {
         </div>
         {msg && <p role="status">{msg}</p>}
       </section>
+      <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} />
+      </div>
       <Analysis block={b} exercises={s.exercises} />
       </div>
       <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · serie wpisuj jak w zeszycie: 3x5, 3x10-13, 4x10s, Ch10, 3xMAX · najedź na ćwiczenie, a podświetli jego słupki · ★ = priorytetowe · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
