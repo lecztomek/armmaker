@@ -8,9 +8,12 @@ import { useWide } from './ui.tsx';
 
 const mark = (n: number) => (n >= 0.85 ? ['good', '✓'] : n >= 0.5 ? ['mid', '!'] : ['poor', '✕']);
 
+export function useRating(block: Block) {
+  const s = useStore(), now = today();
+  return ratePlan(block, s.exercises, s.workouts, weakLinks(s.workouts, s.exercises, now), block.status === 'active' ? status(s.workouts, block, s.exercises, now).lifts : [], now);
+}
 export function RatingCard({ block }: { block: Block }) {
-  const s = useStore(), now = today(), wide = useWide();
-  const r = ratePlan(block, s.exercises, s.workouts, weakLinks(s.workouts, s.exercises, now), block.status === 'active' ? status(s.workouts, block, s.exercises, now).lifts : [], now);
+  const r = useRating(block), wide = useWide();
   if (!r) return null;
   const [cls] = mark(r.score / 10);
   return (

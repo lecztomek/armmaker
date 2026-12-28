@@ -21,7 +21,7 @@ export function StatusCard() {
   const group = (title: string, list: LiftStatus[]) => list.length > 0 && <><h3>{title}</h3>{list.map((l) => <Lift key={l.key} l={l} />)}</>;
   const judged = st.lifts.filter((l) => l.trend !== 'wait'), wait = st.lifts.filter((l) => l.trend === 'wait');
   return (
-    <>
+    <div className="column">
       <h2 className="section">Jak idzie</h2>
       <section className="card status">
         <div className={`verdict ${st.verdict}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{counts(st)}</small></span></div>
@@ -31,7 +31,7 @@ export function StatusCard() {
         {wait.length > 0 && <p className="muted">Jeszcze bez oceny: {[...new Set(wait.map((l) => l.name))].join(', ')}.</p>}
         <small className="muted">Ostatnie 8 tygodni: najlepszy wynik z ostatnich sesji wobec wcześniejszych. Liczy się ciężar i powtórzenia.</small>
       </section>
-    </>
+    </div>
   );
 }
 

@@ -10,7 +10,8 @@ import { StartScreen, WorkoutScreen } from './Training.tsx';
 import { BlockEditor, Plan } from './Plan.tsx';
 import { ImportPlan } from './ImportPlan.tsx';
 import { Exercises } from './Exercises.tsx';
-import { BlockReport, History, Records } from './Progress.tsx';
+import { History } from './History.tsx';
+import { BlockReport, Records } from './Progress.tsx';
 import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
 import './style.css';
 

@@ -1,9 +1,10 @@
-import { useState, type PointerEvent } from 'react';
+import { useId, useState, type PointerEvent } from 'react';
 import type { Hand } from './types.ts';
 import { at, type Forecast, type Phase, type Series } from './forecast.ts';
 import { addDays, daysBetween, fmt, fmtDate } from './logic.ts';
+import { useWidth } from './ui.tsx';
 
-const W = 360, H = 250, L = 32, R = 40, T = 26, B = 24;
+const L = 32, R = 40, T = 26, B = 24;
 const NAME: Record<Hand, string> = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' };
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
@@ -16,7 +17,8 @@ function ticks(lo: number, hi: number): number[] {
 }
 
 /** Results as solid lines, the forecast dashed with its range, blocks as bands behind. */
-export function ProgressChart({ series, forecasts, plan, goals, now }: { series: Series; forecasts: Forecast[]; plan: Phase[]; goals: Partial<Record<Hand, number | null>>; now: string }) {
+export function ProgressChart({ series, forecasts, plan, goals, now, height = 250, compact = false }: { height?: number; /** Without the legend, for a small chart among others. */ compact?: boolean; series: Series; forecasts: Forecast[]; plan: Phase[]; goals: Partial<Record<Hand, number | null>>; now: string }) {
+  const [box, W] = useWidth(340), H = height, uid = useId();
   const [picked, setPicked] = useState<string | null>(null);
   const first = series.points[0].date, end = [now, series.points.at(-1)!.date, ...forecasts.map((f) => f.points.at(-1)!.date)].sort().at(-1)!;
   const from = addDays(first, -3), to = addDays(end, 3), span = Math.max(1, daysBetween(from, to));
@@ -32,10 +34,10 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
 
   const months: string[] = [];
   for (let d = `${from.slice(0, 7)}-01`; d <= to; d = `${addDays(d, 32).slice(0, 7)}-01`) if (d >= from) months.push(d);
-  const every = Math.ceil(months.length / 6);
+  const every = Math.ceil(months.length / Math.max(4, W / 70));
   const dates = [...new Set([...series.points.map((p) => p.date), ...forecasts.flatMap((f) => f.points.map((p) => p.date))])].sort();
   const move = (e: PointerEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - box.left) / box.width) * W;
+    const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
     setPicked(dates.reduce((a, d) => (Math.abs(x(d) - px) < Math.abs(x(a) - px) ? d : a)));
   };
   const lastDate = series.points.at(-1)!.date, shown = picked && dates.includes(picked) ? picked : lastDate, future = shown > lastDate;
@@ -50,7 +52,7 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
   const labelY = (i: number) => (clash ? (y(ends[0].v) + y(ends[1].v)) / 2 + ((ends[i].v > ends[1 - i].v || (ends[i].v === ends[1 - i].v && !i)) ? -7 : 7) : y(ends[i].v));
 
   return (
-    <figure className="chart">
+    <figure className="chart" ref={box}>
       <div className="readout" aria-live="polite">
         <span>{fmtDate(shown)}{future && ' · prognoza'}{stage && ` · ${stage.name}`}</span>
         <div>{series.hands.map((h) => {
@@ -59,10 +61,10 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
         })}</div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${series.name}: wykres wyników i prognozy, dane w tabeli poniżej`} onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => e.pointerType === 'mouse' && setPicked(null)}>
-        <defs>{plan.map((p) => <clipPath key={p.id} id={`c-${p.id}`}><rect x={Math.max(L, x(p.from))} y="0" width={Math.max(0, Math.min(W - R, x(p.to)) - Math.max(L, x(p.from)) - 3)} height={T} /></clipPath>)}</defs>
+        <defs>{plan.map((p) => <clipPath key={p.id} id={`c-${uid}-${p.id}`}><rect x={Math.max(L, x(p.from))} y="0" width={Math.max(0, Math.min(W - R, x(p.to)) - Math.max(L, x(p.from)) - 3)} height={T} /></clipPath>)}</defs>
         {plan.filter((p) => p.to >= from && p.from <= to).map((p) => {
           const a = Math.max(L, x(p.from)), z = Math.min(W - R, x(p.to)), focus = p.focus(series.direction) === 'progress';
-          return <g key={p.id}><rect x={a} y={T} width={Math.max(0, z - a)} height={H - T - B} className={`phase ${focus ? 'focus' : ''}`} /><line x1={a} x2={a} y1={T - 14} y2={H - B} className="grid" /><text x={a + 4} y={T - 6} clipPath={`url(#c-${p.id})`} className="phase-name">{focus ? '★ ' : ''}{p.name}</text></g>;
+          return <g key={p.id}><rect x={a} y={T} width={Math.max(0, z - a)} height={H - T - B} className={`phase ${focus ? 'focus' : ''}`} /><line x1={a} x2={a} y1={T - 14} y2={H - B} className="grid" /><text x={a + 4} y={T - 6} clipPath={`url(#c-${uid}-${p.id})`} className="phase-name">{focus ? '★ ' : ''}{p.name}</text></g>;
         })}
         {ticks(lo, hi).map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 5} y={y(v) + 3.5} textAnchor="end">{fmt(v)}</text></g>)}
         {months.filter((_, i) => i % every === 0).map((d) => <text key={d} x={x(d)} y={H - 8} textAnchor="middle">{MONTHS[Number(d.slice(5, 7)) - 1]}</text>)}
@@ -78,12 +80,12 @@ export function ProgressChart({ series, forecasts, plan, goals, now }: { series:
         {picked && <line x1={x(shown)} x2={x(shown)} y1={T} y2={H - B} className="cross" />}
         {ends.map((e, i) => <text key={e.h} x={x(e.d) + 6} y={labelY(i) + 4} className="end">{e.h === 'B' ? '' : `${e.h} `}{one(e.v)}</text>)}
       </svg>
-      <figcaption className="legend">
+      {!compact && <figcaption className="legend">
         {series.hands.map((h) => <span key={h}><i className={`key ${h}`} />{NAME[h]}</span>)}
         {forecasts.length > 0 && <span><i className="key dash" />prognoza i jej zakres</span>}
         {forecasts.some((f) => f.curve.length) && <span>blada linia: dopasowana krzywa</span>}
         {plan.length > 0 && <span>★ plan rozwija ten kierunek</span>}
-      </figcaption>
+      </figcaption>}
     </figure>
   );
 }

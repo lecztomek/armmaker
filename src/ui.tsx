@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { fmt, parseNum } from './logic.ts';
 
 export const go = (hash: string) => { location.hash = hash; };
@@ -22,6 +22,20 @@ export function useWide(): boolean {
     return () => q.removeEventListener('change', on);
   }, []);
   return wide;
+}
+
+/** Width of an element, so that a chart can be drawn at its real size instead of being scaled up. */
+export function useWidth(first: number): [(el: Element | null) => (() => void) | void, number] {
+  const [width, set] = useState(first);
+  const ref = useCallback((el: Element | null) => {
+    if (!el) return;
+    // Measured before the first paint, so the chart never flashes in the wrong scale.
+    if (el.clientWidth) set(Math.max(280, el.clientWidth));
+    const o = new ResizeObserver(([e]) => set(Math.max(280, Math.round(e.contentRect.width))));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  return [ref, width];
 }
 
 export function NumInput({ value, onChange, label, placeholder, className = '' }: {

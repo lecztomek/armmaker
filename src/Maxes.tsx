@@ -3,6 +3,8 @@ import type { Exercise, PerHand, Workout } from './types.ts';
 import { dirClass, Thumb } from './Dir.tsx';
 import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
+import { MaxChart, useGoals } from './Goals.tsx';
+import { useInsight } from './Insight.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
 import { Chips, Field, go, Header, NumInput, Sheet } from './ui.tsx';
@@ -11,7 +13,7 @@ const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
 /** All tested maxes, exercise by exercise, with older ones added or corrected by hand. */
 export function Maxes() {
-  const s = useStore();
+  const { s, now, plan, series, look } = useGoals();
   const [picking, setPicking] = useState(false);
   const [form, setForm] = useState<{ ex: Exercise; entry?: MaxEntry } | null>(null);
   const list = maxHistory(s.workouts, s.exercises);
@@ -22,33 +24,58 @@ export function Maxes() {
   const edit = (ex: Exercise | undefined, e: MaxEntry) =>
     (ex && e.workout.items.length === 1 && e.workout.items[0].sets.length === 1 ? setForm({ ex, entry: e }) : go(`trening/${e.workout.id}`));
   return (
-    <main>
+    <main className="broad">
       <Header title="Maksy" />
-      <div className="actions two">
+      <div className="actions two topadd">
         <button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button>
         <button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button>
       </div>
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opierają się wykresy, prognoza i słabe ogniwa.</p>}
-      {list.map((g) => {
-        const ex = s.exercises.find((e) => e.id === g.exerciseId);
+      <div className="maxpage"><div className="maxgrid">{list.map((g) => {
+        const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
+        const hands = handsOf('B' in g.best).filter((h) => g.best[h]), both = g.entries[0].kg, gap = both.P && both.L ? both.P - both.L : 0;
+        const Entry = ({ e }: { e: MaxEntry }) => (
+          <button type="button" className="maxentry" onClick={() => edit(ex, e)}>
+            <span>{fmtDate(e.date)}</span><span>{handsOf(e.item.twoHanded).filter((h) => e.kg[h]).map((h) => <span key={h} className={e.kg[h] === g.best[h] ? 'rec' : ''}>{hand(h)}<b>{fmt(e.kg[h])}</b></span>)}</span><i aria-hidden="true">›</i>
+          </button>
+        );
         return (
           <section key={g.exerciseId + g.location} className={`card maxes toned ${dirClass(ex?.direction)}`}>
             <span className="blockline"><b className="named"><Thumb ex={ex} />{g.name}</b>{g.location && <span>{g.location}</span>}</span>
-            <p>Rekord: <b>{handsOf('B' in g.best).filter((h) => g.best[h]).map((h) => `${hand(h)}${fmt(g.best[h])}`).join(' · ')} kg</b></p>
+            <div className="records">{hands.map((h) => {
+              const v = g.entries.filter((e) => e.kg[h]), d = v.length > 1 ? v[0].kg[h]! - v.at(-1)!.kg[h]! : 0;
+              return <div key={h}><small>Rekord{h === 'B' ? '' : h === 'P' ? ': prawa' : ': lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od pierwszego testu</small>}</div>;
+            })}</div>
+            {ex && own && own.points.length > 1 ? <MaxChart ex={ex} m={own} f={look(ex, own).f} plan={plan} now={now} /> : <p className="muted">Po drugim teście zobaczysz tu wykres i prognozę.</p>}
+            {Math.abs(gap) >= 0.1 && <small className="muted">{gap > 0 ? 'Prawa' : 'Lewa'} mocniejsza o {fmt(Math.abs(gap))} kg ({Math.round((Math.abs(gap) / Math.max(both.P!, both.L!)) * 100)}%)</small>}
             {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}
-            {g.entries.map((e) => (
-              <button type="button" key={e.item.id} onClick={() => edit(ex, e)}>
-                <span>{fmtDate(e.date)}</span><span>{handsOf(e.item.twoHanded).filter((h) => e.kg[h]).map((h) => <span key={h} className={e.kg[h] === g.best[h] ? 'rec' : ''}>{hand(h)}<b>{fmt(e.kg[h])}</b></span>)}</span><i aria-hidden="true">›</i>
-              </button>
-            ))}
+            <div className="maxlist">{g.entries.slice(0, 3).map((e) => <Entry key={e.item.id} e={e} />)}
+              {g.entries.length > 3 && <details><summary>Starsze ({g.entries.length - 3})</summary>{g.entries.slice(3).map((e) => <Entry key={e.item.id} e={e} />)}</details>}</div>
             {ex && <button type="button" className="add" onClick={() => setForm({ ex })}>+ Dopisz wynik</button>}
           </section>
         );
-      })}
-      <TestPlan />
+      })}</div>
+      <aside className="column"><Pace /><TestPlan /></aside></div>
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
     </main>
+  );
+}
+
+/** Which max grows fastest. In percent, because kilograms of different exercises can't be compared. */
+function Pace() {
+  const { series } = useInsight();
+  const rows = series.filter((x) => x.kind === 'max' && x.points.length > 1).map((x) => {
+    const v = x.hands.flatMap((h) => { const p = x.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; });
+    return { x, pct: v.reduce((a, b) => a + b, 0) / Math.max(1, v.length) };
+  }).sort((a, b) => b.pct - a.pct);
+  if (rows.length < 2) return null;
+  const top = Math.max(1, ...rows.map((r) => Math.abs(r.pct)));
+  return (
+    <section className="card"><h2>Co rośnie najszybciej</h2>
+      <div className="paces">{rows.map(({ x, pct }) => <div key={x.key} className={dirClass(x.direction)}><span>{x.name}</span><b className={pct < 0 ? 'down' : ''}>{pct > 0 ? '+' : pct < 0 ? '−' : ''}{fmt(Math.round(Math.abs(pct) * 10) / 10)}%</b><span className="track"><i style={{ width: `${(Math.abs(pct) / top) * 100}%` }} /></span></div>)}</div>
+      <small className="muted">Zmiana od pierwszego do ostatniego testu.</small>
+    </section>
   );
 }
 

@@ -4,13 +4,13 @@ import { AHEAD, allSeries, at, forecast, ownSlope, phases, stagnation, type Fore
 import { estimateMax, lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
 import { useStore } from './store.ts';
-import { go } from './ui.tsx';
+import { go, useWide } from './ui.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 
 export function Trends({ pick }: { pick?: string }) {
-  const s = useStore(), now = today();
+  const s = useStore(), now = today(), wide = useWide();
   const [key, setKey] = useState(pick ?? '');
   const plan = phases(s.workouts, s.blocks, s.exercises, now);
   const current = plan.find((p) => p.to >= now && p.from <= now);
@@ -31,13 +31,13 @@ export function Trends({ pick }: { pick?: string }) {
   const group = (kind: 'max' | 'work') => list.filter((x) => x.kind === kind).map((x) => <option key={x.key} value={x.key}>{x.name}{x.kind === 'work' && ` · ${x.detail}`}{focus(x.direction) && ' ★'}</option>);
 
   return (
-    <>
+    <div className="column">
       <h2 className="section">Wykres i prognoza</h2>
       <section className="card">
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
           <optgroup label="Maksy">{group('max')}</optgroup><optgroup label="Ciężary robocze">{group('work')}</optgroup>
         </select>
-        <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} />
+        <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń tego samego kierunku od ostatniego testu, liczonych za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
         {forecasts.length > 0 && (
@@ -70,6 +70,6 @@ export function Trends({ pick }: { pick?: string }) {
             <tbody>{[...series.points].reverse().map((p) => <tr key={p.date}><td>{fmtDate(p.date)}</td>{series.hands.map((h) => <td key={h}>{fmt(p.kg[h])}</td>)}</tr>)}</tbody></table>
         </details>
       </section>
-    </>
+    </div>
   );
 }

@@ -29,14 +29,15 @@ export function Dashboard() {
   const maxes = series.filter((x) => x.kind === 'max').sort((a, b) => focus(b.direction) - focus(a.direction) || b.points.at(-1)!.date.localeCompare(a.points.at(-1)!.date)).slice(0, 3);
   const dirOf = (id?: string) => (id ? dirClass(s.exercises.find((e) => e.id === id)?.direction) : '');
   return (
-    <main className="dash">
+    <main className="dash broad">
       <Header title="Pulpit"><button type="button" className="tag" onClick={() => go('ustawienia')}>Ustawienia</button></Header>
       {s.workouts.filter((w) => w.status === 'active').sort(newestFirst).map((w) => (
         <button type="button" key={w.id} className="card resume" onClick={() => go(`trening/${w.id}`)}>
           <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)} · {w.location}</small></span><b>Wróć ›</b>
         </button>
       ))}
-      <section className={`card hero ${dirOf(day?.items[0]?.exerciseId)}`}>
+      <div className="dashcol">
+      <section className="card hero">
         <small>{LONG[weekday]}, {fmtDate(now)}</small>
         {day ? (
           <><h2>{trainIdx + 1}. {day.name || 'Trening'}</h2>{note && <p className="muted">{note}</p>}
@@ -49,6 +50,29 @@ export function Dashboard() {
       </section>
       {due.length > 0 && <button type="button" className="notice duetest" onClick={() => go('maksy')}><b>Pora na test maksów ›</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></button>}
 
+      {maxes.length > 0 && (
+        <section className="maxes3">
+          <button type="button" className="bandhead" onClick={() => go('maksy')}><b>Ostatnie maksy</b><span>›</span></button>
+          <div>{maxes.map((m) => (
+            <button type="button" key={m.key} className={`maxtile ${dirClass(m.direction)}`} onClick={() => go('maksy')}>
+              <DirIcon small d={m.direction} />
+              {m.hands.map((h) => {
+                const p = m.points.filter((q) => q.kg[h] != null), v = p.at(-1)?.kg[h], d = p.length > 1 ? v! - p.at(-2)!.kg[h]! : 0;
+                return v == null ? null : <span key={h} className="maxnum"><small>{h === 'B' ? '' : h}</small><b>{fmt(v)}</b>{d !== 0 && <em>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))}</em>}</span>;
+              })}
+              <small>{m.name}</small>
+            </button>
+          ))}</div>
+        </section>
+      )}
+      {last && (
+        <button type="button" className="lastline" onClick={() => go(`trening/${last.id}`)}>
+          <span className="bandhead"><b>Ostatnio: {last.title}</b><span>{fmtDate(last.date)} ›</span></span>
+          {last.items.filter((i) => !i.skipped).slice(0, 3).map((i) => <small key={i.id} className="named"><DirIcon small d={s.exercises.find((e) => e.id === i.exerciseId)?.direction} /><span><b>{i.name}</b> {summary(i)}</span></small>)}
+        </button>
+      )}
+      </div>
+      <div className="dashcol">
       <button type="button" className="weekband" onClick={() => go('postep/serie')}>
         <span className="bandhead"><b>Ten tydzień</b><span>›</span></span>
         <span className="week">{DAYS.map((name, i) => {
@@ -82,27 +106,7 @@ export function Dashboard() {
         ))}</span> : <span className="muted">Jaki maks i do kiedy? Zobaczysz, czy zdążysz.</span>}
       </button>
 
-      {maxes.length > 0 && (
-        <section className="maxes3">
-          <button type="button" className="bandhead" onClick={() => go('maksy')}><b>Ostatnie maksy</b><span>›</span></button>
-          <div>{maxes.map((m) => (
-            <button type="button" key={m.key} className={`maxtile ${dirClass(m.direction)}`} onClick={() => go('maksy')}>
-              <DirIcon small d={m.direction} />
-              {m.hands.map((h) => {
-                const p = m.points.filter((q) => q.kg[h] != null), v = p.at(-1)?.kg[h], d = p.length > 1 ? v! - p.at(-2)!.kg[h]! : 0;
-                return v == null ? null : <span key={h} className="maxnum"><small>{h === 'B' ? '' : h}</small><b>{fmt(v)}</b>{d !== 0 && <em>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))}</em>}</span>;
-              })}
-              <small>{m.name}</small>
-            </button>
-          ))}</div>
-        </section>
-      )}
-      {last && (
-        <button type="button" className="lastline" onClick={() => go(`trening/${last.id}`)}>
-          <span className="bandhead"><b>Ostatnio: {last.title}</b><span>{fmtDate(last.date)} ›</span></span>
-          {last.items.filter((i) => !i.skipped).slice(0, 3).map((i) => <small key={i.id} className="named"><DirIcon small d={s.exercises.find((e) => e.id === i.exerciseId)?.direction} /><span><b>{i.name}</b> {summary(i)}</span></small>)}
-        </button>
-      )}
+      </div>
       {past && <PastSheet onClose={() => setPast(false)} />}
     </main>
   );

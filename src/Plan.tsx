@@ -9,6 +9,7 @@ import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
+import { PlanBrief } from './PlanBrief.tsx';
 import { RatingCard } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
@@ -50,7 +51,7 @@ export function Plan() {
     save('blocks', { ...b, order: a.order });
   };
   return (
-    <main>
+    <main className="broad">
       <Header title="Plany" />
       {!blocks.length && (
         <section className="card">
@@ -63,9 +64,10 @@ export function Plan() {
       {blocks.map((b, i) => (
         <section key={b.id} className={`card block ${b.status}`}>
           <button type="button" className="item-head" onClick={() => go(`plan/${b.id}`)}>
-            <span><b>{b.name}</b><small>{[b.priorities, `${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
+            <span><b>{b.name}</b><small>{[`${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
             <span className="state">›</span>
           </button>
+          <PlanBrief block={b} exercises={s.exercises} />
           <div className="actions">
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
               <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
@@ -140,23 +142,20 @@ export function BlockEditor({ id }: { id: string }) {
   const edited = b.days.find((d) => d.id === editing?.day)?.items.find((i) => i.id === editing?.item);
 
   return (
-    <main className="planner">
+    <main className="planner broad">
       <Header title={b.name || 'Plan'} back="plan" />
+      <section className="card"><PlanBrief block={b} exercises={s.exercises} /></section>
       <div className="overview">
-      <div className="column">
-      <section className="card">
-        <Field label="Nazwa planu"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
-        <div className="actions">
-          <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
-          <button type="button" className="ghost" onClick={copy}>Kopiuj</button>
-          <button type="button" className="danger" onClick={() => { if (confirm('Usunąć plan? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
-        </div>
-        {msg && <p role="status">{msg}</p>}
-      </section>
-      <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} />
-      <RatingCard block={b} />
-      </div>
-      <Analysis block={b} exercises={s.exercises} />
+        <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} />
+        <section className="card">
+          <Field label="Nazwa planu"><input value={b.name} onChange={(e) => put({ name: e.target.value })} /></Field>
+          <div className="actions">
+            <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
+            <button type="button" className="ghost" onClick={copy}>Kopiuj</button>
+            <button type="button" className="danger" onClick={() => { if (confirm('Usunąć plan? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
+          </div>
+          {msg && <p role="status">{msg}</p>}
+        </section>
       </div>
       <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień</small>}</h2>
       {wide && <PlanTable block={b} exercises={s.exercises} act={act} />}
@@ -194,6 +193,10 @@ export function BlockEditor({ id }: { id: string }) {
       <div className="actions two">
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
+      </div>
+      <div className="overview">
+        <RatingCard block={b} />
+        <Analysis block={b} exercises={s.exercises} />
       </div>
       {adding && (
         <ExercisePicker onClose={() => setAdding(null)} onPick={(ex) => {

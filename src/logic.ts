@@ -232,26 +232,25 @@ export function warmText(item: WorkoutItem): string {
   const list = [...(item.warm ?? [])].sort((a, b) => a.n - b.n);
   return list.length ? `${handsOf(item.twoHanded).filter((h) => list.some((x) => x.w[h])).map((h) => `${h === 'B' ? '' : `${h} `}${list.map((x) => fmt(x.w[h])).join('/')}`).join(' · ')} kg` : '';
 }
+/** What one hand did: „36 kg × 5/5/4”. Empty when nothing was done or there is nothing to tell about a hand. */
+export function handSummary(item: WorkoutItem, h: Hand): string {
+  const done = item.sets.filter((s) => s.done);
+  if (item.skipped || !done.length || item.protocol.type === 'free') return '';
+  if (item.protocol.type === 'test') return done.filter((s) => s.w[h] != null && s.r[h] != null).map((s) => `${fmt(s.w[h])}${s.r[h] ? '✓' : '✗'}`).join(' ') || '–';
+  // Group consecutive sets done with the same weight.
+  const groups: { w: number | null; r: string[] }[] = [];
+  for (const s of done) {
+    const w = s.w[h] ?? null;
+    if (!groups.length || groups[groups.length - 1].w !== w) groups.push({ w, r: [] });
+    groups[groups.length - 1].r.push(fmt(s.r[h]));
+  }
+  return groups.map((g) => (g.w == null ? '' : `${fmt(g.w)} kg × `) + g.r.join('/') + (isTimed(item.protocol) ? ' s' : '')).join(', ');
+}
 export function summary(item: WorkoutItem): string {
   const done = item.sets.filter((s) => s.done);
   if (item.skipped || !done.length) return 'pominięte';
   if (item.protocol.type === 'free') return plural(done.length, 'seria', 'serie', 'serii');
-  const unit = isTimed(item.protocol) ? ' s' : '';
-  return handsOf(item.twoHanded).map((h) => {
-    const pre = h === 'B' ? '' : `${h} `;
-    if (item.protocol.type === 'test') {
-      const tries = done.filter((s) => s.w[h] != null && s.r[h] != null).map((s) => `${fmt(s.w[h])}${s.r[h] ? '✓' : '✗'}`);
-      return pre + (tries.join(' ') || '–');
-    }
-    // Group consecutive sets done with the same weight.
-    const groups: { w: number | null; r: string[] }[] = [];
-    for (const s of done) {
-      const w = s.w[h] ?? null;
-      if (!groups.length || groups[groups.length - 1].w !== w) groups.push({ w, r: [] });
-      groups[groups.length - 1].r.push(fmt(s.r[h]));
-    }
-    return pre + groups.map((g) => (g.w == null ? '' : `${fmt(g.w)} kg × `) + g.r.join('/') + unit).join(', ');
-  }).join(' · ');
+  return handsOf(item.twoHanded).map((h) => `${h === 'B' ? '' : `${h} `}${handSummary(item, h)}`).join(' · ');
 }
 
 export interface MaxEntry { workout: Workout; item: WorkoutItem; date: string; kg: PerHand }

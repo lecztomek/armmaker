@@ -1,47 +1,23 @@
 import { useState } from 'react';
-import { DirRow } from './Dir.tsx';
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary, warmText, runText, today } from './logic.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
 import { Growth, PlanCards, RealityCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
-import { PastSheet } from './Training.tsx';
 import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
-
-export function History() {
-  const { workouts, exercises } = useStore();
-  const [adding, setAdding] = useState(false);
-  const list = workouts.filter((w) => w.status === 'done').sort(newestFirst);
-  return (
-    <main>
-      <Header title="Historia" />
-      <button type="button" className="primary wide" onClick={() => setAdding(true)}>+ Dopisz trening</button>
-      {adding && <PastSheet onClose={() => setAdding(false)} />}
-      {!list.length && <p className="empty">Tu pojawią się zakończone treningi.</p>}
-      {list.map((w) => (
-        <button type="button" key={w.id} className="card history" onClick={() => go(`trening/${w.id}`)}>
-          <span className="blockline"><b>{w.title}</b><span>{fmtDate(w.date)} · {w.location}</span></span>
-          {w.kind === 'sparring' && <small>{[`regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</small>}
-          {w.items.length > 0 && <DirRow list={w.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.direction)} />}
-          {w.items.map((i) => <small key={i.id} className={i.skipped ? 'skipped' : ''}><b>{i.name}</b> {summary(i)}{warmText(i) && <em className="warmline">rozgrzewka {warmText(i)}</em>}</small>)}
-        </button>
-      ))}
-    </main>
-  );
-}
 
 const TABS = [['', 'Ocena'], ['wyniki', 'Wyniki'], ['serie', 'Serie'], ['plany', 'Plany']] as const;
 export function Records({ tab = '' }: { tab?: string }) {
   const { results } = useInsight(), [pick, setPick] = useState('');
   const current = results.find((r) => r.block.status === 'active');
   return (
-    <main>
+    <main className="broad">
       <Header title="Postęp" />
       <div className="chips tabs4" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
-      {tab === '' && <><StatusCard />{current ? <RealityCard r={current.real} title="Plan a rzeczywistość" /> : <p className="empty">Porównanie z planem pojawi się po pierwszym treningu z aktywnego planu.</p>}</>}
-      {tab === 'wyniki' && <><Trends key={pick} pick={pick} /><Growth onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></>}
+      {tab === '' && <div className="halfs"><StatusCard />{current ? <RealityCard r={current.real} title="Plan a rzeczywistość" /> : <p className="empty">Porównanie z planem pojawi się po pierwszym treningu z aktywnego planu.</p>}</div>}
+      {tab === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
       {tab === 'serie' && <WeekChart />}
       {tab === 'plany' && <PlanCards results={results} />}
     </main>
@@ -58,8 +34,9 @@ export function BlockReport({ id }: { id: string }) {
   const time = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
   const r = blockReport(s.workouts, b, s.exercises);
   return (
-    <main>
+    <main className="broad">
       <Header title="Raport planu" back="postep" />
+      <div className="halfs"><div className="column">
       <section className="card">
         <h2>{b.name}</h2>
         <p className="muted">{[b.priorities, done.length && `${fmtDate(done.at(-1)!.date)} – ${fmtDate(done[0].date)}`].filter(Boolean).join(' · ')}</p>
@@ -75,11 +52,14 @@ export function BlockReport({ id }: { id: string }) {
           {a.rest != null && <div><span>Średni odstęp między seriami</span><b>{time(a.rest)} (przerwa w planie {time(a.plannedRest!)})</b></div>}
         </section>
       )}
-      {own && <><div className={`card verdict ${own.grade}`}><i aria-hidden="true">{VERDICT[own.grade][0]}</i><span><b>{own.gain == null ? 'Bez oceny' : `Priorytety: ${own.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(own.gain * 10) / 10))}%`}</b><small>{own.text}</small></span></div><RealityCard r={own.real} title="Rozjazd z definicją planu" /></>}
+      {own && <><div className={`card verdict ${own.grade}`}><i aria-hidden="true">{VERDICT[own.grade][0]}</i><span><b>{own.gain == null ? 'Bez oceny' : `Priorytety: ${own.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(own.gain * 10) / 10))}%`}</b><small>{own.text}</small></span></div></>}
       <h2 className="section">Maksy: przed → po</h2>
       {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="empty">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}
       <h2 className="section">Ciężary robocze: początek → teraz</h2>
       {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="empty">Brak treningów w tym planie.</p>}
+      </div><div className="column">
+      {own && <RealityCard r={own.real} title="Rozjazd z definicją planu" />}
+      </div></div>
     </main>
   );
 }

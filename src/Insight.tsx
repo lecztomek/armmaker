@@ -5,14 +5,14 @@ import { drift, lifts, planResults, weekly, type PlanResult, type Reality } from
 import { addDays, daysBetween, fmt, fmtDate, plural, today } from './logic.ts';
 import { VERDICT } from './status.ts';
 import { useStore } from './store.ts';
-import { go } from './ui.tsx';
+import { go, useWidth } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const signed = (n: number) => `${n > 0.05 ? '+' : n < -0.05 ? '−' : ''}${one(Math.abs(n))}%`;
 const dir = (n: number) => (n >= 1 ? 'up' : n <= -2 ? 'down' : 'muted');
-const W = 360, L = 28, R = 6;
+const W = 360 /* sparklines */, L = 28, R = 6;
 
 /** Everything the charts share, computed once per screen. */
 export function useInsight() {
@@ -28,16 +28,16 @@ function SplitBar({ split }: { split: Split }) {
 
 /** Sets a week by kind, with the plan's own number as a line across. */
 export function WeekChart() {
-  const { s, now, plan } = useInsight(), weeks = weekly(s.workouts, s.blocks, s.exercises, plan, now), [pick, setPick] = useState<number | null>(null);
+  const { s, now, plan } = useInsight(), weeks = weekly(s.workouts, s.blocks, s.exercises, plan, now), [pick, setPick] = useState<number | null>(null), [box, W] = useWidth(340);
   if (!weeks.length) return <p className="empty">Wykres serii pojawi się po pierwszym treningu.</p>;
-  const H = 210, T = 24, B = 22, n = Math.max(weeks.length, 6), step = (W - L - R) / n, bw = Math.min(26, step - 4);
+  const H = W > 600 ? 320 : 210, T = 24, B = 22, n = Math.max(weeks.length, 6), step = (W - L - R) / n, bw = Math.min(48, step - 4);
   const top = Math.max(10, ...weeks.map((w) => Math.max(total(w.split), w.target ?? 0))) * 1.05, y = (v: number) => T + (1 - v / top) * (H - T - B), x = (i: number) => L + i * step;
   const at = pick ?? Math.max(0, weeks.findLastIndex((k) => total(k.split) > 0)), w = weeks[at], grid = [5, 10, 20, 25, 50].find((g) => top / g <= 5) ?? 100;
   const groups = weeks.reduce<{ id: string | null; name: string; a: number; z: number }[]>((g, k, i) => { const l = g.at(-1); if (l && l.id === k.planId) l.z = i; else g.push({ id: k.planId, name: k.planName, a: i, z: i }); return g; }, []);
   return (
     <section className="card">
       <h2>Serie tydzień po tygodniu</h2>
-      <figure className="chart">
+      <figure className="chart" ref={box}>
         <div className="readout" aria-live="polite">
           <span>{fmtDate(w.from)} – {fmtDate(addDays(w.from, 6))}{at === weeks.length - 1 && ' · trwa'}{w.planName && ` · ${w.planName}`}</span>
           <div><span><b>{plural(total(w.split), 'seria', 'serie', 'serii')}</b>{w.target != null && ` z ${Math.round(w.target)} w planie`}</span><span>{STYLES.filter((k) => w.split[k]).map((k) => `${STYLE_NAME[k]} ${w.split[k]}`).join(' · ')}</span></div>
@@ -66,7 +66,7 @@ export function WeekChart() {
 }
 
 /** One small line per result on a common time axis, so growth can be read against the plans above. */
-export function Growth({ onPick }: { onPick?: (key: string) => void }) {
+export function Growth({ onPick, picked }: { onPick?: (key: string) => void; picked?: string }) {
   const { now, plan, series } = useInsight();
   const rows = series.filter((x) => x.points.length > 1);
   if (!rows.length) return <p className="empty">Wykresy przyrostów pojawią się po drugim wyniku tego samego ćwiczenia.</p>;
@@ -79,7 +79,7 @@ export function Growth({ onPick }: { onPick?: (key: string) => void }) {
   const Row = ({ r, d }: { r: Series; d: number }) => {
     const v = r.points.flatMap((p) => Object.values(p.kg)), lo = Math.min(...v), hi = Math.max(...v), y = (n: number) => 40 - ((n - lo) / (hi - lo || 1)) * 32;
     return (
-      <button type="button" className="spark" onClick={() => onPick?.(r.key)}>
+      <button type="button" className="spark" aria-pressed={picked === r.key} onClick={() => onPick?.(r.key)}>
         <span><b>{r.name}</b><small>{r.detail}</small></span><b className={dir(d)}>{signed(d)}</b>
         <svg viewBox={`0 0 ${W} 48`} className="chart" aria-hidden="true">
           {past.map((p) => { const a = Math.max(0, x(p.from)), z = Math.min(W, x([p.to, now].sort()[0])); return <g key={p.id}><rect x={a} y="0" width={Math.max(0, z - a)} height="48" className={`phase ${p.focus(r.direction) === 'progress' ? 'focus' : ''}`} /><line x1={a} x2={a} y1="0" y2="48" className="grid" /></g>; })}
@@ -138,7 +138,7 @@ export function RealityCard({ r, title }: { r: Reality; title: string }) {
 export function PlanCards({ results }: { results: PlanResult[] }) {
   if (!results.length) return <p className="empty">Ocena planu pojawi się po pierwszych treningach.</p>;
   const top = Math.max(5, ...results.flatMap((r) => r.gains.map((g) => Math.abs(g.pct))));
-  return results.map((r) => (
+  return <div className="planresults">{results.map((r) => (
     <section key={r.block.id} className="card planres">
       <span className="blockline"><b>{r.block.name}</b><span>{r.block.status === 'active' ? 'trwa' : fmtDate(r.real.to)}</span></span>
       <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${signed(r.gain)} w priorytetach`}</b><small>{r.text}</small></span></div>
@@ -147,5 +147,5 @@ export function PlanCards({ results }: { results: PlanResult[] }) {
       {total(r.split) > 0 && <><SplitBar split={r.split} /><StyleLegend /></>}
       <button type="button" className="ghost" onClick={() => go(`raport/${r.block.id}`)}>Pełny raport</button>
     </section>
-  ));
+  ))}</div>;
 }

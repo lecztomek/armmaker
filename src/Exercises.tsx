@@ -83,7 +83,7 @@ export function Grouped({ list, row }: { list: Exercise[]; row: (e: Exercise) =>
   const names = [...new Set(list.map((e) => e.direction))].sort((a, b) => place(a) - place(b));
   return names.map((d) => {
     const own = list.filter((e) => e.direction === d).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
-    return <details key={d} open className={`exgroup ${dirClass(d)}`}><summary><DirIcon d={d} /><b>{d || 'Inne'}</b><small>{own.length}</small></summary>{own.map(row)}</details>;
+    return <details key={d} open className={`exgroup ${dirClass(d)}`}><summary><DirIcon d={d} /><b>{d || 'Inne'}</b><small>{own.length}</small></summary><div className="exlist">{own.map(row)}</div></details>;
   });
 }
 
@@ -113,12 +113,14 @@ export function Exercises() {
   const list = shown.filter((e) => (!dir || !dirs.includes(dir) || e.direction === dir) && `${e.name} ${e.direction}`.toLowerCase().includes(q.trim().toLowerCase()));
   const halves = exercises.filter((e) => e.split && !e.archived);
   return (
-    <main>
+    <main className="broad">
       <Header title="Baza ćwiczeń" />
+      <div className="base"><aside>
       <button type="button" className="primary wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
-      {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} className={dirClass(d)} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}><DirIcon d={d} /><span>{d}</span></button>)}</div>}
+      {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} className={dirClass(d)} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}><DirIcon d={d} /><span>{d}</span><small>{shown.filter((e) => e.direction === d).length}</small></button>)}</div>}
+      </aside><div className="baselist">
       {halves.length > 0 && (
         <section className="card">
           <b>Backpressure to teraz dwa kierunki</b>
@@ -138,6 +140,7 @@ export function Exercises() {
         </button>
       )} />
       {!list.length && <p className="empty">Nic nie pasuje.</p>}
+      </div></div>
       {edit && <ExerciseEditor initial={edit} onClose={() => setEdit(null)} />}
     </main>
   );
