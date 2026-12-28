@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
+import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, stepOf, newSet,
   nextDay, nextTrainingDay, plural, prefill, progressionLabel, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmupKg, warmupOf,
@@ -178,7 +179,7 @@ export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: E
     <ul className="items">
       {items.map((p) => (
         <li key={p.id}>
-          <span>{p.key && '★ '}{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.intensity && <em>{p.intensity}</em>}{p.optional && <em className="opt">opcjonalne</em>}</span>
+          <DirIcon small d={exercises.find((e) => e.id === p.exerciseId)?.direction} /><span>{p.key && '★ '}{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.intensity && <em>{p.intensity}</em>}{p.optional && <em className="opt">opcjonalne</em>}</span>
           <b>{protocolLabel(p.protocol)}</b>
         </li>
       ))}
@@ -201,7 +202,7 @@ export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercis
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row" onClick={() => onPick(e)}><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>} />
+      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Thumb ex={e} /><span><b>{e.name}</b><small>{muscleLine(e)}</small></span></button>} />
       {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );
@@ -367,8 +368,9 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 ? suggest(s.workouts, w, item, ex) : [];
   return (
-    <section className={`card item ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
+    <section className={`card item ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
+        <Thumb ex={ex} />
         <span>
           <b>{item.key && '★ '}{item.name}</b>
           <small>{[protocolLabel(p), item.intensity, item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>

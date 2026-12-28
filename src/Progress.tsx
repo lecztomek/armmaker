@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { DirRow } from './Dir.tsx';
 import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, newestFirst, plural, summary, runText, today } from './logic.ts';
 import { StatusCard } from './StatusCard.tsx';
-import { Goals } from './Goals.tsx';
 import { VERDICT } from './status.ts';
 import { Growth, PlanCards, RealityCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
@@ -11,7 +11,7 @@ import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
 
 export function History() {
-  const { workouts } = useStore();
+  const { workouts, exercises } = useStore();
   const [adding, setAdding] = useState(false);
   const list = workouts.filter((w) => w.status === 'done').sort(newestFirst);
   return (
@@ -24,6 +24,7 @@ export function History() {
         <button type="button" key={w.id} className="card history" onClick={() => go(`trening/${w.id}`)}>
           <span className="blockline"><b>{w.title}</b><span>{fmtDate(w.date)} · {w.location}</span></span>
           {w.kind === 'sparring' && <small>{[`regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</small>}
+          {w.items.length > 0 && <DirRow list={w.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.direction)} />}
           {w.items.map((i) => <small key={i.id} className={i.skipped ? 'skipped' : ''}><b>{i.name}</b> {summary(i)}</small>)}
         </button>
       ))}
@@ -31,16 +32,15 @@ export function History() {
   );
 }
 
-const TABS = [['', 'Ocena'], ['cele', 'Cele'], ['wyniki', 'Wyniki'], ['serie', 'Serie'], ['plany', 'Plany']] as const;
+const TABS = [['', 'Ocena'], ['wyniki', 'Wyniki'], ['serie', 'Serie'], ['plany', 'Plany']] as const;
 export function Records({ tab = '' }: { tab?: string }) {
   const { results } = useInsight(), [pick, setPick] = useState('');
   const current = results.find((r) => r.block.status === 'active');
   return (
     <main>
       <Header title="Postęp" />
-      <div className="chips tabs5" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
+      <div className="chips tabs4" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
       {tab === '' && <><StatusCard />{current ? <RealityCard r={current.real} title="Plan a rzeczywistość" /> : <p className="empty">Porównanie z planem pojawi się po pierwszym treningu z aktywnego planu.</p>}</>}
-      {tab === 'cele' && <Goals />}
       {tab === 'wyniki' && <><Trends key={pick} pick={pick} /><Growth onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></>}
       {tab === 'serie' && <WeekChart />}
       {tab === 'plany' && <PlanCards results={results} />}

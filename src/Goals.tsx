@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
+import { dirClass, Thumb } from './Dir.tsx';
 import { forecast, ownSlope } from './forecast.ts';
 import { goalView, lastOf, maxSeries, realistic, weeksTo, withGoals, type GoalState, type GoalView } from './goals.ts';
 import { estimateMax } from './insight.ts';
@@ -7,7 +8,7 @@ import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf, plural } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Field, NumInput, Sheet } from './ui.tsx';
+import { Field, Header, NumInput, Sheet } from './ui.tsx';
 
 const LABEL: Record<GoalState, [cls: string, icon: string, text: string]> = {
   reached: ['good', '✓', 'Osiągnięty'], onTrack: ['good', '▲', 'Na dobrej drodze'], late: ['stuck', '◆', 'Za wolno na ten termin'], open: ['wait', '●', 'W trakcie'], noMax: ['wait', '…', 'Brak maksa'],
@@ -28,7 +29,8 @@ export function useGoals() {
   return { s, now, plan, look, views };
 }
 
-export function Goals() {
+export const GoalsScreen = () => <main><Header title="Cele" /><Goals /></main>;
+function Goals() {
   const { s, now, plan, look, views } = useGoals();
   const [picking, setPicking] = useState(false), [editing, setEditing] = useState<string | null>(null);
   const done = s.exercises.flatMap((ex) => (ex.goalInfo?.done ?? []).map((d) => ({ ...d, name: ex.name }))).sort((a, b) => b.date.localeCompare(a.date));
@@ -47,8 +49,8 @@ export function Goals() {
       {views.map((v) => {
         const [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
         return (
-          <section key={v.exercise.id} className="card aim">
-            <span className="blockline"><b>{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
+          <section key={v.exercise.id} className={`card aim toned ${dirClass(v.exercise.direction)}`}>
+            <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
             {v.hands.map((h) => (
               <div key={h.hand} className="goalbar">

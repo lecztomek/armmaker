@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { dirClass, DirIcon } from './Dir.tsx';
 import { STYLE_NAME, total, type Style } from './analysis.ts';
 import { testAdvice } from './advice.ts';
 import { useGoals } from './Goals.tsx';
@@ -34,7 +35,7 @@ export function Dashboard() {
           <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)} · {w.location}</small></span><b>Wróć ›</b>
         </button>
       ))}
-      <section className="card hero">
+      <section className={`card hero ${dirClass(s.exercises.find((e) => e.id === day?.items[0]?.exerciseId)?.direction)}`}>
         <small>{LONG[weekday]}, {fmtDate(now)}</small>
         {day ? (
           <><h2>{trainIdx + 1}. {day.name || 'Trening'}</h2>{note && <p className="muted">{note}</p>}
@@ -64,10 +65,10 @@ export function Dashboard() {
         </section>
       )}
 
-      <button type="button" className="card glance" onClick={() => go('postep/cele')}>
+      <button type="button" className="card glance" onClick={() => go('cele')}>
         <span className="blockline"><b>Cele</b><span>{goals.length ? `${goals.length > 2 ? `wszystkie ${goals.length} ` : ''}›` : 'ustaw ›'}</span></span>
         {goals.slice(0, 2).map((g) => (
-          <span key={g.exercise.id} className="aimrow"><span>{g.exercise.name}</span><b>{Math.round(g.part * 100)}%</b>
+          <span key={g.exercise.id} className={`aimrow ${dirClass(g.exercise.direction)}`}><span className="named"><DirIcon small d={g.exercise.direction} />{g.exercise.name}</span><b>{Math.round(g.part * 100)}%</b>
             <span className="track"><i style={{ width: `${Math.max(2, g.part * 100)}%` }} /></span>
             <small>{g.hands.map((h) => `${tag(h.hand)}${fmt(h.last)}/${fmt(h.goal)}`).join(' · ')} kg{g.state === 'onTrack' ? ' · na dobrej drodze' : g.state === 'late' ? ' · za wolno na termin' : ''}</small></span>
         ))}
@@ -77,7 +78,7 @@ export function Dashboard() {
       {maxes.length > 0 && (
         <button type="button" className="card glance" onClick={() => go('maksy')}>
           <span className="blockline"><b>Ostatnie maksy</b><span>›</span></span>
-          {maxes.map((m) => <span key={m.key} className="maxrow"><span>{m.name}</span><b>{m.hands.map((h) => {
+          {maxes.map((m) => <span key={m.key} className="maxrow"><span className="named"><DirIcon small d={m.direction} />{m.name}</span><b>{m.hands.map((h) => {
             const p = m.points.filter((q) => q.kg[h] != null), v = p.at(-1)?.kg[h], d = p.length > 1 ? v! - p.at(-2)!.kg[h]! : 0;
             return v == null ? null : <span key={h}>{tag(h)}{fmt(v)}{d !== 0 && <em className={d > 0 ? 'up' : 'down'}>{d > 0 ? '+' : '−'}{fmt(Math.abs(d))}</em>}</span>;
           })}</b></span>)}
@@ -86,7 +87,7 @@ export function Dashboard() {
       {last && (
         <button type="button" className="card glance" onClick={() => go(`trening/${last.id}`)}>
           <span className="blockline"><b>Ostatnio: {last.title}</b><span>{fmtDate(last.date)} ›</span></span>
-          {last.items.filter((i) => !i.skipped).slice(0, 3).map((i) => <small key={i.id}><b>{i.name}</b> {summary(i)}</small>)}
+          {last.items.filter((i) => !i.skipped).slice(0, 3).map((i) => <small key={i.id} className="named"><DirIcon small d={s.exercises.find((e) => e.id === i.exerciseId)?.direction} /><span><b>{i.name}</b> {summary(i)}</span></small>)}
         </button>
       )}
       {past && <PastSheet onClose={() => setPast(false)} />}

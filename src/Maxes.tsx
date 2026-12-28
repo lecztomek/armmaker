@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Exercise, PerHand, Workout } from './types.ts';
+import { dirClass, Thumb } from './Dir.tsx';
 import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { remove, save, useStore } from './store.ts';
@@ -31,8 +32,8 @@ export function Maxes() {
       {list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId);
         return (
-          <section key={g.exerciseId + g.location} className="card maxes">
-            <span className="blockline"><b>{g.name}</b>{g.location && <span>{g.location}</span>}</span>
+          <section key={g.exerciseId + g.location} className={`card maxes toned ${dirClass(ex?.direction)}`}>
+            <span className="blockline"><b className="named"><Thumb ex={ex} />{g.name}</b>{g.location && <span>{g.location}</span>}</span>
             <p>Rekord: <b>{handsOf('B' in g.best).filter((h) => g.best[h]).map((h) => `${hand(h)}${fmt(g.best[h])}`).join(' · ')} kg</b></p>
             {builds(ex) && <small className="muted">Budują go w planie: {builds(ex)}</small>}
             {g.entries.map((e) => (

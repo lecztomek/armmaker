@@ -1,7 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import type { Exercise } from './types.ts';
-import { isTestable, isWeighted, typesOf, uid } from './logic.ts';
+import { dirClass, DirIcon, Thumb } from './Dir.tsx';
+import { fmt, isTestable, isWeighted, typesOf, uid } from './logic.ts';
 import { MUSCLES, musclesOf, type Muscle } from './analysis.ts';
+import type { Series } from './forecast.ts';
+import { lastOf } from './goals.ts';
+import { useInsight } from './Insight.tsx';
 import { DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
@@ -75,12 +79,25 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
 
 /** Exercises under the headings of their directions, in the order used everywhere. */
 export function Grouped({ list, row }: { list: Exercise[]; row: (e: Exercise) => ReactNode }) {
-  const place = (d: string) => { const i = (DIRECTIONS as readonly string[]).indexOf(d); return i < 0 ? DIRECTIONS.length : i; };
+  const place = (d: string) => { const i = DIRECTIONS.indexOf(d); return i < 0 ? DIRECTIONS.length : i; };
   const names = [...new Set(list.map((e) => e.direction))].sort((a, b) => place(a) - place(b));
   return names.map((d) => {
     const own = list.filter((e) => e.direction === d).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
-    return <details key={d} open className="exgroup"><summary>{d || 'Inne'} <small>{own.length}</small></summary>{own.map(row)}</details>;
+    return <details key={d} open className={`exgroup ${dirClass(d)}`}><summary><DirIcon d={d} /><b>{d || 'Inne'}</b><small>{own.length}</small></summary>{own.map(row)}</details>;
   });
+}
+
+/** Last weight and how it changed, at a glance. */
+function Mini({ all }: { all: Series[] }) {
+  const s = [...all].sort((a, b) => b.points.length - a.points.length)[0];
+  if (!s) return null;
+  const v = s.points.flatMap((p) => Object.values(p.kg)), lo = Math.min(...v), hi = Math.max(...v), n = s.points.length;
+  const last = lastOf(s), top = Math.max(...Object.values(last).map((x) => x ?? 0));
+  return (
+    <span className="exmini"><b>{fmt(top)} kg</b>
+      {n > 1 && <svg viewBox="0 0 64 24" aria-hidden="true">{s.hands.map((h) => <path key={h} d={s.points.flatMap((p, i) => (p.kg[h] == null ? [] : [`${((i / (n - 1)) * 60 + 2).toFixed(1)},${(21 - ((p.kg[h]! - lo) / (hi - lo || 1)) * 18).toFixed(1)}`])).map((q, i) => `${i ? 'L' : 'M'}${q}`).join('')} />)}</svg>}
+    </span>
+  );
 }
 
 type Filter = 'all' | 'plan' | 'test' | 'hidden';
@@ -90,17 +107,22 @@ export function Exercises() {
   const [q, setQ] = useState(''), [filter, setFilter] = useState<Filter>('all');
   const used = new Set(blocks.find((b) => b.status === 'active')?.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))));
   const pass = (e: Exercise, f: Filter) => (f === 'hidden' ? !!e.archived : !e.archived && (f === 'all' || (f === 'plan' ? used.has(e.id) : isTestable(e, workouts))));
-  const filters = ([['all', 'Wszystkie'], ['plan', 'W planie'], ['test', 'Do testu rekordu'], ['hidden', 'Ukryte']] as const).filter(([f]) => f === 'all' || f === filter || exercises.some((e) => pass(e, f)));
-  const list = exercises.filter((e) => pass(e, filter) && `${e.name} ${e.direction}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const filters = ([['all', 'Wszystkie'], ['plan', 'W planie'], ['test', 'Rekordy'], ['hidden', 'Ukryte']] as const).filter(([f]) => f === 'all' || f === filter || exercises.some((e) => pass(e, f)));
+  const [dir, setDir] = useState(''), { series } = useInsight();
+  const shown = exercises.filter((e) => pass(e, filter)), dirs = DIRECTIONS.filter((d) => shown.some((e) => e.direction === d));
+  const list = shown.filter((e) => (!dir || !dirs.includes(dir) || e.direction === dir) && `${e.name} ${e.direction}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <main>
       <Header title="Baza ćwiczeń" />
       <button type="button" className="primary wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
+      {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} className={dirClass(d)} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}><DirIcon d={d} /><span>{d}</span></button>)}</div>}
       <Grouped list={list} row={(e) => (
-        <button type="button" key={e.id} className="row" onClick={() => setEdit(e)}>
+        <button type="button" key={e.id} className="row exrow" onClick={() => setEdit(e)}>
+          <Thumb ex={e} />
           <span><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test rekordu', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
+          <Mini all={series.filter((x) => x.exerciseId === e.id)} />
         </button>
       )} />
       {!list.length && <p className="empty">Nic nie pasuje.</p>}

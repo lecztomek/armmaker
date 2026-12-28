@@ -57,7 +57,7 @@ export function Trends({ pick }: { pick?: string }) {
         {gap != null && Math.abs(gap) >= 0.1 && <p>Różnica rąk: <b>{gap > 0 ? 'prawa' : 'lewa'} mocniejsza o {fmt(Math.abs(gap))} kg</b> ({one((Math.abs(gap) / Math.max(last.P!, last.L!)) * 100)}%)</p>}
         {series.kind === 'max' && ex && (
           <>
-            <button type="button" className="ghost" onClick={() => go('postep/cele')}>{series.hands.some((h) => goals[h]) ? 'Cele i realizacja' : 'Ustaw cel'}</button>
+            <button type="button" className="ghost" onClick={() => go('cele')}>{series.hands.some((h) => goals[h]) ? 'Cele i realizacja' : 'Ustaw cel'}</button>
             {series.hands.filter((h) => goals[h] && last[h]).map((h) => {
               const f = forecasts.find((x) => x.hand === h), hit = f?.points.find((p) => p.mid >= goals[h]!);
               return <p key={h}>{tag(h)}{last[h]! >= goals[h]! ? <b>cel osiągnięty ✓</b> : <>do celu brakuje <b>{fmt(goals[h]! - last[h]!)} kg</b>{hit ? `, prognoza: ok. ${fmtDate(hit.date)}` : f ? ', poza zasięgiem prognozy' : ''}</>}</p>;
