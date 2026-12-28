@@ -1,9 +1,9 @@
 import type { Block, Exercise, Workout } from './types.ts';
-import { analyse, MUSCLES, musclesOf, roleOf, total, volume, type Muscle } from './analysis.ts';
+import { analyse, grows, isGrowthSet, MUSCLES, musclesOf, roleOf, total, volume, type Muscle } from './analysis.ts';
 import { bestChanges, planEffect, SESSION_CAP, type Aim, type Change, type Effect } from './effect.ts';
 import { focusReport } from './focus.ts';
 import type { LiftStatus } from './status.ts';
-import { addDays, daysBetween, fmt, hasWeight, plural, progressionLabel, progressionOf } from './logic.ts';
+import { addDays, daysBetween, fmt, hasWeight, plural, progressionLabel, progressionOf, protocolLabel } from './logic.ts';
 
 export interface Area { id: string; title: string; /** 0–1 */ score: number; weight: number; summary: string; tips: string[] }
 export interface Rating { score: number; word: string; areas: Area[]; /** The most important things to change. */ first: string[]; aim: Aim; effect: Effect | null; /** Small changes with the biggest gain. */ changes: Change[] }
@@ -37,8 +37,10 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
       ...weak.map((d) => `${d.name}: ${one(d.dose)} ciężkiej serii i ${one(d.perWeek)} sesji na tydzień. ${d.perWeek < 1.9 ? 'Siła lubi częste powtarzanie, zrób to na 2 sesjach.' : 'Dołóż serie po 3–5 powtórzeń albo Iso10.'}`),
       ...(held || aim === 'mass' ? [] : ['Brakuje pracy statycznej, a siła rośnie głównie w kącie, w którym trzymasz. Dodaj Iso10 albo Ch10 w pozycji ze stołu.']),
     ]);
-    add('mass', 'Masa', aim === 'mass' ? 5 : aim === 'strength' ? 1 : 3, effect.mass, effect.muscles.map((m) => `${low(m.name)} ${ten(m.score)}`).join(', '), [
+    const wrong = live.filter((x) => x.role === 'size' && !isGrowthSet(x.i));
+    add('mass', 'Masa', aim === 'mass' ? 5 : aim === 'strength' ? 1 : 3, effect.mass - 0.1 * Math.min(3, wrong.length), effect.muscles.map((m) => `${low(m.name)} ${ten(m.score)}`).join(', '), [
       ...thin.map((m) => `${m.name}: ${one(m.sets)} serii na tydzień${m.sets - m.dose >= 1 ? `, ale krótkie trzymania i lekkie serie dają mniej masy, więc liczy się ${one(m.dose)}` : ''}. Masa rośnie od liczby serii: celuj w ${m.min}–${m.max}, po 6–15 powtórzeń, blisko upadku.`),
+      ...wrong.map((x) => `${x.ex.name}: rola „Hipertrofia”, a ${protocolLabel(x.i.protocol)} buduje głównie siłę. Ustaw 6–15 powtórzeń, np. 8–12, albo zmień rolę na „Progres”.`),
     ]);
   }
 
@@ -73,7 +75,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
     ...uneven.map(([x, xs, y, ys, , tip]) => `${x[0].toUpperCase()}${x.slice(1)}: ${one(sum(xs))} serii tygodniowo, a ${y}: ${one(sum(ys))}. ${tip}.`),
   ]);
 
-  const grow = live.filter((x) => x.role === 'progress');
+  const grow = live.filter((x) => grows(x.role));
   // Sessions
   const layout = training.flatMap((d) => {
     const v = volume(d.items, exercises), name = `Dzień ${d.n}`;
@@ -90,9 +92,9 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
   // Progression
   const lifted = grow.filter((x) => hasWeight(x.i.protocol, x.ex)), name = (l: typeof lifted) => [...new Set(l.map((x) => x.ex.name))].join(', ');
   const off = lifted.filter((x) => !progressionOf({ ...x.i, role: x.role }, x.ex).on), vague = lifted.filter((x) => !off.includes(x) && !progressionLabel({ ...x.i, role: x.role }, x.ex)), pushed = new Set(lifted.map((x) => x.ex.id)).size;
-  add('progress', 'Progresja', 2, !grow.length ? 0.2 : 1 - (lifted.length ? (0.8 * off.length + 0.4 * vague.length) / lifted.length : 0) - (pushed > 6 ? 0.3 : 0), !grow.length ? 'nic nie jest na progres' : `${plural(pushed, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')} z dokładaniem ciężaru`, [
-    ...(!grow.length ? ['Wybierz kierunki, na których się skupiasz, albo ustaw rolę „Progres” przy głównych ćwiczeniach.'] : []),
-    ...(off.length ? [`Rola „Progres”, a progresja wyłączona: ${name(off)}.`] : []),
+  add('progress', 'Progresja', 2, !grow.length ? 0.2 : 1 - (lifted.length ? (0.8 * off.length + 0.4 * vague.length) / lifted.length : 0) - (pushed > 6 ? 0.3 : 0), !grow.length ? 'nic nie jest na progres ani hipertrofię' : `${plural(pushed, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')} z dokładaniem ciężaru`, [
+    ...(!grow.length ? ['Wybierz kierunki, na których się skupiasz, albo ustaw rolę „Progres” albo „Hipertrofia” przy głównych ćwiczeniach.'] : []),
+    ...(off.length ? [`Ćwiczenie ma rosnąć, a progresja wyłączona: ${name(off)}.`] : []),
     ...(vague.length ? [`Podaj, przy ilu powtórzeniach dołożyć ciężar: ${name(vague)}.`] : []),
     ...(pushed > 6 ? [`Dokładasz w ${pushed} ćwiczeniach naraz. Łatwiej rosnąć w 3–5, resztę ustaw na utrzymanie.`] : []),
   ]);

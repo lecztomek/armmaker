@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
-import { addKg, DEFAULT_PCT, fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, stepOf, warmupOf } from './logic.ts';
-import { methodOf, methodsOf, ROLES, roleOf, STYLE_NAME, styleOf, withMethod } from './analysis.ts';
+import { addKg, DEFAULT_PCT, fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, KIND_NAME, kindsOf, progressionLabel, progressionOf, protocolLabel, setKind, stepOf, warmupOf } from './logic.ts';
+import { grows, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, STYLE_NAME, styleOf, withMethod } from './analysis.ts';
 import { useStore } from './store.ts';
 import { Check, Chips, Field, NumInput, Sheet, Stepper } from './ui.tsx';
 
@@ -50,7 +50,8 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
   const setP = (patch: Partial<typeof p>) => onChange({ ...item, protocol: { ...p, ...patch } });
   return (
     <Sheet title={name} onClose={onClose}>
-      {block && <Chips label="Rola w planie" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} />}
+      {block && <div className="field"><Chips label="Rola w planie" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} /><small>{ROLE_HINT[role]}</small></div>}
+      {role === 'size' && !isGrowthSet(item) && <p className="notice">{protocolLabel(p)} buduje głównie siłę. <button type="button" className="ghost" onClick={() => onChange(setKind({ ...item, role, restSec: 120, protocol: { type: 'reps', sets: p.sets, reps: 8, repsMax: 12, secs: null } }, 'double', ex))}>Ustaw {p.sets}×8–12</button></p>}
       <div className="field"><span>Liczba serii</span><Stepper label="Liczba serii" step={1} value={p.sets} onChange={(n) => n && setP({ sets: Math.min(30, Math.max(1, Math.round(n))) })} /></div>
       <div className="field"><span>Typ</span><Chips label="Typ" options={methodsOf(ex, p).map((x) => [x, x] as const)} value={methodOf(p)} onChange={(x) => onChange({ ...item, protocol: withMethod(p, x) })} />
         <small>{TYPE_HINT[p.type]} · {STYLE_NAME[styleOf(item)]}</small></div>
@@ -75,7 +76,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
           </div>
         </>
       )}
-      {role !== 'progress' ? <p className="muted">Bez progresji. Żeby ją ustawić, wybierz rolę „Progres”.</p> : kinds.length > 0 && (
+      {!grows(role) ? <p className="muted">Bez progresji. Żeby ją ustawić, wybierz rolę „Progres” albo „Hipertrofia”.</p> : kinds.length > 0 && (
         <>
           <div className="field"><span>Progresja</span><Chips label="Progresja" options={[...kinds.map((k) => [k, KIND_NAME[k]] as const), ['', 'Bez progresji'] as const]} value={g.on && g.kind ? g.kind : ''} onChange={(k) => onChange(setKind({ ...item, role }, k || null, ex))} />
             {g.on && <small>{progressionLabel({ ...item, role }, ex) || 'Podaj, ile powtórzeń ma być w każdej serii, żeby dołożyć ciężar.'}</small>}</div>

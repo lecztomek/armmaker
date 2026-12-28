@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
-import { roleOf, styleOf } from './analysis.ts';
+import { grows, roleOf, styleOf } from './analysis.ts';
 import { TEST_ERROR } from './forecast.ts';
 import { blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
 
@@ -54,7 +54,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     if (test && (date < start || daysBetween(date, now) > WINDOW)) continue;
     const role = roleOf({ ...item, role: test ? undefined : item.role }, ex, block);
     const bare = !hasWeight(item.protocol, ex);
-    if (role === 'rehab' || (bare && role !== 'progress')) continue;
+    if (role === 'rehab' || (bare && !grows(role))) continue;
     const marks = (h: Hand) => list.flatMap((x) => mark(x.item, h, bare) ?? []);
     const hands = handsOf(item.twoHanded).filter((h) => marks(h).length).map((h) => handTrend(h, marks(h), test));
     const has = (t: Trend) => hands.some((h) => h.trend === t);
@@ -66,9 +66,9 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     });
   }
   const order: Trend[] = ['down', 'flat', 'up', 'wait'];
-  lifts.sort((a, b) => Number(b.role === 'progress') - Number(a.role === 'progress') || order.indexOf(a.trend) - order.indexOf(b.trend) || Number(b.star) - Number(a.star));
+  lifts.sort((a, b) => Number(grows(b.role)) - Number(grows(a.role)) || order.indexOf(a.trend) - order.indexOf(b.trend) || Number(b.star) - Number(a.star));
 
-  const main = lifts.filter((l) => l.role === 'progress'), count = (t: Trend) => main.filter((l) => l.trend === t).length;
+  const main = lifts.filter((l) => grows(l.role)), count = (t: Trend) => main.filter((l) => l.trend === t).length;
   const up = count('up'), flat = count('flat'), down = count('down'), judged = up + flat + down;
   const verdict: Verdict = !judged ? 'wait' : up > flat + down ? 'good' : down >= 2 && down * 2 >= judged ? 'down' : flat + down > up && flat >= down ? 'stuck' : 'mixed';
 
@@ -89,7 +89,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   if (pain.length) notes.push(`Ostatnio ból lub utrata pozycji: ${[...new Set(pain)].join(', ')}. Nie dokładaj, najpierw oceń przyczynę.`);
   // How a set ended matters for size, much less for strength (see Why.tsx).
   const lazy = new Map<string, boolean[]>();
-  for (const i of month.flatMap((w) => w.items)) if (!i.skipped && i.effort && i.protocol.type !== 'test' && styleOf(i) === 'mass') lazy.set(i.name, [...(lazy.get(i.name) ?? []), i.effort === 'easy']);
+  for (const i of month.flatMap((w) => w.items)) if (!i.skipped && i.effort && i.protocol.type !== 'test' && (i.role === 'size' || styleOf(i) === 'mass')) lazy.set(i.name, [...(lazy.get(i.name) ?? []), i.effort === 'easy']);
   const easy = [...lazy].filter(([, v]) => v.length >= 2 && v.filter(Boolean).length * 2 > v.length).map(([k]) => k);
   if (easy.length) notes.push(`Serie na masę kończysz z dużym zapasem: ${easy.join(', ')}. Masa rośnie lepiej blisko upadku.`);
   const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);

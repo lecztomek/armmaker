@@ -28,7 +28,8 @@ export function StatusCard() {
         <div className={`verdict ${st.verdict}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{counts(st)}</small></span></div>
         {st.notes.length > 0 && <ul>{st.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {group('Na progres', judged.filter((l) => l.role === 'progress'))}
-        {group('Na utrzymanie', judged.filter((l) => l.role !== 'progress'))}
+        {group('Na hipertrofię', judged.filter((l) => l.role === 'size'))}
+        {group('Na utrzymanie', judged.filter((l) => l.role === 'maintain'))}
         {wait.length > 0 && <p className="muted">Jeszcze bez oceny: {[...new Set(wait.map((l) => l.name))].join(', ')}.</p>}
         <small className="muted">Ostatnie 8 tygodni: najlepszy wynik z ostatnich sesji wobec wcześniejszych. Liczy się ciężar i powtórzenia. Dwa testy tej samej siły różnią się zwykle o ok. 4%, więc mniejszą zmianę maksa potwierdź kolejnym testem.</small>
         <Why list={PROGRESS} />

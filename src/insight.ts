@@ -130,7 +130,7 @@ export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[
       const pts = s.points.filter((p) => p.kg[h] && p.date >= addDays(phase.from, -45) && p.date <= addDays(real.to, 14)), was = pts.filter((p) => p.date <= addDays(phase.from, 14)).at(-1), is = pts.at(-1);
       if (was && is && is.date > addDays(phase.from, 14)) add(s.direction, was.kg[h]!, is.kg[h]!);
     }
-    const gains = [...by].map(([direction, v]) => ({ direction, pct: v.reduce((a, b) => a + b, 0) / v.length, focus: phase.focus(direction) === 'progress' })).sort((a, b) => Number(b.focus) - Number(a.focus) || b.pct - a.pct);
+    const gains = [...by].map(([direction, v]) => ({ direction, pct: v.reduce((a, b) => a + b, 0) / v.length, focus: ['progress', 'size'].includes(phase.focus(direction)) })).sort((a, b) => Number(b.focus) - Number(a.focus) || b.pct - a.pct);
     const main = gains.filter((g) => g.focus), gain = main.length ? main.reduce((n, g) => n + g.pct, 0) / main.length : null;
     const kept = Math.min(1, real.trainings.done / real.trainings.planned) * (real.sets.planned ? real.sets.done / real.sets.planned : 1);
     const [grade, text]: [Grade, string] = gain == null || weeks < 2 ? ['wait', 'Za wcześnie na ocenę: potrzeba co najmniej 2 tygodni i 3 sesji ćwiczenia, które plan rozwija.']

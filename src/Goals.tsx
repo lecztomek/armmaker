@@ -65,7 +65,7 @@ export function GoalsScreen() {
                 {!h.reached && h.last != null && <small>{h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && `, szansa ok. ${Math.round(h.chance * 100)}%`}</small>}
               </div>
             ))}</div>
-            {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && <p className="notice">Obecny plan nie rozwija tego kierunku ({v.exercise.direction.toLowerCase()}), więc cel stoi.</p>}
+            {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && <p className="notice">{role === 'size' ? `Obecny plan buduje tu mięsień (${v.exercise.direction.toLowerCase()}), nie maksa, więc prognozę rysuję płasko.` : `Obecny plan nie rozwija tego kierunku (${v.exercise.direction.toLowerCase()}), więc cel stoi.`}</p>}
             {v.state === 'noMax' && <button type="button" className="ghost" onClick={() => beginTest([v.exercise])}>Zacznij test maksów</button>}
             {v.state === 'reached' && <button type="button" className="primary" onClick={() => next(v)}>Ustaw wyższy cel</button>}
             </div>{m && <MaxChart ex={v.exercise} m={m} f={f} plan={plan} now={now} height={230} />}</div>

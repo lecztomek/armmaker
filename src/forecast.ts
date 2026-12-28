@@ -26,7 +26,7 @@ export function allSeries(ws: Workout[], exercises: Exercise[]): Series[] {
   return [...map.values()];
 }
 
-export interface Phase { id: string; name: string; from: string; to: string; focus: (direction: string) => 'progress' | 'maintain' | 'none' }
+export interface Phase { id: string; name: string; from: string; to: string; focus: (direction: string) => 'progress' | 'size' | 'maintain' | 'none' }
 
 /** Finished plans and the running one, which is taken to go on until the user changes it. */
 export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], now: string): Phase[] {
@@ -34,7 +34,7 @@ export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], no
     const roles = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? [{ dir: e.direction, role: roleOf(i, e, b) }] : []; });
     return { id: b.id, name: b.name, from, to, focus: (dir) => {
       const r = roles.filter((x) => x.dir === dir).map((x) => x.role);
-      return r.includes('progress') ? 'progress' : r.includes('maintain') ? 'maintain' : 'none';
+      return r.includes('progress') ? 'progress' : r.includes('size') ? 'size' : r.includes('maintain') ? 'maintain' : 'none';
     } };
   };
   const first = (b: Block) => blockWorkouts(ws, b).at(-1)?.date ?? b.startedAt ?? null;

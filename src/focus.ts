@@ -1,5 +1,5 @@
 import type { Block, Exercise } from './types.ts';
-import { isNamed, namesBack, roleOf, weights } from './analysis.ts';
+import { grows, isNamed, namesBack, roleOf, weights } from './analysis.ts';
 import { fmt, plural } from './logic.ts';
 import { BACK, DIRECTIONS } from './seed.ts';
 import type { LiftStatus } from './status.ts';
@@ -30,7 +30,7 @@ export function focusReport(b: Block, exercises: Exercise[], lifts: LiftStatus[]
     const mine = used.filter((u) => u.dir === direction), sets = setsOf(direction), days = new Set(mine.map((u) => u.day)).size, perWeek = one(days * cycle), issues: string[] = [];
     if (!mine.length) issues.push('nie ma żadnego ćwiczenia w planie');
     else {
-      if (!mine.some((u) => u.role === 'progress')) issues.push('żadne ćwiczenie nie jest na progres');
+      if (!mine.some((u) => grows(u.role))) issues.push('żadne ćwiczenie nie jest na progres ani hipertrofię');
       if (mine.every((u) => u.optional)) issues.push('tylko ćwiczenia opcjonalne');
     }
     const trends = lifts.filter((l) => exercises.find((e) => e.id === l.key.split('|')[0])?.direction === direction).map((l) => l.trend);

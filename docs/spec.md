@@ -163,3 +163,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Pasek serii w ostatnim treningu:** jeden odcinek na zaplanowaną serię: zielony = cel zrobiony obiema rękami, bursztynowy = za mało powtórzeń lub sekund, szary = nie zrobiona. Pominięte ćwiczenia z planu też są na liście.
 - **Krótszy pulpit:** podsumowanie poprzedniego tygodnia jest zwinięte w karcie „Ten tydzień” (na komputerze rozwinięte), maksy to wykres z krótką legendą. Wykres maksów domyślnie pokazuje jedną rękę, ćwiczenia z jednego kierunku mają różne odcienie. Paski serii są też w Historii.
 - **Ocena planu jest na samej górze edytora** i zmienia się na bieżąco podczas układania.
+- **Role ćwiczeń:** Progres = siła, **Hipertrofia** = masa (własny zakres 10–20 serii na mięsień, 6–15 powtórzeń, najpierw powtórzenia, potem ciężar; kierunek z samą hipertrofią nie jest oceniany za siłę ani liczony do prognozy maksa), Utrzymanie, Rehab.

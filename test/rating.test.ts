@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ratePlan } from '../src/rating.ts';
 import { planEffect } from '../src/effect.ts';
-import { makeItem, nextKg } from '../src/logic.ts';
+import { makeItem, nextKg, progressionLabel } from '../src/logic.ts';
+import { analyse } from '../src/analysis.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Block, Workout } from '../src/types.ts';
 
@@ -71,4 +72,14 @@ test('sparrings load the arm like trainings', () => {
   const fight = (n: number): Workout => ({ id: `s${n}`, kind: 'sparring', blockId: null, blockName: '', dayIndex: null, title: 'Sparing', date: `2026-02-${n}`, location: '', startedAt: 1, finishedAt: 1, status: 'done', items: [], recoveryDays: 2, log: '' });
   assert.equal(area(block, 'rest').tips.length, 0);
   assert.match(text(block, 'rest', [10, 15, 20, 25].map(fight)), /sparing licz jak trening/);
+});
+
+test('hypertrophy is a role of its own', () => {
+  const wrist = block.days[1].items[0], as = (role: 'progress' | 'size', reps: number): Block => ({ ...block, aim: 'strength', priorities: '', days: [{ ...block.days[1], items: [{ ...wrist, role, protocol: { type: 'reps', sets: 4, reps } }] }, block.days[2]] });
+  const min = (b: Block) => analyse(b, exercises).weeks['Zginacze nadgarstka'].min;
+  assert.deepEqual([min(as('progress', 5)), min(as('size', 10))], [5, 10], 'size needs more sets, whatever the plan is for');
+  assert.match(text(as('size', 5), 'mass'), /rola „Hipertrofia”, a 4×5 buduje głównie siłę/);
+  assert.doesNotMatch(text(as('size', 10), 'mass'), /rola „Hipertrofia”/);
+  assert.ok(progressionLabel({ ...wrist, role: 'size', protocol: { type: 'reps', sets: 3, reps: 8, repsMax: 12 } }, exercises.find((e) => e.id === 'wrist')).startsWith('do 12 powt., potem'));
+  assert.ok(!rate(as('size', 10)).changes.some((c) => /po 5 powtórzeń/.test(c.text)));
 });

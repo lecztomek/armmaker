@@ -37,7 +37,8 @@ export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
 export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null }
 
 /** What the exercise is in the block for. */
-export type Role = 'progress' | 'maintain' | 'rehab';
+/** progress: strength grows; size: muscle grows (hypertrophy). Both get heavier over time. */
+export type Role = 'progress' | 'size' | 'maintain' | 'rehab';
 
 export interface PlanItem {
   id: string; exerciseId: string; protocol: Protocol; restSec: number;

@@ -446,7 +446,7 @@ export function addKg(kg: number, g: Progression, ex?: Exercise): number {
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
 /** The progression set in the plan. Without one: the default kind, but nothing for exercises without weight. */
 export function progressionOf(item: PlanItem, ex?: Exercise): Progression {
-  const kinds = kindsOf(item, ex), g = item.progression, can = kinds.length > 0 && (!item.role || item.role === 'progress');
+  const kinds = kindsOf(item, ex), g = item.progression, can = kinds.length > 0 && (!item.role || item.role === 'progress' || item.role === 'size');
   const kind = g ? g.kind ?? (item.protocol.repsMax ? 'double' : 'weight') : kinds[0];
   if (g && kinds.includes(kind)) return { ...g, kind, on: g.on && can };
   return { on: can && (g?.on ?? hasWeight(item.protocol, ex)), kind: kinds[0], step: firstStep(kinds[0], ex), pct: isKg(kinds[0]) ? DEFAULT_PCT : null, sessions: 1, goal: null };

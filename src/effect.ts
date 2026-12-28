@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem } from './types.ts';
-import { analyse, MUSCLES, musclesOf, repsOf, roleOf } from './analysis.ts';
+import { analyse, grows, MUSCLES, musclesOf, repsOf, roleOf } from './analysis.ts';
 import { chosen } from './focus.ts';
 
 /**
@@ -14,7 +14,7 @@ import { chosen } from './focus.ts';
 export type Aim = 'strength' | 'mass' | 'both';
 export const AIMS: [Aim, string][] = [['strength', 'Siła'], ['both', 'Siła i masa'], ['mass', 'Masa']];
 export interface Part { name: string; score: number; dose: number; perWeek: number }
-export interface Effect { strength: number; mass: number; directions: Part[]; muscles: Part[] }
+export interface Effect { strength: number; mass: number; directions: Part[]; muscles: Part[]; /** All directions the plan develops. */ dirs: string[] }
 
 /** How well one set builds maximal strength: the heavier the better. */
 export function heavySet(i: PlanItem): number {
@@ -48,15 +48,17 @@ export function planEffect(b: Block, exercises: Exercise[]): Effect | null {
       return ex && role !== 'rehab' ? [{ day, i, ex, role, place: place++, sets: i.protocol.sets * (i.optional ? 0.5 : 1) }] : [];
     });
   });
-  const grow = rows.filter((r) => r.role === 'progress');
+  const grow = rows.filter((r) => grows(r.role));
   const dirs = picked.length ? picked.filter((d) => rows.some((r) => r.ex.direction === d)) : [...new Set(grow.map((r) => r.ex.direction))];
   if (!dirs.length) return null;
-  const directions = dirs.map((name): Part => {
+  // A direction with hypertrophy only is not judged by strength, unless nothing else is left.
+  const strong = dirs.filter((d) => { const own = grow.filter((r) => r.ex.direction === d); return !own.length || own.some((r) => r.role === 'progress'); });
+  const directions = (strong.length ? strong : dirs).map((name): Part => {
     const mine = rows.filter((r) => r.ex.direction === name), perWeek = new Set(mine.map((r) => r.day)).size * week;
     const dose = mine.reduce((n, r) => n + r.sets * heavySet(r.i) * (r.place < 2 ? 1 : 0.8), 0) * week;
     return { name, dose, perWeek, score: strengthOf(dose, perWeek) };
   });
-  const wanted = new Set<string>(rows.filter((r) => dirs.includes(r.ex.direction)).flatMap((r) => musclesOf(r.ex).main));
+  const wanted = new Set<string>(rows.filter((r) => dirs.includes(r.ex.direction) || r.role === 'size').flatMap((r) => musclesOf(r.ex).main));
   const muscles = [...wanted].map((name): Part => {
     const byDay = new Map<number, number>();
     for (const r of rows) {
@@ -67,7 +69,7 @@ export function planEffect(b: Block, exercises: Exercise[]): Effect | null {
     return { name, dose, perWeek: byDay.size * week, score: massOf(dose) };
   });
   const mean = (l: Part[]) => (l.length ? l.reduce((n, x) => n + x.score, 0) / l.length : 0);
-  return { directions, muscles, strength: mean(directions), mass: mean(muscles) };
+  return { directions, muscles, dirs, strength: mean(directions), mass: mean(muscles) };
 }
 export const aimed = (e: Effect, aim: Aim) => (aim === 'strength' ? 0.85 * e.strength + 0.15 * e.mass : aim === 'mass' ? 0.15 * e.strength + 0.85 * e.mass : (e.strength + e.mass) / 2);
 
@@ -82,14 +84,16 @@ export function bestChanges(b: Block, exercises: Exercise[], aim: Aim): Change[]
     // Never more of what is already too much.
     if (e && !MUSCLES.some((k) => weeks[k].level === 'high' && weeks[k].sets > full[k].sets)) out.push({ dir, text, strength: e.strength, mass: e.mass, gain: aimed(e, aim) - aimed(base, aim) });
   };
-  const full = analyse(b, exercises).weeks, dirs = base.directions.map((d) => d.name);
+  const full = analyse(b, exercises).weeks, dirs = base.dirs;
   b.days.forEach((d, day) => !d.rest && d.items.forEach((i, n) => {
     const ex = exercises.find((e) => e.id === i.exerciseId), dir = ex?.direction ?? '';
     if (!ex || !dirs.includes(dir) || roleOf(i, ex, b) === 'rehab') return;
+    const size = roleOf(i, ex, b) === 'size';
     const put = (x: PlanItem) => (items: PlanItem[]) => items.map((y) => (y.id === i.id ? x : y));
     if (i.protocol.sets < 5) attempt(dir, `${one(day)}: ${ex.name} o 1 serię więcej`, day, put({ ...i, protocol: { ...i.protocol, sets: i.protocol.sets + 1 } }));
-    if (i.protocol.type === 'reps' && aim !== 'mass' && repsOf(i) > 5) attempt(dir, `${one(day)}: ${ex.name} po 5 powtórzeń zamiast ${Math.round(repsOf(i))}, ciężej`, day, put({ ...i, protocol: { ...i.protocol, reps: 5, repsMax: null } }));
-    if (n > 1 && aim !== 'mass') attempt(dir, `${one(day)}: ${ex.name} na początek sesji`, day, (items) => [i, ...items.filter((y) => y.id !== i.id)]);
+    if (i.protocol.type === 'reps' && aim !== 'mass' && !size && repsOf(i) > 5) attempt(dir, `${one(day)}: ${ex.name} po 5 powtórzeń zamiast ${Math.round(repsOf(i))}, ciężej`, day, put({ ...i, protocol: { ...i.protocol, reps: 5, repsMax: null } }));
+    if (size && sizeSet(i) < 1 && i.protocol.type === 'reps') attempt(dir, `${one(day)}: ${ex.name} po 8–12 powtórzeń zamiast ${Math.round(repsOf(i))}`, day, put({ ...i, protocol: { ...i.protocol, reps: 8, repsMax: 12 } }));
+    if (n > 1 && aim !== 'mass' && !size) attempt(dir, `${one(day)}: ${ex.name} na początek sesji`, day, (items) => [i, ...items.filter((y) => y.id !== i.id)]);
     if (i.optional) attempt(dir, `${one(day)}: ${ex.name} na stałe, nie opcjonalnie`, day, put({ ...i, optional: false }));
   }));
   // A direction trained once a cycle: the same exercise on a second day, away from the first.

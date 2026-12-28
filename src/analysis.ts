@@ -95,7 +95,15 @@ export const isNamed = (b: Block | undefined, direction: string) =>
   (BACK.includes(direction) && namesBack(b)) ||
   direction.toLowerCase().split(' / ').some((p) => (b?.priorities.toLowerCase() ?? '').includes(p));
 
-export const ROLES: [Role, string][] = [['progress', 'Progres'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
+export const ROLES: [Role, string][] = [['progress', 'Progres'], ['size', 'Hipertrofia'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
+/** Roles that are meant to improve. */
+export const grows = (r: Role | undefined) => r === 'progress' || r === 'size';
+export const ROLE_HINT: Record<Role, string> = {
+  progress: 'Rośnie siła: ciężko, mało powtórzeń, dokładasz ciężar.', size: 'Rośnie mięsień: 6–15 powtórzeń blisko upadku, najpierw powtórzenia, potem ciężar.',
+  maintain: 'Trzymasz poziom: mało serii, ten sam ciężar.', rehab: 'Lekko i bez bólu, nie liczy się do objętości.',
+};
+/** Repetitions or holds that build muscle well. */
+export const isGrowthSet = (i: PlanItem) => { const p = i.protocol; return p.type === 'free' || (p.type === 'iso' || p.type === 'over' ? (p.secs ?? 10) >= 20 : p.type !== 'reps' || (repsOf(i) >= 6 && repsOf(i) <= 30)); };
 /** Set by hand, else progress for the block's priorities and maintenance for the rest. Without priorities all is progress. */
 /** Without weight an exercise is maintained unless the plan says otherwise. */
 export function roleOf(i: PlanItem, ex: Pick<Exercise, 'id' | 'direction' | 'weighted'> | undefined, b: Block | undefined): Role {
@@ -119,15 +127,15 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   }
   const perWeek = 7 / Math.max(1, b.days.length);
   const used = exercises.filter((e) => days.flat().some((i) => i.exerciseId === e.id));
-  const priority = new Set(days.flat().flatMap((i) => {
+  const mainOf = (ok: (r: Role) => boolean) => new Set(days.flat().flatMap((i) => {
     const e = used.find((x) => x.id === i.exerciseId);
-    return e && roleOf(i, e, b) === 'progress' ? musclesOf(e).main : [];
-  }));
+    return e && ok(roleOf(i, e, b)) ? musclesOf(e).main : [];
+  })), priority = mainOf(grows), bigger = mainOf((r) => r === 'size');
   const weeks = Object.fromEntries(MUSCLES.map((k): [Muscle, MuscleWeek] => {
     const raw = all.muscles[k] ?? empty();
     const split: Split = { strength: raw.strength * perWeek, mass: raw.mass * perWeek, endurance: raw.endurance * perWeek };
     const sets = Math.round(total(split) * 10) / 10, pri = priority.has(k);
-    const [least, max] = RANGE[b.aim ?? 'both'], min = pri ? least : 3;
+    const [least, max] = RANGE[bigger.has(k) ? 'mass' : b.aim ?? 'both'], min = pri ? least : 3;
     return [k, { sets, split, priority: pri, min, max, level: !sets ? 'none' : sets < min ? 'low' : sets > max ? 'high' : 'ok' }];
   })) as Record<Muscle, MuscleWeek>;
 
