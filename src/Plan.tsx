@@ -35,7 +35,7 @@ export function Plan() {
   };
   return (
     <main>
-      <Header title="Plan"><button type="button" className="tag" onClick={() => go('cwiczenia')}>Baza ćwiczeń</button></Header>
+      <Header title="Plan" />
       {!blocks.length && (
         <section className="card">
           <h2>Ułóż plan z bloków</h2>
@@ -147,9 +147,9 @@ export function BlockEditor({ id }: { id: string }) {
         </div>
         {msg && <p role="status">{msg}</p>}
       </section>
-      <Analysis block={b} exercises={s.exercises} bars={!wide} />
+      <Analysis block={b} exercises={s.exercises} />
       </div>
-      <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · serie wpisuj jak w zeszycie: 3x5, 3x10-13, 4x10s, Ch10, 3xMAX · ★ = priorytetowe · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
+      <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień · serie wpisuj jak w zeszycie: 3x5, 3x10-13, 4x10s, Ch10, 3xMAX · najedź na ćwiczenie, a podświetli jego słupki · ★ = priorytetowe · kliknij nazwę po rozgrzewkę i progresję</small>}</h2>
       {wide && <><datalist id="protocols">{PRESETS.map((x) => <option key={x} value={x} />)}</datalist><datalist id="intensity-table"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist><PlanTable block={b} exercises={s.exercises} act={act} /></>}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
@@ -158,7 +158,7 @@ export function BlockEditor({ id }: { id: string }) {
             <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{shown ? '▴' : '▾'}</span>
           </button>
           {!shown && !d.rest && <ItemList items={d.items} exercises={s.exercises} />}
-          {!d.rest && <SessionSummary day={d} exercises={s.exercises} />}
+          {!d.rest && <SessionSummary block={b} day={d} exercises={s.exercises} />}
           {shown && (
             <>
               <Check label="Dzień wolny" checked={d.rest} onChange={(rest) => setDay(d.id, (x) => ({ ...x, rest }))} />

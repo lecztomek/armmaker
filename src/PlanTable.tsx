@@ -17,7 +17,7 @@ export function SplitBar({ split }: { split: Split }) {
 }
 
 /** Live verdict on the block being built. */
-export function Analysis({ block, exercises, bars }: { block: Block; exercises: Exercise[]; bars: boolean }) {
+export function Analysis({ block, exercises, }: { block: Block; exercises: Exercise[] }) {
   const a = analyse(block, exercises);
   if (!total(a.split)) return null;
   const top = Math.max(20, ...MUSCLES.map((k) => a.weeks[k].sets));
@@ -26,30 +26,65 @@ export function Analysis({ block, exercises, bars }: { block: Block; exercises: 
       <h2>Analiza bloku: {character(a.split)}</h2>
       <SplitBar split={a.split} />
       <p className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]} {Math.round((a.split[k] / total(a.split)) * 100)}%</span>)}</p>
-      {bars && MUSCLES.map((k) => {
-        const w = a.weeks[k];
-        return (
-          <div key={k} className={`bar ${w.level}`}>
-            <span>{k}{w.priority && ' ★'}</span>
-            <span className="track"><span style={{ width: `${(w.sets / top) * 100}%` }}><SplitBar split={w.split} /></span></span>
-            <b>{fmt(w.sets)}</b><small>{LEVEL[w.level]}</small>
-          </div>
-        );
-      })}
+      <div className="weekbars">
+        {MUSCLES.map((k) => {
+          const w = a.weeks[k], pct = (n: number) => `${(n / top) * 100}%`;
+          return (
+            <div key={k} className={`wbar ${w.level}`} title={`${k}: ${fmt(w.sets)} serii tygodniowo, w sam raz ${w.min}–${w.max}`}>
+              <span>{k}{w.priority && ' ★'}</span>
+              <span className="track"><i className="zone" style={{ left: pct(w.min), width: pct(w.max - w.min) }} /><span style={{ width: pct(w.sets) }}><SplitBar split={w.split} /></span></span>
+              <b>{fmt(w.sets)}</b><small>{LEVEL[w.level]}</small>
+            </div>
+          );
+        })}
+      </div>
+      <p className="legend"><span><i className="zone" />w sam raz na tydzień</span><span><i className="strength side" />w sesjach blade = mięsień poboczny</span></p>
       {a.notes.length ? <ul>{a.notes.map((n) => <li key={n.text} className={n.bad ? 'bad' : ''}>{n.text}</li>)}</ul> : <p>✓ Objętość i rozkład wyglądają dobrze.</p>}
       <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Pierwsze dwa ćwiczenia sesji liczą się w pełni, kolejne za 90, 80 i 70%, opcjonalne za połowę, rehab wcale. ★ przy mięśniu = rozwijany w tym bloku.</small>
     </section>
   );
 }
-export function SessionSummary({ day, exercises }: { day: Day; exercises: Exercise[] }) {
+/** Which muscles one session hits: a bar per muscle, a segment per exercise, one scale for the whole block. */
+export function SessionBars({ block, day, exercises, active }: { block: Block; day: Day; exercises: Exercise[]; active?: string | null }) {
+  const parts = (d: Day) => {
+    const w = weights(d.items);
+    return d.items.map((p, n) => ({ p, ex: exercises.find((e) => e.id === p.exerciseId), sets: contribution(p, exercises.find((e) => e.id === p.exerciseId), w[n]) }));
+  };
+  const sum = (list: ReturnType<typeof parts>, k: (typeof MUSCLES)[number]) => list.reduce((n, x) => n + (x.sets[k] ?? 0), 0);
+  const mine = parts(day), weeks = analyse(block, exercises).weeks;
+  const top = Math.max(6, ...block.days.filter((d) => !d.rest).flatMap((d) => { const x = parts(d); return MUSCLES.map((k) => sum(x, k)); }));
+  const list = MUSCLES.filter((k) => sum(mine, k) > 0).sort((x, y) => sum(mine, y) - sum(mine, x));
+  if (!list.length) return <p className="muted">Dodaj ćwiczenie, a zobaczysz, które mięśnie pracują.</p>;
+  return (
+    <div className="sbars">
+      {list.map((k) => {
+        const segs = mine.filter((x) => x.sets[k]), w = weeks[k];
+        const text = segs.map((x) => `${x.ex?.name}: ${one(x.sets[k]!)}`).join(', ');
+        return (
+          <div key={k} className="sbar">
+            <span>{k}{w.priority && ' ★'}</span>
+            <span className="track" role="img" aria-label={`${k}: ${text}`}>
+              {segs.map((x) => (
+                <i key={x.p.id} title={`${x.ex?.name}: ${one(x.sets[k]!)} serii na ${k.toLowerCase()}`} style={{ width: `${(x.sets[k]! / top) * 100}%` }}
+                  className={`${styleOf(x.p)} ${x.sets[k] === Math.max(...Object.values(x.sets)) ? '' : 'side'} ${active && active !== x.p.id ? 'dim' : ''}`} />
+              ))}
+              <b>{one(sum(mine, k))}</b>
+            </span>
+            <small className={w.level}>{w.level === 'ok' ? '' : `tydzień: ${LEVEL[w.level]}`}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SessionSummary({ block, day, exercises }: { block: Block; day: Day; exercises: Exercise[] }) {
   const v = volume(day.items, exercises);
   if (!v.sets) return null;
-  const list = MUSCLES.filter((k) => v.muscles[k]).sort((a, b) => total(v.muscles[b]!) - total(v.muscles[a]!)).slice(0, 5);
   return (
     <div className="session-sum">
-      <SplitBar split={v.split} />
       <small>{character(v.split)} · {v.sets} serii · ok. {v.minutes} min</small>
-      <small>{list.map((k) => `${k} ${one(total(v.muscles[k]!))}`).join(' · ')}</small>
+      <SessionBars block={block} day={day} exercises={exercises} />
     </div>
   );
 }
@@ -62,56 +97,46 @@ export interface TableActions {
   dragStart: (day: string, item: string) => void;
 }
 
-/** Computer view: sessions top to bottom, exercises as rows, sets per muscle in the columns on the right. */
+/** Computer view: sessions top to bottom, exercises as rows on the left, muscle bars on the right. */
 export function PlanTable({ block, exercises, act }: { block: Block; exercises: Exercise[]; act: TableActions }) {
-  const a = analyse(block, exercises);
-  return (
-    <table className="plan">
-      <thead>
-        <tr>
-          <th colSpan={7}>Sesja i ćwiczenia</th>
-          {MUSCLES.map((k) => <th key={k} className="muscle"><span>{k}{a.weeks[k].priority && ' ★'}</span></th>)}
-        </tr>
-        <tr className="week">
-          <th colSpan={7}>Serie efektywne na tydzień <small>(★ na progres)</small></th>
-          {MUSCLES.map((k) => <td key={k} className={a.weeks[k].level} title={`${k}: ${fmt(a.weeks[k].sets)} serii tygodniowo, zakres ${a.weeks[k].min}–${a.weeks[k].max}`}><b>{fmt(a.weeks[k].sets)}</b><small>{LEVEL[a.weeks[k].level]}</small></td>)}
-        </tr>
-      </thead>
-      {block.days.map((d, i) => <DayRows key={d.id} block={block} d={d} i={i} last={i === block.days.length - 1} exercises={exercises} act={act} />)}
-    </table>
-  );
+  return <div className="plan">{block.days.map((d, i) => <Session key={d.id} block={block} d={d} i={i} last={i === block.days.length - 1} exercises={exercises} act={act} />)}</div>;
 }
 
-function DayRows({ block, d, i, last, exercises, act }: { block: Block; d: Day; i: number; last: boolean; exercises: Exercise[]; act: TableActions }) {
-  const v = volume(d.rest ? [] : d.items, exercises), w = weights(d.items);
+function Session({ block, d, i, last, exercises, act }: { block: Block; d: Day; i: number; last: boolean; exercises: Exercise[]; act: TableActions }) {
+  const [active, setActive] = useState<string | null>(null);
+  const v = volume(d.rest ? [] : d.items, exercises);
   return (
-    <tbody {...act.drop(d.id)} className={d.rest ? 'restday' : ''}>
-      <tr className="session">
-        <td colSpan={7}>
+    <section {...act.drop(d.id)} className={`session ${d.rest ? 'restday' : ''}`}>
+      <header>
+        <b>{i + 1}.</b>
+        {d.rest ? <span className="grow">Wolne</span> : <input className="grow" aria-label={`Nazwa dnia ${i + 1}`} value={d.name} placeholder="Nazwa sesji" onChange={(e) => { const name = e.target.value; act.setDay(d.id, (x) => ({ ...x, name })); }} />}
+        {v.sets > 0 && <small>{character(v.split)} · {v.sets} serii · {v.minutes} min</small>}
+        <label><input type="checkbox" checked={d.rest} onChange={(e) => { const rest = e.target.checked; act.setDay(d.id, (x) => ({ ...x, rest })); }} /> wolne</label>
+        <button type="button" aria-label={`Dzień ${i + 1} wyżej`} disabled={!i} onClick={() => act.moveDay(i, -1)}>↑</button>
+        <button type="button" aria-label={`Dzień ${i + 1} niżej`} disabled={last} onClick={() => act.moveDay(i, 1)}>↓</button>
+        <button type="button" onClick={() => act.copyDay(d)}>Kopiuj</button>
+        <button type="button" aria-label={`Usuń dzień ${i + 1}`} onClick={() => act.removeDay(d)}>✕</button>
+      </header>
+      {!d.rest && (
+        <div className="body">
           <div>
-            <b>{i + 1}.</b>
-            {d.rest ? <span className="grow">Wolne</span> : <input className="grow" aria-label={`Nazwa dnia ${i + 1}`} value={d.name} placeholder="Nazwa sesji" onChange={(e) => { const name = e.target.value; act.setDay(d.id, (x) => ({ ...x, name })); }} />}
-            {v.sets > 0 && <span className="facts"><SplitBar split={v.split} /><small>{character(v.split)} · {v.sets} serii · {v.minutes} min</small></span>}
-            <label><input type="checkbox" checked={d.rest} onChange={(e) => { const rest = e.target.checked; act.setDay(d.id, (x) => ({ ...x, rest })); }} /> wolne</label>
-            <button type="button" aria-label={`Dzień ${i + 1} wyżej`} disabled={!i} onClick={() => act.moveDay(i, -1)}>↑</button>
-            <button type="button" aria-label={`Dzień ${i + 1} niżej`} disabled={last} onClick={() => act.moveDay(i, 1)}>↓</button>
-            <button type="button" onClick={() => act.copyDay(d)}>Kopiuj</button>
-            <button type="button" aria-label={`Usuń dzień ${i + 1}`} onClick={() => act.removeDay(d)}>✕</button>
+            <table><tbody onMouseLeave={() => setActive(null)}>
+              {d.items.map((p) => <ItemRow key={p.id} onHover={() => setActive(p.id)} block={block} p={p} ex={exercises.find((e) => e.id === p.exerciseId)} day={d.id} act={act} />)}
+            </tbody></table>
+            <button type="button" className="addrow" onClick={() => act.add(d.id)}>+ Dodaj ćwiczenie</button>
           </div>
-        </td>
-        {MUSCLES.map((k) => <td key={k} className="m"><b>{v.muscles[k] ? one(total(v.muscles[k])) : ''}</b></td>)}
-      </tr>
-      {!d.rest && d.items.map((p, n) => <ItemRow weight={w[n]} key={p.id} block={block} p={p} ex={exercises.find((e) => e.id === p.exerciseId)} day={d.id} act={act} />)}
-      {!d.rest && <tr className="addrow"><td colSpan={7}><button type="button" onClick={() => act.add(d.id)}>+ Dodaj ćwiczenie</button></td><td colSpan={MUSCLES.length} /></tr>}
-    </tbody>
+          <SessionBars block={block} day={d} exercises={exercises} active={active} />
+        </div>
+      )}
+    </section>
   );
 }
 
-function ItemRow({ weight, block, p, ex, day, act }: { weight: number; block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
+function ItemRow({ onHover, block, p, ex, day, act }: { onHover: () => void; block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
   const set = (fn: (x: PlanItem) => PlanItem) => act.setDay(day, (d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? fn(x) : x)) }));
-  const sets = contribution(p, ex, weight), full = Math.max(0, ...Object.values(sets)), style = styleOf(p), name = ex?.name ?? '(usunięte)';
+  const style = styleOf(p), name = ex?.name ?? '(usunięte)';
   return (
-    <tr className="ex" {...act.drop(day, p.id)}>
+    <tr className="ex" onMouseEnter={onHover} {...act.drop(day, p.id)}>
       <td className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(day, p.id)}>⠿</td>
       <td className="name"><div>
         <button type="button" className="star" aria-label={`${name}: priorytetowe`} title="Priorytetowe" aria-pressed={!!p.key} onClick={() => set((x) => ({ ...x, key: !x.key, optional: x.key ? x.optional : false }))}>{p.key ? '★' : '☆'}</button>
@@ -123,7 +148,6 @@ function ItemRow({ weight, block, p, ex, day, act }: { weight: number; block: Bl
       <td><input aria-label={`${name}: intensywność`} list="intensity-table" value={p.intensity} placeholder="–" onChange={(e) => { const intensity = e.target.value; set((x) => ({ ...x, intensity })); }} /></td>
       <td className="rest"><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></td>
       <td><select className={`role ${roleOf(p, ex?.direction, block)}`} aria-label={`${name}: rola`} value={roleOf(p, ex?.direction, block)} onChange={(e) => { const role = e.target.value as Role; set((x) => ({ ...x, role })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select></td>
-      {MUSCLES.map((k) => <td key={k} className={`m ${sets[k] ? style : ''} ${ex && sets[k] === full ? 'main' : ''}`} title={sets[k] ? `${k}: ${one(sets[k])} serii efektywnych, ${STYLE_NAME[style]}, waga ćwiczenia ${Math.round(weight * 100)}%` : undefined}>{sets[k] ? one(sets[k]) : ''}</td>)}
     </tr>
   );
 }

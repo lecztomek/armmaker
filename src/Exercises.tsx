@@ -69,7 +69,7 @@ export function Exercises() {
   const list = [...exercises].sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || a.direction.localeCompare(b.direction, 'pl') || a.name.localeCompare(b.name, 'pl'));
   return (
     <main>
-      <Header title="Baza ćwiczeń" back="plan" />
+      <Header title="Baza ćwiczeń" />
       <p className="muted">Tu są ćwiczenia i ich mięśnie. Serie i powtórzenia ustawiasz dopiero w planie.</p>
       <button type="button" className="ghost wide" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button>
       {list.map((e) => (

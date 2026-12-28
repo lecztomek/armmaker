@@ -119,3 +119,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Baza ćwiczeń** trzyma ćwiczenie i mięśnie; o sile, masie, iso i Ch decyduje zapis serii w planie (`3x5`, `3x10-13`, `4x10s`, `Ch10`, `3xMAX`).
 - **Waga ćwiczenia w sesji:** dwa pierwsze 100%, kolejne 90 / 80 / 70%, opcjonalne ×0,5, rehab 0. Ćwiczenie priorytetowe (★) jest na progres i powinno być na początku.
 - **Wygląd:** domyślnie jasny, szarości z przygaszonym różem i pastelami; ciemny motyw do wyboru.
+- **Analiza w planie to słupki, nie siatka liczb:** przy sesji słupek na mięsień (odcinek = ćwiczenie, blady = mięsień poboczny, wspólna skala bloku), na górze tydzień ze strefą „w sam raz”.

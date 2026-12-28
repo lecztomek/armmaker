@@ -11,8 +11,8 @@ import { BlockReport, History, Records } from './Progress.tsx';
 import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
 import './style.css';
 
-const TABS = [['', 'Trening', 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7'], ['ustawienia', 'Więcej', 'M5 12h.01M12 12h.01M19 12h.01']] as const;
-const TAB_OF: Record<string, string> = { trening: '', cwiczenia: 'plan', import: 'plan', raport: 'postep' };
+const TABS = [['', 'Trening', 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['cwiczenia', 'Baza', 'M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7'], ['ustawienia', 'Więcej', 'M5 12h.01M12 12h.01M19 12h.01']] as const;
+const TAB_OF: Record<string, string> = { trening: '', import: 'plan', raport: 'postep' };
 
 function Login() {
   const [err, setErr] = useState('');

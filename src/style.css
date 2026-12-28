@@ -141,26 +141,13 @@ button.notice { text-align: left; } button.notice small { display: block; } .adv
 i.strength { background: var(--strength); } i.mass { background: var(--mass); } i.endurance { background: var(--endurance); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 .analysis ul { padding-left: 18px; display: grid; gap: 4px; } .analysis li.bad::marker { color: var(--warn); }
-.bar { display: grid; grid-template-columns: 38% 1fr 34px 36px; gap: 8px; align-items: center; font-size: 14px; } .bar .track { background: var(--field); border-radius: 4px; } .bar .track > span { display: block; min-height: 8px; } .bar b { text-align: right; }
-.low > small, .high > small { color: var(--warn); font-weight: 600; }
 .session-sum { display: grid; gap: 4px; }
 .muscles button { padding: 6px 12px; } .muscles small { display: block; font-size: 11px; } .muscles .main { border-color: var(--accent); font-weight: 600; } .muscles .main small { color: var(--accent); } .muscles .secondary { border: 2px dashed var(--accent); }
-table.plan { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.plan thead { position: sticky; top: 60px; z-index: 1; } .plan thead th, .plan thead td { background: var(--card); text-align: left; padding: 8px; } .plan thead tr:last-child > * { border-bottom: 2px solid var(--line); }
-.plan th.muscle { width: 42px; min-width: 42px; height: 150px; padding: 6px 0; vertical-align: bottom; font-size: 13px; font-weight: 600; } .plan th.muscle span { writing-mode: vertical-rl; transform: rotate(180deg); display: block; margin: auto; line-height: 46px; white-space: nowrap; }
-.plan .week td { text-align: center; padding: 6px 0; } .plan .week small { display: block; font-size: 11px; } .plan .week .none b { opacity: .4; }
-.plan .m { text-align: center; border-left: 1px solid var(--line); min-width: 42px; } .plan .ex .m.main { font-weight: 700; }
-.plan .ex .m:not(.main) { color: var(--muted); }
-.plan .m.main.strength { background: color-mix(in srgb, var(--strength) 26%, transparent); } .plan .m.main.mass { background: color-mix(in srgb, var(--mass) 26%, transparent); } .plan .m.main.endurance { background: color-mix(in srgb, var(--endurance) 26%, transparent); }
-.plan .session > td { background: var(--field); padding: 4px 0; border-top: 10px solid var(--bg); } .plan .session > td:first-child { padding: 4px 8px 4px 12px; border-radius: 12px 0 0 0; }
-.plan .session div { display: flex; align-items: center; gap: 6px; } .plan .session .grow { flex: 1; min-width: 90px; font-size: 16px; font-weight: 700; } .plan .restday .grow { color: var(--muted); font-weight: 400; }
-.plan .session .facts { display: grid; width: 190px; gap: 2px; } .plan .session .facts small { white-space: nowrap; } .plan .session label { white-space: nowrap; color: var(--muted); }
 .plan button { min-height: 32px; padding: 0 8px; border-radius: 8px; } .plan button:hover { background: var(--line); }
 .plan input:not([type='checkbox']), .plan select { min-height: 34px; padding: 2px 6px; border-color: transparent; background: transparent; border-radius: 8px; } .plan select option { background: var(--card); } .plan input:hover, .plan select:hover, .plan input:focus { background: var(--field) !important; border-color: var(--line) !important; }
 .plan .ex > td { background: var(--card); padding: 2px 4px; border-bottom: 1px solid var(--line); } .plan .ex .handle { cursor: grab; color: var(--muted); width: 26px; text-align: center; } .plan .ex .name button { text-align: left; font-weight: 600; font-size: 15px; width: 100%; padding: 6px; }
 .plan .nums { white-space: nowrap; width: 128px; } .plan .nums .num { width: 40px; } .plan .nums .num + small { color: var(--muted); } .plan .nums span + .num { width: 58px; } .plan .fixed { display: inline-block; width: 58px; text-align: center; } .plan .rest { white-space: nowrap; width: 72px; } .plan .rest .num { width: 48px; }  .plan .short { width: 110px; font-weight: 700; font-size: 15px; } .plan .short.invalid { border-color: var(--bad) !important; } .plan .style { white-space: nowrap; font-size: 13px; } .plan .style i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; } .plan .ex td:nth-child(5) input { width: 100px; }
 .plan .role { width: 112px; } .plan .role.progress { font-weight: 700; } .plan .role:not(.progress) { color: var(--muted); }
-.plan .addrow td { background: var(--card); } .plan .addrow button { color: var(--accent); font-weight: 600; }
 @media (max-width: 1180px) { .plan .rest, .plan .ex td:nth-child(5) { display: none; } }
 .chart { margin: 0; display: grid; gap: 8px; } .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; user-select: none; }
 .chart text { font-size: 11px; fill: var(--muted); } .chart text.end { font-size: 12px; font-weight: 700; fill: var(--text); } .chart .phase-name { font-size: 10.5px; }
@@ -177,3 +164,18 @@ table.data { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 main > .ghost, main > .actions > .ghost { background: var(--card); }
 .plan .name > div { display: flex; align-items: center; } .plan .name > div > button:nth-child(2) { flex: 1; } .plan .ex .name .star { width: 28px; flex: none; font-weight: 400; font-size: 18px; color: var(--muted); padding: 0 4px; } .plan .ex .name .star[aria-pressed='true'] { color: var(--accent); }
 .plan .opt { font-size: 12px !important; font-weight: 400 !important; color: var(--muted); flex: none; width: auto !important; border: 1px solid transparent; padding: 0 6px !important; min-height: 26px; opacity: .55; } .plan .opt[aria-pressed='true'] { border-color: var(--line); color: var(--text); opacity: 1; }
+
+.plan { display: grid; gap: 14px; font-size: 14px; font-variant-numeric: tabular-nums; } .plan table { width: 100%; border-collapse: collapse; }
+.plan .session { background: var(--card); border-radius: 14px; overflow: hidden; } .plan header { position: static; display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--field); }
+.plan header .grow { flex: 1; min-width: 90px; font-size: 17px; font-weight: 700; } .plan header small, .plan header label { white-space: nowrap; color: var(--muted); } .plan header label { margin-left: 12px; } .plan .restday .grow { color: var(--muted); font-weight: 400; }
+.plan .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 40%); } .plan .body > .sbars, .plan .body > p { border-left: 1px solid var(--line); padding: 12px 16px; margin: 0; align-content: center; }
+.plan .addrow { color: var(--accent); font-weight: 600; margin: 4px; } .plan .ex:hover > td { background: var(--field); }
+.sbars, .weekbars { display: grid; gap: 6px; } .sbar { display: grid; grid-template-columns: 172px minmax(0, 1fr) 92px; gap: 10px; align-items: center; font-size: 14px; } .sbar small { color: var(--warn); }
+.sbar .track { display: flex; gap: 2px; align-items: center; height: 18px; padding-right: 34px; } .sbar .track i { height: 100%; border-radius: 3px; flex: none; transition: opacity .15s; } .sbar .track b { margin-left: 6px; }
+.sbar i.side { opacity: .45; } .sbar i.dim { opacity: .13; }
+.wbar { display: grid; grid-template-columns: 180px minmax(0, 1fr) 36px 40px; gap: 10px; align-items: center; font-size: 14px; } .wbar b { text-align: right; } .wbar.none b { opacity: .4; } .wbar.low > small, .wbar.high > small { color: var(--warn); font-weight: 600; }
+.wbar .track { position: relative; height: 18px; border-radius: 4px; background: var(--field); overflow: hidden; display: flex; align-items: center; } .wbar .track > span { position: relative; } .wbar .split { height: 10px; }
+.zone { background: color-mix(in srgb, var(--ok) 24%, transparent) !important; } .wbar .zone { position: absolute; top: 0; bottom: 0; }
+@media (max-width: 899px) { .sbar { grid-template-columns: 112px minmax(0, 1fr); font-size: 13px; } .sbar small { display: none; } .wbar { grid-template-columns: 112px minmax(0, 1fr) 32px 36px; font-size: 13px; } }
+.plan table { table-layout: fixed; } .plan .ex td:nth-child(3) { width: 100px; } .plan .ex td:nth-child(4) { width: 112px; } .plan .ex td:nth-child(5) { width: 88px; } .plan .ex td:nth-child(5) input { width: 80px; } .plan .ex td.rest { width: 78px; } .plan .ex td:nth-child(7) { width: 120px; } .plan .short { width: 92px; }
+.legend i.side { opacity: .45; }
