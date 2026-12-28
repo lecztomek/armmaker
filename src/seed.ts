@@ -34,8 +34,8 @@ export function starterPlan(order: number): { exercises: Exercise[]; block: Bloc
   const iso: Protocol = { type: 'iso', sets: 4, secs: 10 };
   const max: Protocol = { type: 'max', sets: 3 };
   const ch = (sets: number): Protocol => ({ type: 'over', sets, secs: 10 });
-  const it = (exerciseId: string, protocol: Protocol, intensity = ''): PlanItem =>
-    ({ id: uid(), exerciseId, protocol, intensity, restSec: protocol.type === 'reps' ? 180 : 120, optional: false, note: '' });
+  const it = (exerciseId: string, protocol: Protocol): PlanItem =>
+    ({ id: uid(), exerciseId, protocol, restSec: protocol.type === 'reps' ? 180 : 120, optional: false, note: '' });
   const day = (name: string, ...items: PlanItem[]) => ({ id: uid(), name, rest: !items.length, items });
   return {
     exercises,
@@ -43,10 +43,10 @@ export function starterPlan(order: number): { exercises: Exercise[]; block: Bloc
       ...newBlock(order), name: 'Pronacja + backpressure + cup', priorities: 'Pronacja, back drag, cup',
       days: [
         day('Pronacja', it('pron', iso), it('engin', max), it('hammer', reps(3, 5)), it('facepull', { type: 'free', sets: 4 })),
-        day('Cup + side', it('wrist', reps(3, 5), 'HARD'), it('todd', reps(3, 5)), it('wojnar', ch(1))),
+        day('Cup + side', it('wrist', reps(3, 5)), it('todd', reps(3, 5)), it('wojnar', ch(1))),
         day(''),
-        day('Backpressure + pronacja', it('devon', reps(3, 5), 'HARD'), it('pron', iso), it('engin', max, 'MEDIUM'), it('drag', ch(2))),
-        day('Cup lżej', it('wrist', reps(2, 8), 'MEDIUM'), it('internal', reps(3, 10, 13)), it('wojnar', ch(1))),
+        day('Backpressure + pronacja', it('devon', reps(3, 5)), it('pron', iso), it('engin', max), it('drag', ch(2))),
+        day('Cup lżej', it('wrist', reps(2, 8)), it('internal', reps(3, 10, 13)), it('wojnar', ch(1))),
         day(''),
       ],
     },

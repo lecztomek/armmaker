@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from 'react';
 import type { Block, Day, Exercise, PlanItem, ProgressionKind, ProtocolType, Role } from './types.ts';
-import { analyse, character, contribution, MUSCLES, parseProtocol, presetsOf, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, type Level, type Split, type Style } from './analysis.ts';
-import { addLabel, fmt, KIND_NAME, kindsOf, progressionLabel, progressionOf, protocolLabel, setKind, typesOf } from './logic.ts';
+import { analyse, character, contribution, methodOf, methodsOf, MUSCLES, ROLES, roleOf, STYLE_NAME, styleOf, total, volume, weights, withMethod, type Level, type Split, type Style } from './analysis.ts';
+import { addLabel, fmt, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind } from './logic.ts';
 import { NumInput } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
@@ -143,9 +143,9 @@ function ItemRow({ onHover, block, p, ex, day, act }: { onHover: () => void; blo
         <button type="button" onClick={() => act.edit(day, p.id)} title="Rozgrzewka, progresja, uwagi">{name}</button>
         <button type="button" className="opt" aria-label={`${name}: opcjonalne`} title="Opcjonalne: liczy się za pół" aria-pressed={p.optional} onClick={() => set((x) => ({ ...x, optional: !x.optional, key: x.optional ? x.key : false }))}>opc.</button>
       </div></td>
-      <td><Shorthand p={p} ex={ex} name={name} set={set} /></td>
+      <td className="setscell"><NumInput label={`${name}: liczba serii`} value={p.protocol.sets} onChange={(n) => n && set((x) => ({ ...x, protocol: { ...x.protocol, sets: Math.min(30, Math.max(1, Math.round(n))) } }))} /><small>×</small>
+        <select aria-label={`${name}: typ`} value={methodOf(p.protocol)} onChange={(e) => { const m = e.target.value; if (m === OTHER) act.edit(day, p.id); else set((x) => ({ ...x, protocol: withMethod(x.protocol, m) })); }}>{methodsOf(ex, p.protocol).map((m) => <option key={m}>{m}</option>)}<option value={OTHER}>Inny…</option></select></td>
       <td><span className="style"><i className={style} />{KIND[p.protocol.type] ?? ''}{STYLE_NAME[style]}</span></td>
-      <td><input aria-label={`${name}: intensywność`} list="intensity-table" value={p.intensity} placeholder="–" onChange={(e) => { const intensity = e.target.value; set((x) => ({ ...x, intensity })); }} /></td>
       <td className="rest"><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></td>
       <td><select className={`role ${role}`} aria-label={`${name}: rola`} value={role} onChange={(e) => { const next = e.target.value as Role; set((x) => ({ ...x, role: next })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select>{role === 'progress' && kinds.length > 0 && <select className="prog" aria-label={`${name}: progresja`} title={progressionLabel({ ...p, role }, ex) || 'Bez progresji'} value={g.on ? g.kind : ''} onChange={(e) => { const kind = (e.target.value || null) as ProgressionKind | null; set((x) => setKind({ ...x, role }, kind, ex)); }}>
         {kinds.map((k) => <option key={k} value={k}>{g.on && k === g.kind ? shortProgression({ ...p, role }, ex) : KIND_NAME[k]}</option>)}<option value="">Bez progresji</option>
@@ -159,20 +159,5 @@ const shortProgression = (p: PlanItem, ex?: Exercise) => {
   if (!progressionLabel(p, ex)) return '+ kg: podaj cel powt.';
   return g.kind === 'double' ? `do ${p.protocol.repsMax} powt., ${addLabel(g)}` : `${addLabel(g)} ${g.kind === 'feel' ? 'wg zapasu' : every}`;
 };
+const OTHER = 'other';
 const KIND: Partial<Record<ProtocolType, string>> = { iso: 'iso, ', over: 'Ch, ' };
-
-/** Sets and reps the way one writes them; what is typed decides the kind and the character. */
-function Shorthand({ p, ex, name, set }: { p: PlanItem; ex?: Exercise; name: string; set: (fn: (x: PlanItem) => PlanItem) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const read = (t: string) => { const x = parseProtocol(t); return x && typesOf(ex).includes(x.type) ? x : null; };
-  const bad = draft != null && !read(draft), id = `sets-${p.id}`;
-  return (
-    <><input className={`short ${bad ? 'invalid' : ''}`} aria-label={`${name}: serie i powtórzenia`} aria-invalid={bad} list={id} value={draft ?? protocolLabel(p.protocol)}
-      title={bad ? `To ćwiczenie ma w bazie tylko: ${presetsOf(ex).join(", ")}` : `Np. ${presetsOf(ex).join(", ")}`} onFocus={(e) => e.target.select()} onBlur={() => setDraft(null)}
-      onChange={(e) => {
-        setDraft(e.target.value);
-        const protocol = read(e.target.value);
-        if (protocol) set((x) => ({ ...x, protocol }));
-      }} /><datalist id={id}>{presetsOf(ex).map((x) => <option key={x} value={x} />)}</datalist></>
-  );
-}

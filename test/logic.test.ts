@@ -36,7 +36,7 @@ test('weights are prefilled only from the same place when the exercise depends o
   assert.deepEqual(prefill({ ...cur, location: 'Factory' }, all, exercises).items[0].w, {});
 });
 
-test('HARD and MEDIUM variants have separate histories', () => {
+test('different kinds of sets have separate histories', () => {
   const all = [workout('a', '2026-01-01', 'Dom', 1, 34)];
   const cur = workout('c', '2026-01-04', 'Dom', 4);
   const f = findPrevious(all, cur, cur.items[0], false);
@@ -46,7 +46,7 @@ test('HARD and MEDIUM variants have separate histories', () => {
 
 test('labels, numbers and summary', () => {
   assert.deepEqual(days.filter((d) => !d.rest).flatMap((d) => d.items.map((i) => protocolLabel(i.protocol))),
-    ['4×10 s', '3×MAX', '3×5', '4 serie', '3×5', '3×5', 'Ch10', '3×5', '4×10 s', '3×MAX', '2×Ch10', '2×8', '3×10–13', 'Ch10']);
+    ['4×Iso10', '3×MAX', '3×5', '4 serie', '3×5', '3×5', '1×Ch10', '3×5', '4×Iso10', '3×MAX', '2×Ch10', '2×8', '3×10–13', '1×Ch10']);
   assert.equal(parseNum('27,5'), 27.5);
   assert.equal(parseNum('27,'), 27);
   assert.equal(parseNum('x'), null);
@@ -60,7 +60,7 @@ test('labels, numbers and summary', () => {
 
 test('records take the best successful attempt per place', () => {
   const t = (id: string, date: string, location: string, tries: [number, number][]): Workout => {
-    const item = makeItem({ id: 'x', exerciseId: 'devon', protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, intensity: '', note: '' }, ex('devon'));
+    const item = makeItem({ id: 'x', exerciseId: 'devon', protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, note: '' }, ex('devon'));
     item.sets = tries.map(([w, r]) => ({ done: true, w: { P: w }, r: { P: r } }));
     return { ...workout(id, date, location, 0), kind: 'test', status: 'done', items: [item] };
   };
@@ -70,7 +70,7 @@ test('records take the best successful attempt per place', () => {
 
 test('block report compares maxes before and after, and working weights', () => {
   const t = (id: string, date: string, blockId: string | null, kg: number): Workout => {
-    const item = makeItem({ id: 'x', exerciseId: 'pron', protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, intensity: '', note: '' }, ex('pron'));
+    const item = makeItem({ id: 'x', exerciseId: 'pron', protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, note: '' }, ex('pron'));
     item.sets = [{ done: true, w: { P: kg, L: kg + 9 }, r: { P: 1, L: 0 } }];
     return { ...workout(id, date, 'Dom', 0), kind: 'test', blockId, status: 'done', items: [item] };
   };
@@ -122,7 +122,7 @@ test('progression follows the plan, per hand and per place', () => {
 test('kinds of progression: range then weight, reps, seconds, beating MAX', () => {
   const machine: Exercise = { id: 'm', name: 'M', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 1 }, band = { ...machine, weighted: false };
   const make = (p: Protocol, e: Exercise, kind: ProgressionKind, r: number[] | null, date: string, kg?: number): Workout => {
-    const plan = setKind({ id: 'p', exerciseId: 'm', protocol: p, restSec: 60, optional: false, intensity: '', note: '', role: 'progress' }, kind, e), item = makeItem(plan, e);
+    const plan = setKind({ id: 'p', exerciseId: 'm', protocol: p, restSec: 60, optional: false, note: '', role: 'progress' }, kind, e), item = makeItem(plan, e);
     if (r) item.sets = r.map((n) => ({ done: true, w: kg ? { B: kg } : {}, r: { B: n } }));
     return { id: date, kind: 'training', blockId: null, blockName: '', dayIndex: 0, title: '', date, location: 'Dom', startedAt: 0, status: r ? 'done' : 'active', items: [item] };
   };
@@ -142,7 +142,7 @@ test('kinds of progression: range then weight, reps, seconds, beating MAX', () =
 
 test('progression by reserve, in percent rounded to the step', () => {
   const e: Exercise = { id: 'm', name: 'M', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 0.5 };
-  const plan = setKind({ id: 'p', exerciseId: 'm', protocol: { type: 'reps', sets: 4, reps: 5 }, restSec: 60, optional: false, intensity: '', note: '', role: 'progress' }, 'feel', e);
+  const plan = setKind({ id: 'p', exerciseId: 'm', protocol: { type: 'reps', sets: 4, reps: 5 }, restSec: 60, optional: false, note: '', role: 'progress' }, 'feel', e);
   const next = (r: number[], effort?: Effort, kg = 34, step = 0.5) => {
     const x = { ...e, step }, base = { kind: 'training' as const, blockId: null, blockName: '', dayIndex: 0, title: '', location: 'Dom', startedAt: 0 };
     const last: Workout = { ...base, id: 'a', date: '2026-01-01', status: 'done', items: [{ ...makeItem(plan, x), effort, sets: r.map((n) => ({ done: true, w: { B: kg }, r: { B: n } })) }] };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyse, character, musclesOf, parseProtocol, presetsOf, roleOf, styleOf, volume, weights } from '../src/analysis.ts';
+import { analyse, character, methodsOf, musclesOf, roleOf, styleOf, volume, weights, withMethod } from '../src/analysis.ts';
 import { firstProtocol, hasWeight, progressionLabel, protocolLabel, setKind, warmupOf } from '../src/logic.ts';
 import { decodePlan, encodePlan } from '../src/share.ts';
 import { starterPlan } from '../src/seed.ts';
@@ -37,12 +37,17 @@ test('notes: too little for a priority, heavy days in a row, unmarked muscles', 
   assert.ok(analyse(b, bare).notes.some((n) => /Zaznacz mięśnie w: Wrist curl/.test(n.text)));
 });
 
-test('target field and muscles in a shared plan', async () => {
-  const read = (s: string) => { const p = parseProtocol(s); return p && `${protocolLabel(p)} ${styleOf({ ...block.days[0].items[0], protocol: p })}`; };
-  assert.deepEqual(['3x5', '3 X 10-13', '4x10s', 'ch10', '2×Ch10', '3xmax', '4 serie', '3xCh30', '3xiso20'].map(read),
-    ['3×5 strength', '3×10–13 mass', '4×10 s strength', 'Ch10 strength', '2×Ch10 strength', '3×MAX mass', '4 serie endurance', '3×Ch30 mass', '3×20 s mass']);
-  for (const bad of ['', '3', '3x', 'x5', '0x5', '3x0', '99x5', 'abc']) assert.equal(parseProtocol(bad), null, bad);
-  for (const i of block.days.flatMap((d) => d.items)) assert.equal(protocolLabel(parseProtocol(protocolLabel(i.protocol))!), protocolLabel(i.protocol));
+test('the number of sets and the type are separate choices', () => {
+  const by = (id: string) => exercises.find((e) => e.id === id)!, p = { type: 'reps' as const, sets: 4, reps: 5 };
+  assert.deepEqual(methodsOf(by('wrist'), p), ['10', '8', '5', 'MAX', 'Ch10', 'Iso10', 'Same serie']);
+  assert.deepEqual(methodsOf(by('wrist'), p).map((m) => protocolLabel(withMethod(p, m))), ['4×10', '4×8', '4×5', '4×MAX', '4×Ch10', '4×Iso10', '4 serie']);
+  const range = { ...p, reps: 10, repsMax: 13 };
+  assert.equal(methodsOf(by('wrist'), range)[0], '10–13');
+  assert.equal(withMethod(range, '10–13'), range);
+  assert.deepEqual(methodsOf(by('wojnar'), withMethod(p, 'Ch10')), ['Ch10', 'Iso10']);
+});
+
+test('muscles in a shared plan', async () => {
   const got = (await decodePlan(await encodePlan(block, exercises)))!;
   for (const e of got.exercises) assert.deepEqual(musclesOf(e).main.sort(), musclesOf(exercises.find((x) => x.name === e.name)!).main.sort());
 });
@@ -68,7 +73,5 @@ test('an exercise without weight is never pushed; progression comes from the pla
   assert.equal(progressionLabel(setKind(reps, 'reps', band), band), '+1 powt. po udanej sesji');
   assert.deepEqual(see(reps, machine), [true, 'progress', true, true]);
   assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'maintain', false, true], 'a filler with weight');
-  assert.deepEqual(presetsOf(by('wojnar')), ['4×10 s', 'Ch10', '2×Ch10']);
-  assert.equal(protocolLabel(firstProtocol(by('wojnar'))), 'Ch10');
-  assert.equal(presetsOf(by('wrist')).length, 10);
+  assert.equal(protocolLabel(firstProtocol(by('wojnar'))), '3×Ch10');
 });

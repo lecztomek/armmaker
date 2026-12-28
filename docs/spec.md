@@ -139,3 +139,5 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Każdy kierunek siły ma kolor i ikonę** (`src/Dir.tsx`, zmienne `--dc0…7`), te same w całej aplikacji; zamiast ikony ćwiczenie pokazuje swoje zdjęcie, jeśli je ma. Ikonie zawsze towarzyszy tekst.
 - **Cele mają własną zakładkę** na dolnym pasku (`#/cele`); stary adres `#/postep/cele` też działa.
 - **Backpressure rozdzielony na „Back drag” i „Kąt łokcia”**, a „Plecy / drag” nazywa się „Plecy”. Stare dane i linki są czytane na nowe nazwy (`modern` w `src/seed.ts`); Baza pyta, do której części należy każde dawne ćwiczenie backpressure. „Backpressure” w priorytetach starego planu oznacza obie części.
+- **Liczba serii i typ to osobne pola** w planie (tabela i edytor). Typy: 10, 8, 5, MAX, Ch10, Iso10, same serie; inne powtórzenia, zakres i czas wpisuje się w edytorze. Zmiana typu nie rusza liczby serii. Zastępuje zapis skrótowy `3x5`.
+- **Nie ma oznaczeń HARD/MEDIUM.** To samo ćwiczenie z tym samym typem serii ma jedną historię ciężarów; stare oznaczenia w danych są pomijane.

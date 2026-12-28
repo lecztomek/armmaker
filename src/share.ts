@@ -66,7 +66,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
       const type = TYPES.find((t) => t === p.type) ?? 'reps';
       const protocol: Protocol = { type, sets: Math.round(num(p.sets, 1, 30, 3)), reps: optNum(p.reps, 1000), repsMax: optNum(p.repsMax, 1000), secs: optNum(p.secs, 3600) };
       return [{
-        id: uid(), exerciseId: ex.id, protocol, restSec: num(i.restSec, 0, 3600, 180), optional: i.optional === true, ...(i.key === true ? { key: true } : {}), ...(ROLE.includes(i.role as Role) ? { role: i.role as Role } : {}), intensity: str(i.intensity, 40), note: str(i.note, 3000),
+        id: uid(), exerciseId: ex.id, protocol, restSec: num(i.restSec, 0, 3600, 180), optional: i.optional === true, ...(i.key === true ? { key: true } : {}), ...(ROLE.includes(i.role as Role) ? { role: i.role as Role } : {}), note: str(i.note, 3000),
         ...(i.progression ? { progression: { on: g.on === true, ...(KINDS.includes(g.kind as ProgressionKind) ? { kind: g.kind as ProgressionKind } : {}), step: num(g.step, 0.05, 50, 0.5), ...(optNum(g.pct, 50) ? { pct: optNum(g.pct, 50) } : {}), ...(optNum(g.round, 50) ? { round: optNum(g.round, 50) } : {}), sessions: Math.round(num(g.sessions, 1, 50, 1)), goal: optNum(g.goal, 1000) } } : {}),
         ...(Array.isArray(i.warmup) ? { warmup: list(i.warmup, 10).map((w) => ({ pct: num(w.pct, 1, 200, 50), reps: num(w.reps, 1, 1000, 5) })) } : {}),
       }];

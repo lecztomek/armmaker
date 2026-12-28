@@ -16,7 +16,7 @@ export function allSeries(ws: Workout[], exercises: Exercise[]): Series[] {
     const place = ex?.perLocation ? w.location : '', key = `${variantKey(i)}|${place}`;
     const s = map.get(key) ?? {
       key, exerciseId: i.exerciseId, name: ex?.name ?? i.name, direction: ex?.direction ?? '', kind: max ? 'max' : 'work', hands, points: [],
-      detail: [max ? 'maks' : protocolLabel(i.protocol), i.intensity, place].filter(Boolean).join(' · '),
+      detail: [max ? 'maks' : protocolLabel(i.protocol), place].filter(Boolean).join(' · '),
     } satisfies Series;
     const same = s.points.find((p) => p.date === w.date);
     if (same) for (const h of hands) same.kg[h] = Math.max(same.kg[h] ?? 0, kg[h] ?? 0) || undefined;

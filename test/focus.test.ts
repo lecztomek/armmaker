@@ -9,7 +9,7 @@ const { block, exercises: base } = starterPlan(1), now = '2026-12-28';
 const lift = (id: string, direction: string, goal?: number): Exercise => ({ id, name: id, direction, description: '', perLocation: false, twoHanded: false, step: 0.5, ...(goal ? { goals: { P: goal, L: goal } } : {}) });
 let n = 0;
 const tested = (ex: Exercise, date: string, w: PerHand): Workout => {
-  const item = makeItem({ id: 'x', exerciseId: ex.id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, intensity: '', note: '' }, ex);
+  const item = makeItem({ id: 'x', exerciseId: ex.id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, note: '' }, ex);
   item.sets = [{ done: true, w, r: { P: 1, L: 1 } }];
   return { id: `t${n++}`, kind: 'test', blockId: null, blockName: '', dayIndex: null, title: '', date, location: 'Dom', startedAt: n, status: 'done', items: [item] };
 };

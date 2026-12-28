@@ -1,21 +1,14 @@
 import type { Block, PlanItem, Progression, ProtocolType, WarmupStep } from './types.ts';
-import { addKg, DEFAULT_PCT, fmt, hasWeight, KIND_NAME, kindsOf, progressionLabel, progressionOf, protocolLabel, setKind, stepOf, typesOf, warmupOf } from './logic.ts';
-import { parseProtocol, presetsOf, ROLES, roleOf, STYLE_NAME, styleOf } from './analysis.ts';
+import { addKg, DEFAULT_PCT, fmt, hasWeight, isTimed, KIND_NAME, kindsOf, progressionLabel, progressionOf, setKind, stepOf, warmupOf } from './logic.ts';
+import { methodOf, methodsOf, ROLES, roleOf, STYLE_NAME, styleOf, withMethod } from './analysis.ts';
 import { useStore } from './store.ts';
-import { Check, Chips, Field, NumInput, Sheet } from './ui.tsx';
+import { Check, Chips, Field, NumInput, Sheet, Stepper } from './ui.tsx';
 
 export const TYPES: [ProtocolType, string][] = [['reps', 'Serie × powt.'], ['max', 'Do upadku (MAX)'], ['iso', 'Iso (trzymanie)'], ['over', 'Overcoming'], ['free', 'Same serie']];
 const TYPE_HINT: Record<ProtocolType, string> = {
-  reps: 'np. 3×5: trzy serie robocze po 5 powtórzeń', max: 'Stały ciężar, tyle powtórzeń ile się da', iso: 'np. 4×10 s: trzymasz pozycję przez podany czas',
-  over: 'np. Ch10: 10 s na maksa przeciw oporowi nie do ruszenia, bez ciężaru', free: 'Tylko odhaczasz serie', test: '',
+  reps: 'Tyle powtórzeń w każdej serii', max: 'Stały ciężar, tyle powtórzeń ile się da', iso: 'Trzymasz ciężar przez podany czas',
+  over: 'Na maksa przeciw oporowi nie do ruszenia, bez ciężaru', free: 'Tylko odhaczasz serie', test: '',
 };
-
-export function setType(item: PlanItem, type: ProtocolType): PlanItem {
-  const p = item.protocol;
-  return {
-    ...item, protocol: { type, sets: p.sets, reps: type === 'reps' ? p.reps ?? 5 : null, repsMax: type === 'reps' ? p.repsMax ?? null : null, secs: type === 'iso' || type === 'over' ? p.secs ?? 10 : null },
-  };
-}
 
 export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days }: {
   item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; days?: { value: number; names: string[]; onChange: (i: number) => void };
@@ -33,13 +26,11 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
   return (
     <Sheet title={name} onClose={onClose}>
       {block && <Chips label="Rola w planie" options={ROLES} value={role} onChange={(r) => onChange({ ...item, role: r })} />}
-      <Chips label="Gotowe zestawy" options={presetsOf(ex).map((x) => [x, x] as const)} value={protocolLabel(p)} onChange={(x) => onChange({ ...item, protocol: parseProtocol(x)! })} />
-      <p>Charakter: <b>{STYLE_NAME[styleOf(item)]}</b></p>
-      <Chips label="Rodzaj" options={TYPES.filter(([t]) => t === p.type || typesOf(ex).includes(t))} value={p.type} onChange={(t) => onChange(setType(item, t))} />
-      <p className="muted">{TYPE_HINT[p.type]}</p>
+      <div className="field"><span>Liczba serii</span><Stepper label="Liczba serii" step={1} value={p.sets} onChange={(n) => n && setP({ sets: Math.min(30, Math.max(1, Math.round(n))) })} /></div>
+      <div className="field"><span>Typ</span><Chips label="Typ" options={methodsOf(ex, p).map((x) => [x, x] as const)} value={methodOf(p)} onChange={(x) => onChange({ ...item, protocol: withMethod(p, x) })} />
+        <small>{TYPE_HINT[p.type]} · {STYLE_NAME[styleOf(item)]}</small></div>
       <div className="grid2">
-        <Field label="Serie robocze"><NumInput label="Serie" value={p.sets} onChange={(n) => n && setP({ sets: Math.max(1, Math.round(n)) })} /></Field>
-        {(p.type === 'iso' || p.type === 'over') && <Field label="Czas (s)"><NumInput label="Czas" value={p.secs} onChange={(n) => setP({ secs: int(n) })} /></Field>}
+        {isTimed(p) && <Field label="Czas (s)"><NumInput label="Czas" value={p.secs} onChange={(n) => setP({ secs: int(n) })} /></Field>}
         {p.type === 'reps' && <Field label="Powtórzenia"><NumInput label="Powtórzenia" value={p.reps} onChange={(n) => setP({ reps: int(n) })} /></Field>}
         {p.type === 'reps' && <Field label="Do (opcjonalnie)"><NumInput label="Powtórzenia do" value={p.repsMax} placeholder="–" onChange={(n) => setP({ repsMax: int(n) })} /></Field>}
         <Field label="Przerwa (s)"><NumInput label="Przerwa" value={item.restSec} onChange={(n) => onChange({ ...item, restSec: Math.round(n ?? 0) })} /></Field>
@@ -80,8 +71,6 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
           )}
         </>
       )}
-      <Field label="Intensywność" hint="Wersje HARD i MEDIUM mają osobną historię ciężarów"><input list="intensity" value={item.intensity} placeholder="np. HARD" onChange={(e) => onChange({ ...item, intensity: e.target.value })} /></Field>
-      <datalist id="intensity"><option value="HARD" /><option value="MEDIUM" /><option value="LIGHT" /></datalist>
       <Check label="★ Priorytetowe w tej sesji" checked={!!item.key} onChange={(key) => onChange({ ...item, key, optional: key ? false : item.optional })} />
       <Check label="Opcjonalne" checked={item.optional} onChange={(optional) => onChange({ ...item, optional, key: optional ? false : item.key })} />
       <Field label="Uwagi"><textarea value={item.note} onChange={(e) => onChange({ ...item, note: e.target.value })} /></Field>

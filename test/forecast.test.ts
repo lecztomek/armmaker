@@ -11,7 +11,7 @@ const max = (id: string, direction: string): Exercise => ({ id, name: id, direct
 const exercises = [...base, max('pronMax', 'Pronacja'), max('sideMax', 'Side pressure')];
 let n = 0;
 const result = (id: string, date: string, P: number, L: number): Workout => {
-  const item = makeItem({ id: 'x', exerciseId: id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, intensity: '', note: '' }, exercises.find((e) => e.id === id)!);
+  const item = makeItem({ id: 'x', exerciseId: id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, note: '' }, exercises.find((e) => e.id === id)!);
   item.sets = [{ done: true, w: { P, L }, r: { P: 1, L: 1 } }];
   return { id: `t${n++}`, kind: 'test', blockId: null, blockName: '', dayIndex: null, title: '', date, location: 'Dom', startedAt: n, status: 'done', items: [item] };
 };

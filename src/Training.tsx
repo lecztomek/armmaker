@@ -179,7 +179,7 @@ export function ItemList({ items, exercises }: { items: PlanItem[]; exercises: E
     <ul className="items">
       {items.map((p) => (
         <li key={p.id}>
-          <DirIcon small d={exercises.find((e) => e.id === p.exerciseId)?.direction} /><span>{p.key && '★ '}{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.intensity && <em>{p.intensity}</em>}{p.optional && <em className="opt">opcjonalne</em>}</span>
+          <DirIcon small d={exercises.find((e) => e.id === p.exerciseId)?.direction} /><span>{p.key && '★ '}{exercises.find((e) => e.id === p.exerciseId)?.name ?? '(usunięte)'}{p.optional && <em className="opt">opcjonalne</em>}</span>
           <b>{protocolLabel(p.protocol)}</b>
         </li>
       ))}
@@ -208,8 +208,8 @@ export function ExercisePicker({ onPick, onClose, tests }: { onPick: (e: Exercis
   );
 }
 
-const TEST_PLAN = { protocol: { type: 'test' as const, sets: 1 }, restSec: 240, optional: false, intensity: '', note: '' };
-const EXTRA_PLAN = { restSec: 180, optional: false, intensity: '', note: '' };
+const TEST_PLAN = { protocol: { type: 'test' as const, sets: 1 }, restSec: 240, optional: false, note: '' };
+const EXTRA_PLAN = { restSec: 180, optional: false, note: '' };
 
 export function WorkoutScreen({ id }: { id: string }) {
   const w = useStore().workouts.find((x) => x.id === id);
@@ -373,7 +373,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
         <Thumb ex={ex} />
         <span>
           <b>{item.key && '★ '}{item.name}</b>
-          <small>{[protocolLabel(p), item.intensity, item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
+          <small>{[protocolLabel(p), item.optional && 'opcjonalne'].filter(Boolean).join(' · ')}</small>
           {!open && (done > 0 || item.skipped) && <small>{summary(item)}{item.effort && ` · ${EFFORT.find(([k]) => k === item.effort)![1].toLowerCase()}`}</small>}
         </span>
         <span className="state">{item.skipped ? '–' : complete ? '✓' : test ? '' : `${done}/${item.sets.length}`}</span>
@@ -497,7 +497,7 @@ function Context({ s, w, item, ex }: { s: State; w: Workout; item: WorkoutItem; 
   return (
     <div className="context">
       {same && line('Ostatnio', same)}
-      {!same && other && line(`Dla orientacji (${[other.item.intensity, protocolLabel(other.item.protocol)].filter(Boolean).join(' ')})`, other)}
+      {!same && other && line(`Dla orientacji (${protocolLabel(other.item.protocol)})`, other)}
       {!same && !other && hasWeight(item.protocol, ex) && <p className="prev"><span>Pierwszy raz. Wpisz ciężar, następnym razem podpowie się sam.</span></p>}
     </div>
   );

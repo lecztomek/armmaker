@@ -41,7 +41,7 @@ export type Role = 'progress' | 'maintain' | 'rehab';
 
 export interface PlanItem {
   id: string; exerciseId: string; protocol: Protocol; restSec: number;
-  optional: boolean; intensity: string; note: string;
+  optional: boolean; note: string;
   /** One of the lifts the session is built around. */
   key?: boolean;
   /** Missing: from the block's priorities, see roleOf. */

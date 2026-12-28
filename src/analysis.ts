@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
-import { fmt, isWeighted, protocolLabel, typesOf, warmupOf } from './logic.ts';
+import { fmt, isWeighted, typesOf, warmupOf } from './logic.ts';
 import { BACK } from './seed.ts';
 
 /** Column order of the plan table: hand and forearm first, then arm and trunk. */
@@ -154,26 +154,16 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   return { weeks, split: all.split, notes };
 }
 
-/** Reads what one writes in a notebook: 3x5, 3x10-13, 4x10s, Ch10, 2xCh10, 3xMAX, 4 serie. */
-export function parseProtocol(text: string): Protocol | null {
-  const t = text.toLowerCase().replace(/[×*]/g, 'x').replace(/–/g, '-').replace(/\s+/g, '');
-  const make = (type: Protocol['type'], sets: string | undefined, x: Partial<Protocol> = {}): Protocol | null => {
-    const n = Number(sets ?? 1);
-    return n >= 1 && n <= 30 ? { type, sets: n, reps: null, repsMax: null, secs: null, ...x } : null;
-  };
-  let r = /^(?:(\d+)x)?ch(\d{1,3})s?$/.exec(t);
-  if (r) return Number(r[2]) ? make('over', r[1], { secs: Number(r[2]) }) : null;
-  r = /^(\d+)xmax$/.exec(t);
-  if (r) return make('max', r[1]);
-  r = /^(\d+)x(?:iso)?(\d{1,3})s$/.exec(t) ?? /^(\d+)xiso(\d{1,3})$/.exec(t);
-  if (r) return Number(r[2]) ? make('iso', r[1], { secs: Number(r[2]) }) : null;
-  r = /^(\d+)(?:seri[aei]|serii|s)$/.exec(t);
-  if (r) return make('free', r[1]);
-  r = /^(\d+)x(\d{1,3})(?:-(\d{1,3}))?$/.exec(t);
-  if (!r || !Number(r[2])) return null;
-  const lo = Number(r[2]), hi = Number(r[3] ?? 0);
-  return make('reps', r[1], { reps: lo, repsMax: hi > lo ? hi : null });
+/** What is done in each set; how many sets is a separate choice. */
+export const methodOf = (p: Protocol): string =>
+  p.type === 'free' ? 'Same serie' : p.type === 'max' ? 'MAX' : p.type === 'iso' ? `Iso${p.secs ?? '?'}` : p.type === 'over' ? `Ch${p.secs ?? '?'}` : `${p.reps ?? '?'}${p.repsMax ? `–${p.repsMax}` : ''}`;
+const METHODS: Omit<Protocol, 'sets'>[] = [...[10, 8, 5].map((reps) => ({ type: 'reps' as const, reps })), { type: 'max' }, { type: 'over', secs: 10 }, { type: 'iso', secs: 10 }, { type: 'free' }];
+/** Methods the exercise allows, with the current one even if it is unusual, e.g. 10–13. */
+export function methodsOf(ex: Exercise | undefined, now: Protocol): string[] {
+  const list = METHODS.filter((m) => typesOf(ex).includes(m.type)).map((m) => methodOf({ ...m, sets: 1 }));
+  return list.includes(methodOf(now)) ? list : [methodOf(now), ...list];
 }
-/** Ready sets this exercise allows. */
-export const presetsOf = (ex?: Exercise) => PRESETS.filter((x) => typesOf(ex).includes(parseProtocol(x)!.type)).map((x) => protocolLabel(parseProtocol(x)!));
-const PRESETS = ['3×5', '4×3', '3×8', '3×10–13', '3×MAX', '4×10 s', 'Ch10', '2×Ch10', '3 serie', '4 serie'];
+export function withMethod(p: Protocol, method: string): Protocol {
+  const m = METHODS.find((x) => methodOf({ ...x, sets: 1 }) === method);
+  return m ? { type: m.type, sets: p.sets, reps: m.reps ?? null, repsMax: null, secs: m.secs ?? null } : p;
+}

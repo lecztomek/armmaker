@@ -17,7 +17,7 @@ test('a plan survives the link and links stay short', async () => {
   assert.equal(got.block.status, 'planned');
   assert.equal(got.block.pos, 0);
   const view = (b: typeof block, ex: typeof exercises) => b.days.map((d) => [d.name, d.rest, d.items.map((i) =>
-    [ex.find((e) => e.id === i.exerciseId)!.name, i.protocol.type, i.protocol.sets, i.protocol.reps ?? null, i.protocol.repsMax ?? null, i.protocol.secs ?? null, i.restSec, i.intensity, i.progression, i.warmup])]);
+    [ex.find((e) => e.id === i.exerciseId)!.name, i.protocol.type, i.protocol.sets, i.protocol.reps ?? null, i.protocol.repsMax ?? null, i.protocol.secs ?? null, i.restSec, i.progression, i.warmup])]);
   assert.deepEqual(view(got.block, got.exercises), view(block, exercises));
 });
 

@@ -60,7 +60,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     const since = Math.min(...hands.map((h) => { const m = marks(h.hand); let top = m[0].score, n = 0; for (const x of m.slice(1)) { if (x.score > top * (1 + UP)) { top = x.score; n = 0; } else n++; } return n; }));
     lifts.push({
       key, name: ex?.name ?? item.name, role, star: !!item.key, test, sessions: list.length, hands, since,
-      detail: [test ? 'maks' : protocolLabel(item.protocol), item.intensity, place].filter(Boolean).join(' · '),
+      detail: [test ? 'maks' : protocolLabel(item.protocol), place].filter(Boolean).join(' · '),
       trend: has('down') ? 'down' : has('up') ? 'up' : has('flat') ? 'flat' : 'wait',
     });
   }

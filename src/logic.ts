@@ -23,8 +23,8 @@ export function protocolLabel(p: Protocol): string {
   switch (p.type) {
     case 'reps': return `${p.sets}×${p.reps ?? '?'}${p.repsMax ? `–${p.repsMax}` : ''}`;
     case 'max': return `${p.sets}×MAX`;
-    case 'iso': return `${p.sets}×${p.secs ?? '?'} s`;
-    case 'over': return `${p.sets > 1 ? `${p.sets}×` : ''}Ch${p.secs ?? '?'}`;
+    case 'iso': return `${p.sets}×Iso${p.secs ?? '?'}`;
+    case 'over': return `${p.sets}×Ch${p.secs ?? '?'}`;
     case 'free': return plural(p.sets, 'seria', 'serie', 'serii');
     case 'test': return 'test maksa';
   }
@@ -41,15 +41,15 @@ export const typesOf = (ex?: Kind): ProtocolType[] => (ex?.types?.length ? ex.ty
 /** What a newly added exercise starts with. */
 export function firstProtocol(ex?: Kind): Protocol {
   const type = typesOf(ex)[0];
-  return { type, sets: type === 'over' ? 1 : 3, reps: type === 'reps' ? 5 : null, repsMax: null, secs: type === 'iso' || type === 'over' ? 10 : null };
+  return { type, sets: 3, reps: type === 'reps' ? 5 : null, repsMax: null, secs: type === 'iso' || type === 'over' ? 10 : null };
 }
 export const hasWeight = (p: Protocol, ex?: Kind) => p.type !== 'over' && p.type !== 'free' && (p.type === 'test' || isWeighted(ex));
 export const isTimed = (p: Protocol) => p.type === 'iso' || p.type === 'over';
 export const handsOf = (twoHanded: boolean): Hand[] => (twoHanded ? ['B'] : ['P', 'L']);
 
-/** Results are comparable when the exercise, the intensity and the protocol target are the same. */
+/** Results are comparable when the exercise and the protocol target are the same. */
 export const variantKey = (i: PlanItem) =>
-  [i.exerciseId, i.intensity.trim().toLowerCase(), i.protocol.type, i.protocol.reps ?? '', i.protocol.repsMax ?? '', i.protocol.secs ?? ''].join('|');
+  [i.exerciseId, i.protocol.type, i.protocol.reps ?? '', i.protocol.repsMax ?? '', i.protocol.secs ?? ''].join('|');
 
 /**
  * The next day to train. Planned rest days pass by themselves: each calendar day without
@@ -101,7 +101,7 @@ export function usualPlan(ws: Workout[], block: Block | undefined, exerciseId: s
   const is = (i: PlanItem) => i.exerciseId === exerciseId && i.protocol.type !== 'test';
   const used = [...ws].sort(newestFirst).flatMap((w) => w.items).find(is);
   const p = used ?? block?.days.flatMap((d) => d.items).find(is);
-  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, intensity: p.intensity, note: p.note, progression: p.progression, warmup: p.warmup, role: p.role };
+  return p && { id: p.id, exerciseId, protocol: p.protocol, restSec: p.restSec, optional: false, note: p.note, progression: p.progression, warmup: p.warmup, role: p.role };
 }
 
 export interface Previous { workout: Workout; item: WorkoutItem }
@@ -193,7 +193,7 @@ export function maxHistory(ws: Workout[], exercises: Exercise[]): MaxGroup[] {
 }
 /** A max typed in by hand, stored like any other test. */
 export function maxWorkout(ex: Exercise, date: string, location: string, kg: PerHand, block?: Block): Workout {
-  const item = makeItem({ id: '', exerciseId: ex.id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, intensity: '', note: '' }, ex);
+  const item = makeItem({ id: '', exerciseId: ex.id, protocol: { type: 'test', sets: 1 }, restSec: 0, optional: false, note: '' }, ex);
   const lifted = Object.fromEntries(Object.entries(kg).filter(([, n]) => n)) as PerHand;
   item.sets = [{ done: true, w: lifted, r: Object.fromEntries(Object.keys(lifted).map((h) => [h, 1])) }];
   const now = Date.now();
@@ -272,7 +272,7 @@ export function changes(ws: Workout[], exercises: Exercise[], wanted: (i: Workou
       const reps = item.protocol.type === 'max' ? list.map((x) => topReps(x.item, hand)).filter((n) => n != null) : [];
       return reps.length ? [{ hand, from: reps[0], to: reps[reps.length - 1], unit: 'powt.' }] : [];
     });
-    const detail = [item.intensity, item.protocol.type === 'test' ? '' : protocolLabel(item.protocol), location].filter(Boolean).join(' · ');
+    const detail = [item.protocol.type === 'test' ? '' : protocolLabel(item.protocol), location].filter(Boolean).join(' · ');
     return { key, name: exercises.find((e) => e.id === item.exerciseId)?.name ?? item.name, detail, sessions: list.length, hands };
   }).filter((c) => c.hands.length);
 }
