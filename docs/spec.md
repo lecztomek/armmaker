@@ -111,3 +111,4 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Zdjęcia ćwiczeń** zmniejszane w telefonie i trzymane w Firestore (kolekcja `photos`), bo Firebase Storage wymaga płatnego planu.
 - **Rozgrzewka** ustawiana w planie jako % ciężaru roboczego × powtórzenia; trening przelicza ją na kg dla każdej ręki.
 - **Dwa tryby:** realizacja treningu maksymalnie prosta i czytelna na telefonie; układanie planu może być rozbudowane, bo odbywa się głównie na komputerze.
+- **Wysyłanie planu:** blok zakodowany w samym linku (`#/import/…`); odbiorca dostaje niezależną kopię. Bez wyników, ciężarów i zdjęć.

@@ -4,6 +4,7 @@ import { blockWorkouts, plural, progressionLabel, today, uid } from './logic.ts'
 import { newBlock, starterPlan } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, NumInput, useWide } from './ui.tsx';
+import { encodePlan } from './share.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
@@ -62,6 +63,7 @@ export function Plan() {
 export function BlockEditor({ id }: { id: string }) {
   const s = useStore();
   const wide = useWide();
+  const [msg, setMsg] = useState('');
   const drag = useRef<{ day: string; item: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -107,6 +109,15 @@ export function BlockEditor({ id }: { id: string }) {
     save('blocks', c);
     go(`plan/${c.id}`);
   };
+  const share = async () => {
+    const url = `${location.origin}${location.pathname}#/import/${await encodePlan(b, s.exercises)}`;
+    try {
+      if (!wide && navigator.share) await navigator.share({ title: `Plan: ${b.name}`, url });
+      else { await navigator.clipboard.writeText(url); setMsg('Link skopiowany. Wklej go w wiadomości.'); }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') prompt('Skopiuj link:', url);
+    }
+  };
   const edited = b.days.find((d) => d.id === editing?.day)?.items.find((i) => i.id === editing?.item);
   const trainings = b.days.filter((d) => !d.rest).length;
 
@@ -122,9 +133,11 @@ export function BlockEditor({ id }: { id: string }) {
         <div className="actions">
           {b.status !== 'active' && <button type="button" className="primary" onClick={activate}>Ustaw jako aktywny</button>}
           {b.status === 'active' && <button type="button" className="ghost" onClick={() => put({ status: 'done', finishedAt: today() })}>Zakończ blok</button>}
+          <button type="button" className="ghost" onClick={() => void share()}>Wyślij plan</button>
           <button type="button" className="ghost" onClick={copy}>Kopiuj</button>
           <button type="button" className="danger" onClick={() => { if (confirm('Usunąć blok? Zapisane treningi zostaną.')) { remove('blocks', b.id); go('plan'); } }}>Usuń</button>
         </div>
+        {msg && <p role="status">{msg}</p>}
       </section>
       <h2 className="section">Dni cyklu{wide && <small> · przeciągnij ćwiczenie, żeby zmienić kolejność lub dzień</small>}</h2>
       <div className="days">

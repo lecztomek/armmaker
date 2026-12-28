@@ -5,13 +5,14 @@ import { dismissError, useStore } from './store.ts';
 import { go, useRoute } from './ui.tsx';
 import { Home, WorkoutScreen } from './Training.tsx';
 import { BlockEditor, Plan } from './Plan.tsx';
+import { ImportPlan } from './ImportPlan.tsx';
 import { Exercises } from './Exercises.tsx';
 import { BlockReport, History, Records } from './Progress.tsx';
 import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
 import './style.css';
 
 const TABS = [['', 'Trening', 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7'], ['ustawienia', 'Więcej', 'M5 12h.01M12 12h.01M19 12h.01']] as const;
-const TAB_OF: Record<string, string> = { trening: '', cwiczenia: 'plan', raport: 'postep' };
+const TAB_OF: Record<string, string> = { trening: '', cwiczenia: 'plan', import: 'plan', raport: 'postep' };
 
 function Login() {
   const [err, setErr] = useState('');
@@ -23,7 +24,7 @@ function Login() {
     <main className="login">
       <img src="./icon.svg" alt="" width="96" height="96" />
       <h1>ArmMaker</h1>
-      <p>Plan, zapis i analiza treningu armwrestlingowego.</p>
+      <p>{location.hash.startsWith('#/import/') ? 'Ktoś wysłał Ci plan treningowy. Zaloguj się, żeby go zobaczyć i dodać.' : 'Plan, zapis i analiza treningu armwrestlingowego.'}</p>
       <button type="button" className="primary wide" onClick={login}>Zaloguj się przez Google</button>
       {err && <p className="error" role="alert">{err}</p>}
     </main>
@@ -34,6 +35,7 @@ function Screen({ route: [a, b] }: { route: string[] }) {
   switch (a) {
     case 'trening': return <WorkoutScreen key={b} id={b} />;
     case 'plan': return b ? <BlockEditor key={b} id={b} /> : <Plan />;
+    case 'import': return <ImportPlan key={b} code={b ?? ''} />;
     case 'cwiczenia': return <Exercises />;
     case 'historia': return <History />;
     case 'postep': return <Records />;
