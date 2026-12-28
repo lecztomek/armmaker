@@ -54,16 +54,15 @@ export const toggleDirection = (b: Block, dir: string) =>
 export interface Goal { direction: string; ok: boolean; sets: number; perWeek: number; issues: string[]; trend: 'up' | 'flat' | 'down' | null }
 export interface FocusReport { goals: Goal[]; hints: string[] }
 
-/** Does the plan do what was chosen, and was the choice a good one? */
+/** Does the plan do what was chosen, and was the choice a good one? How much and how often is judged in rating.ts. */
 export function focusReport(b: Block, exercises: Exercise[], links: Link[], lifts: LiftStatus[] = []): FocusReport {
   const cycle = 7 / Math.max(1, b.days.length), one = (n: number) => Math.round(n * 10) / 10;
   const used = b.days.flatMap((d, day) => {
     if (d.rest) return [];
     const w = weights(d.items);
-    let place = 0;
     return d.items.flatMap((i, n) => {
       const ex = exercises.find((e) => e.id === i.exerciseId), role = roleOf(i, ex, b);
-      return ex && role !== 'rehab' ? [{ day, dir: ex.direction, role, place: place++, sets: i.protocol.sets * w[n], optional: i.optional }] : [];
+      return ex && role !== 'rehab' ? [{ day, dir: ex.direction, role, sets: i.protocol.sets * w[n], optional: i.optional }] : [];
     });
   });
   const setsOf = (dir: string) => one(used.filter((u) => u.dir === dir).reduce((n, u) => n + u.sets, 0) * cycle);
@@ -74,10 +73,6 @@ export function focusReport(b: Block, exercises: Exercise[], links: Link[], lift
     if (!mine.length) issues.push('nie ma żadnego ćwiczenia w planie');
     else {
       if (!mine.some((u) => u.role === 'progress')) issues.push('żadne ćwiczenie nie jest na progres');
-      if (sets < 5) issues.push(`za mało serii: ${fmt(sets)} tygodniowo, celuj w 5–15`);
-      if (sets > 15) issues.push(`dużo serii: ${fmt(sets)} tygodniowo, rozsądnie do 15`);
-      if (days < 2 && perWeek < 1.5) issues.push('tylko raz w cyklu, lepiej 2 razy');
-      if (mine.every((u) => u.place > 1)) issues.push('zawsze w dalszej części sesji, przesuń na początek');
       if (mine.every((u) => u.optional)) issues.push('tylko ćwiczenia opcjonalne');
     }
     const trends = lifts.filter((l) => exercises.find((e) => e.id === l.key.split('|')[0])?.direction === direction).map((l) => l.trend);

@@ -8,18 +8,17 @@ import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
 
-const TABS = [['', 'Ocena'], ['wyniki', 'Wyniki'], ['serie', 'Serie'], ['plany', 'Plany']] as const;
+const TABS = [['', 'Ocena'], ['wyniki', 'Wyniki'], ['serie', 'Serie']] as const;
 export function Records({ tab = '' }: { tab?: string }) {
   const { results } = useInsight(), [pick, setPick] = useState('');
-  const current = results.find((r) => r.block.status === 'active');
+  const at = TABS.some(([id]) => id === tab) ? tab : '';
   return (
     <main className="broad">
       <Header title="Postęp" />
-      <div className="chips tabs4" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
-      {tab === '' && <div className="halfs"><StatusCard />{current ? <RealityCard r={current.real} title="Plan a rzeczywistość" /> : <p className="empty">Porównanie z planem pojawi się po pierwszym treningu z aktywnego planu.</p>}</div>}
-      {tab === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
-      {tab === 'serie' && <WeekChart />}
-      {tab === 'plany' && <PlanCards results={results} />}
+      <div className="chips tabs3" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={at === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
+      {at === '' && <div className="halfs"><StatusCard /><PlanCards results={results} /></div>}
+      {at === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
+      {at === 'serie' && <WeekChart />}
     </main>
   );
 }
@@ -42,23 +41,18 @@ export function BlockReport({ id }: { id: string }) {
         <p className="muted">{[b.priorities, done.length && `${fmtDate(done.at(-1)!.date)} – ${fmtDate(done[0].date)}`].filter(Boolean).join(' · ')}</p>
         <p>{[runText(s.workouts, b, today()), free && plural(free, 'wolny trening', 'wolne treningi', 'wolnych treningów'), sparrings && plural(sparrings, 'sparing', 'sparingi', 'sparingów')].filter(Boolean).join(' · ')}</p>
       </section>
-      {a.workouts > 0 && (
-        <section className="card facts">
-          <h2>Trzymanie się planu</h2>
-          <div><span>Serie robocze</span><b>{a.done} / {a.planned}{a.planned > 0 && ` (${Math.round((a.done / a.planned) * 100)}%)`}</b></div>
-          <div><span>Pominięte ćwiczenia</span><b>{a.skipped}</b></div>
-          {a.optional > 0 && <div><span>Opcjonalne zrobione</span><b>{a.optionalDone} / {a.optional}</b></div>}
-          <div><span>Ćwiczenia spoza planu</span><b>{a.extra}</b></div>
-          {a.rest != null && <div><span>Średni odstęp między seriami</span><b>{time(a.rest)} (przerwa w planie {time(a.plannedRest!)})</b></div>}
-        </section>
-      )}
       {own && <><div className={`card verdict ${own.grade}`}><i aria-hidden="true">{VERDICT[own.grade][0]}</i><span><b>{own.gain == null ? 'Bez oceny' : `Priorytety: ${own.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(own.gain * 10) / 10))}%`}</b><small>{own.text}</small></span></div></>}
-      <h2 className="section">Maksy: przed → po</h2>
-      {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="empty">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}
-      <h2 className="section">Ciężary robocze: początek → teraz</h2>
-      {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="empty">Brak treningów w tym planie.</p>}
+      <section className="card"><h2>Maksy: przed → po</h2>
+      {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="muted">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}</section>
+      <section className="card"><h2>Ciężary robocze: początek → teraz</h2>
+      {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="muted">Brak treningów w tym planie.</p>}</section>
       </div><div className="column">
-      {own && <RealityCard r={own.real} title="Rozjazd z definicją planu" />}
+      {own && <RealityCard r={own.real} title="Plan a wykonanie"><div className="lines">
+        {a.skipped > 0 && <div><span>Pominięte ćwiczenia</span><b>{a.skipped}</b></div>}
+        {a.optional > 0 && <div><span>Opcjonalne zrobione</span><b>{a.optionalDone} / {a.optional}</b></div>}
+        {a.extra > 0 && <div><span>Ćwiczenia spoza planu</span><b>{a.extra}</b></div>}
+        {a.rest != null && <div><span>Średni odstęp między seriami<small>przerwa w planie {time(a.plannedRest!)}</small></span><b>{time(a.rest)}</b></div>}
+      </div></RealityCard>}
       </div></div>
     </main>
   );
@@ -66,7 +60,7 @@ export function BlockReport({ id }: { id: string }) {
 
 function Changes({ list, noun }: { list: Change[]; noun: [string, string, string] }) {
   return list.map((c) => (
-    <section key={c.key} className="card change">
+    <div key={c.key} className="change">
       <span><b>{c.name}</b><small>{[c.detail, plural(c.sessions, ...noun)].filter(Boolean).join(' · ')}</small></span>
       {c.hands.map((h) => {
         const d = h.to - h.from;
@@ -78,6 +72,6 @@ function Changes({ list, noun }: { list: Change[]; noun: [string, string, string
           </div>
         );
       })}
-    </section>
+    </div>
   ));
 }

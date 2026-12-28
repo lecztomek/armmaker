@@ -25,7 +25,7 @@ function StartField({ item, ex, onChange }: { item: PlanItem; ex: Exercise; onCh
           <Field label="% maksa"><NumInput label="Procent maksa" value={start!.pct} onChange={(n) => n && onChange({ ...item, start: { ...start, pct: Math.min(200, n) } })} /></Field>
         </div>
       )}
-      {mode === 'pct' && <p className="notice">{kg && max ? <>Zaczniesz od <b>{perHand(kg)} kg</b> (maks {perHand(max.kg)} z {fmtDate(max.date)})</> : `Nie ma maksa tego ćwiczenia${ex.perLocation ? ` w miejscu ${place}` : ''}. Dopisz go w Maksach albo podaj kilogramy.`}</p>}
+      {mode === 'pct' && <p className="notice">{kg && max ? <>Zaczniesz od <b>{perHand(kg)} kg</b> (maks {perHand(max.tested)} z {fmtDate(max.date)}{max.est && `, dziś ok. ${perHand(max.kg)}`})</> : `Nie ma maksa tego ćwiczenia${ex.perLocation ? ` w miejscu ${place}` : ''}. Dopisz go w Maksach albo podaj kilogramy.`}</p>}
       {mode === 'kg' && (
         <div className="grid2">{handsOf(ex.twoHanded).map((h) => (
           <Field key={h} label={`${h === 'P' ? 'Prawa' : h === 'L' ? 'Lewa' : 'Oburącz'} (kg)`} hint={pctOf(start!.kg![h], max?.kg[h]) != null ? `${pctOf(start!.kg![h], max?.kg[h])}% maksa` : undefined}><NumInput label={`Start ${h}`} value={start!.kg![h]} onChange={(n) => onChange({ ...item, start: { ...start, kg: { ...start!.kg, [h]: n } } })} /></Field>

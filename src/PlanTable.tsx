@@ -40,7 +40,7 @@ export function Analysis({ block, exercises, }: { block: Block; exercises: Exerc
         })}
       </div>
       <p className="legend"><span><i className="zone" />w sam raz na tydzień</span><span><i className="strength side" />w sesjach blade = mięsień poboczny</span></p>
-      <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Pierwsze dwa ćwiczenia sesji liczą się w pełni, kolejne za 90, 80 i 70%, opcjonalne za połowę, rehab wcale. ★ przy mięśniu = rozwijany w tym planie.</small>
+      <small>Serie efektywne na tydzień: mięsień główny za całą serię, poboczny za pół. Opcjonalne ćwiczenia za połowę, rehab wcale. Zakres „w sam raz” zależy od celu planu (siła, masa), ten sam liczy ocenę. ★ przy mięśniu = rozwijany w tym planie.</small>
     </section>
   );
 }

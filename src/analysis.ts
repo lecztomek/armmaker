@@ -58,12 +58,10 @@ export function character(s: Split): string {
   return s[top] / t >= 0.65 ? { strength: 'siłowo', mass: 'na masę', endurance: 'lekko / wytrzymałość' }[top] : 'mieszanie';
 }
 
-/** Later exercises are done tired, so their sets count for less; optional ones are often skipped. */
-const ORDER = [1, 1, 0.9, 0.8, 0.7];
-export function weights(items: PlanItem[]): number[] {
-  let n = 0;
-  return items.map((i) => (i.role === 'rehab' ? 0 : ORDER[Math.min(n++, ORDER.length - 1)] * (i.optional ? 0.5 : 1)));
-}
+/** Optional exercises are often skipped, rehab is no training. The order in a session matters for strength only, see effect.ts. */
+export const weights = (items: PlanItem[]): number[] => items.map((i) => (i.role === 'rehab' ? 0 : i.optional ? 0.5 : 1));
+/** Weekly sets that make sense for a developed muscle: size needs more of them than strength. The one range for the table and the rating. */
+export const RANGE: Record<NonNullable<Block['aim']>, [number, number]> = { strength: [5, 15], both: [8, 18], mass: [10, 20] };
 
 /** Effective sets one exercise gives each muscle: full for the main ones, half for the secondary, times its weight. */
 export function contribution(i: PlanItem, ex: Exercise | undefined, weight = 1): Partial<Record<Muscle, number>> {
@@ -110,10 +108,9 @@ export type Level = 'none' | 'low' | 'ok' | 'high';
 export interface MuscleWeek { sets: number; split: Split; priority: boolean; level: Level; min: number; max: number }
 export interface BlockAnalysis { weeks: Record<Muscle, MuscleWeek>; split: Split; notes: { bad: boolean; text: string }[] }
 
-/** Weekly sets per muscle. Heavy work needs fewer sets than work for size, so the limits follow the character. */
+/** Weekly sets per muscle against what the aim of the plan needs. */
 export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   const days = b.days.map((d) => (d.rest ? [] : d.items));
-  // Day by day: the order of exercises matters within a session, not across the block.
   const all = { split: empty(), muscles: {} as Volume['muscles'] };
   const addTo = (to: Split, from: Split) => { for (const k of Object.keys(to) as Style[]) to[k] += from[k]; };
   for (const v of days.map((d) => volume(d, exercises))) {
@@ -129,8 +126,8 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   const weeks = Object.fromEntries(MUSCLES.map((k): [Muscle, MuscleWeek] => {
     const raw = all.muscles[k] ?? empty();
     const split: Split = { strength: raw.strength * perWeek, mass: raw.mass * perWeek, endurance: raw.endurance * perWeek };
-    const sets = Math.round(total(split) * 10) / 10, heavy = split.strength >= total(split) / 2, pri = priority.has(k);
-    const min = pri ? (heavy ? 5 : 10) : 3, max = heavy ? 15 : 20;
+    const sets = Math.round(total(split) * 10) / 10, pri = priority.has(k);
+    const [least, max] = RANGE[b.aim ?? 'both'], min = pri ? least : 3;
     return [k, { sets, split, priority: pri, min, max, level: !sets ? 'none' : sets < min ? 'low' : sets > max ? 'high' : 'ok' }];
   })) as Record<Muscle, MuscleWeek>;
 

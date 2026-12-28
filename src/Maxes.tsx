@@ -5,7 +5,6 @@ import { noTest, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, isWeighted, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { MaxChart, useGoals } from './Goals.tsx';
 import { estimateMax } from './insight.ts';
-import { useInsight } from './Insight.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
 import { Chips, Field, go, Header, NumInput, Sheet } from './ui.tsx';
@@ -56,27 +55,10 @@ export function Maxes() {
           </section>
         );
       })}</div>
-      <aside className="column"><Pace /><TestPlan /></aside></div>
+      <aside className="column"><TestPlan /></aside></div>
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
     </main>
-  );
-}
-
-/** Which max grows fastest. In percent, because kilograms of different exercises can't be compared. */
-function Pace() {
-  const { series } = useInsight();
-  const rows = series.filter((x) => x.kind === 'max' && x.points.length > 1).map((x) => {
-    const v = x.hands.flatMap((h) => { const p = x.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; });
-    return { x, pct: v.reduce((a, b) => a + b, 0) / Math.max(1, v.length) };
-  }).sort((a, b) => b.pct - a.pct);
-  if (rows.length < 2) return null;
-  const top = Math.max(1, ...rows.map((r) => Math.abs(r.pct)));
-  return (
-    <section className="card"><h2>Co rośnie najszybciej</h2>
-      <div className="paces">{rows.map(({ x, pct }) => <div key={x.key}><span>{x.name}</span><b className={pct < 0 ? 'down' : ''}>{pct > 0 ? '+' : pct < 0 ? '−' : ''}{fmt(Math.round(Math.abs(pct) * 10) / 10)}%</b><span className="track"><i style={{ width: `${(Math.abs(pct) / top) * 100}%` }} /></span></div>)}</div>
-      <small className="muted">Zmiana od pierwszego do ostatniego testu.</small>
-    </section>
   );
 }
 

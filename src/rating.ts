@@ -31,21 +31,21 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
   // What it gives for strength and for size
   const aim = b.aim ?? 'both', effect = planEffect(b, exercises), changes = bestChanges(b, exercises, aim), ten = (n: number) => fmt(Math.round(n * 100) / 10);
   if (effect) {
-    const weak = effect.directions.filter((d) => d.score < 0.75).sort((x, y) => x.score - y.score), thin = effect.muscles.filter((m) => m.score < 0.6).sort((x, y) => x.score - y.score);
+    const weak = effect.directions.filter((d) => d.score < 0.75).sort((x, y) => x.score - y.score), thin = effect.muscles.map((m) => ({ ...m, ...a.weeks[m.name as Muscle] })).filter((m) => m.level === 'low' || m.level === 'none' || m.score < 0.6).sort((x, y) => x.score - y.score);
     const held = live.some((x) => effect.directions.some((d) => d.name === x.ex.direction) && (x.i.protocol.type === 'iso' || x.i.protocol.type === 'over'));
     add('strength', 'Siła', aim === 'strength' ? 5 : aim === 'mass' ? 1 : 3, effect.strength - (held || aim === 'mass' ? 0 : 0.1), effect.directions.map((d) => `${d.name} ${ten(d.score)}`).join(', '), [
       ...weak.map((d) => `${d.name}: ${one(d.dose)} ciężkiej serii i ${one(d.perWeek)} sesji na tydzień. ${d.perWeek < 1.9 ? 'Siła lubi częste powtarzanie, zrób to na 2 sesjach.' : 'Dołóż serie po 3–5 powtórzeń albo Iso10.'}`),
       ...(held || aim === 'mass' ? [] : ['Brakuje pracy statycznej, a siła rośnie głównie w kącie, w którym trzymasz. Dodaj Iso10 albo Ch10 w pozycji ze stołu.']),
     ]);
     add('mass', 'Masa', aim === 'mass' ? 5 : aim === 'strength' ? 1 : 3, effect.mass, effect.muscles.map((m) => `${low(m.name)} ${ten(m.score)}`).join(', '), [
-      ...thin.map((m) => `${m.name}: liczy się ${one(m.dose)} serii na tydzień. Masa rośnie od liczby serii: celuj w 10 i więcej, 6–15 powtórzeń, blisko upadku.`),
+      ...thin.map((m) => `${m.name}: ${one(m.sets)} serii na tydzień${m.sets - m.dose >= 1 ? `, ale krótkie trzymania i lekkie serie dają mniej masy, więc liczy się ${one(m.dose)}` : ''}. Masa rośnie od liczby serii: celuj w ${m.min}–${m.max}, po 6–15 powtórzeń, blisko upadku.`),
     ]);
   }
 
-  // Purpose; the amount, order and frequency are judged above
-  const f = focusReport(b, exercises, links, lifts), own = (x: string) => !/serii|raz w cyklu|dalszej części/.test(x), met = f.goals.filter((g) => !g.issues.some(own)).length;
-  add('goal', 'Cel planu', 2, f.goals.length ? f.goals.reduce((n, g) => n + (!g.issues.some(own) ? 1 : g.sets ? 0.5 : 0), 0) / f.goals.length - (f.goals.length > 3 ? 0.3 : 0) : 0.3,
-    f.goals.length ? `${met} z ${f.goals.length} kierunków bez uwag` : 'nie wybrano, na czym się skupiasz', [...f.goals.flatMap((g) => g.issues.filter(own).map((x) => `${g.direction}: ${x}`)), ...f.hints]);
+  // Purpose
+  const f = focusReport(b, exercises, links, lifts), met = f.goals.filter((g) => g.ok).length;
+  add('goal', 'Cel planu', 2, f.goals.length ? f.goals.reduce((n, g) => n + (g.ok ? 1 : g.sets ? 0.5 : 0), 0) / f.goals.length - (f.goals.length > 3 ? 0.3 : 0) : 0.3,
+    f.goals.length ? `${met} z ${f.goals.length} kierunków bez uwag` : 'nie wybrano, na czym się skupiasz', [...f.goals.flatMap((g) => g.issues.map((x) => `${g.direction}: ${x}`)), ...f.hints]);
 
   // Too much
   const many = MUSCLES.map((k) => ({ k, ...a.weeks[k] })).filter((x) => x.level === 'high'), sets = total(a.split) * week;
@@ -57,10 +57,11 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], links: 
 
   // Recovery
   const perWeek = training.length * week, clash = a.notes.filter((n) => /dzień po dniu/.test(n.text)).map((n) => n.text);
-  const dense = perWeek > 5.2;
-  add('rest', 'Regeneracja', 2, 1 - 0.3 * clash.length - (dense ? 0.4 : 0), `${one(perWeek)} treningu i ${one(7 - perWeek)} dnia wolnego na tydzień${clash.length ? ', ale ciężkie dni wypadają obok siebie' : ''}`, [
+  // Sparrings of the last four weeks load the arm as much as a training.
+  const fights = ws.filter((x) => x.kind === 'sparring' && x.status === 'done' && x.date <= now && x.date > addDays(now, -28)).length / 4, dense = perWeek + fights > 5.2;
+  add('rest', 'Regeneracja', 2, 1 - 0.3 * clash.length - (dense ? 0.4 : 0), `${one(perWeek)} treningu i ${one(7 - perWeek)} dnia wolnego na tydzień${fights ? `, do tego ostatnio ${one(fights)} sparingu` : ''}${clash.length ? ', ale ciężkie dni wypadają obok siebie' : ''}`, [
     ...clash.map((t) => `${t}. Rozdziel je dniem wolnym, zamień dni albo zrób jeden lżej.`),
-    ...(dense ? ['Ścięgna wracają do siebie wolniej niż mięśnie. Zostaw co najmniej 2 dni wolne w tygodniu.'] : []),
+    ...(dense ? ['Ścięgna wracają do siebie wolniej niż mięśnie. Zostaw co najmniej 2 dni wolne w tygodniu, sparing licz jak trening.'] : []),
   ]);
 
   // Balance

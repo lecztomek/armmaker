@@ -363,6 +363,7 @@ function Session({ w }: { w: Workout }) {
   );
 }
 
+const perHand = (kg: PerHand) => (['P', 'L', 'B'] as const).filter((h) => kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(kg[h])}`).join(' · ');
 function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll }: {
   s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
   onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: () => void; onAll: () => void;
@@ -410,7 +411,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   ))}
                 </div>
               )}
-              {max && <p className="muted maxref">Maks {hands.filter((h) => max.kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(max.kg[h])}`).join(' · ')} kg z {fmtDate(max.date)}</p>}
+              {max && <p className="muted maxref">Maks {perHand(max.tested)} kg z {fmtDate(max.date)}{max.est && `, dziś ok. ${perHand(max.kg)} kg`}</p>}
               {begin && done === 0 && (
                 <div className="tips">
                   <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}</> : 'Ciężar na start z planu'}</p>

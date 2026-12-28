@@ -61,8 +61,14 @@ test('strength and size follow different rules', () => {
 });
 
 test('the aim changes the verdict, and the suggested changes really help', () => {
-  const heavy = rate({ ...block, aim: 'strength' }), size = rate({ ...block, aim: 'mass' });
-  assert.ok(heavy.score > size.score, `${heavy.score} ${size.score}`);
+  const rest = block.days[2], few = { ...block.days[1], items: block.days[1].items.slice(0, 1) }, cup = { ...block, priorities: 'Cup', days: [few, rest, few, rest, few, rest, rest] } /* 9 heavy sets */, heavy = rate({ ...cup, aim: 'strength' }), light = rate({ ...cup, aim: 'mass' }), size = rate({ ...block, aim: 'mass' });
+  assert.ok(heavy.score > light.score, `${heavy.score} ${light.score}`);
   assert.ok(size.changes.length > 0 && size.changes.every((c) => c.gain > 0 && c.mass > size.effect!.mass));
   assert.match(text({ ...block, aim: 'mass' }, 'mass'), /Masa rośnie od liczby serii/);
+});
+
+test('sparrings load the arm like trainings', () => {
+  const fight = (n: number): Workout => ({ id: `s${n}`, kind: 'sparring', blockId: null, blockName: '', dayIndex: null, title: 'Sparing', date: `2026-02-${n}`, location: '', startedAt: 1, finishedAt: 1, status: 'done', items: [], recoveryDays: 2, log: '' });
+  assert.equal(area(block, 'rest').tips.length, 0);
+  assert.match(text(block, 'rest', [10, 15, 20, 25].map(fight)), /sparing licz jak trening/);
 });

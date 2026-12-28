@@ -11,7 +11,7 @@ const working = (w: Workout) => (w.kind === 'test' || w.kind === 'sparring' ? []
 const monday = (d: string) => addDays(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
 const inPhase = (plan: Phase[], d: string) => plan.find((p) => d >= p.from && d <= p.to);
 
-export interface Week { from: string; split: Split; trainings: number; planId: string | null; planName: string; /** Sets a week by the plan's definition. */ target: number | null }
+export interface Week { from: string; split: Split; trainings: number; sparrings: number; planId: string | null; planName: string; /** Sets a week by the plan's definition. */ target: number | null }
 /** Sets done week by week, against what the plan running then asks for. */
 export function weekly(ws: Workout[], blocks: Block[], exercises: Exercise[], plan: Phase[], now: string, limit = 16): Week[] {
   const done = ws.filter((w) => w.status === 'done' && w.date <= now && working(w).length);
@@ -23,7 +23,7 @@ export function weekly(ws: Workout[], blocks: Block[], exercises: Exercise[], pl
     for (const i of list.flatMap(working)) split[styleOf(i)] += doneSets(i);
     const phase = inPhase(plan, addDays(from, 3)) ?? inPhase(plan, from) ?? inPhase(plan, addDays(from, 6)), b = blocks.find((x) => x.id === phase?.id);
     const target = b ? (b.days.reduce((n, d) => n + (d.rest ? 0 : volume(d.items, exercises).sets), 0) * 7) / Math.max(1, b.days.length) : null;
-    out.push({ from, split, trainings: list.length, planId: b?.id ?? null, planName: b?.name ?? '', target });
+    out.push({ from, split, trainings: list.length, sparrings: ws.filter((w) => w.kind === 'sparring' && w.status === 'done' && w.date >= from && w.date <= now && w.date < addDays(from, 7)).length, planId: b?.id ?? null, planName: b?.name ?? '', target });
   }
   return out;
 }

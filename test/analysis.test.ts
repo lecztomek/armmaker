@@ -13,9 +13,10 @@ test('sets go to main muscles in full and to secondary by half, scaled to a week
   const v = volume(block.days[0].items, exercises); // 4 pronation + 3 engin + 3 hammer + 4 facepull
   assert.equal(v.sets, 14);
   assert.deepEqual(v.muscles.Pronatory, { strength: 4, mass: 3, endurance: 0 });
-  assert.deepEqual(v.muscles['Ramienno-promieniowy'], { strength: 4.7, mass: 1.5, endurance: 0 }, 'third exercise counts 90%');
+  assert.deepEqual(v.muscles['Ramienno-promieniowy'], { strength: 5, mass: 1.5, endurance: 0 });
   const w = analyse(block, exercises).weeks.Pronatory;
-  assert.equal(w.sets, 16); // 4 + 3 + 4 + 2.7 in 6 days
+  assert.equal(w.sets, 16.3); // 4 + 3 + 4 + 3 in 6 days
+  assert.deepEqual((['strength', 'both', 'mass'] as const).map((aim) => analyse({ ...block, aim }, exercises).weeks.Pronatory.level), ['high', 'ok', 'ok'], 'the range follows the aim');
   assert.equal(w.priority, true);
   assert.equal(analyse(block, exercises).weeks.Triceps.level, 'none');
 });
@@ -52,10 +53,10 @@ test('muscles in a shared plan', async () => {
   for (const e of got.exercises) assert.deepEqual(musclesOf(e).main.sort(), musclesOf(exercises.find((x) => x.name === e.name)!).main.sort());
 });
 
-test('order, optional and rehab change the weight; a late priority lift is pointed out', () => {
+test('optional and rehab change the weight, the order does not; a late priority lift is pointed out', () => {
   const [a, b, c, d] = block.days[0].items;
-  assert.deepEqual(weights([a, b, c, d, a, b]), [1, 1, 0.9, 0.8, 0.7, 0.7]);
-  assert.deepEqual(weights([{ ...a, role: 'rehab' }, b, { ...c, optional: true }, d]), [0, 1, 0.5, 0.9]);
+  assert.deepEqual(weights([a, b, c, d, a, b]), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(weights([{ ...a, role: 'rehab' }, b, { ...c, optional: true }, d]), [0, 1, 0.5, 1]);
   const late = { ...block, days: [{ ...block.days[0], items: [a, b, { ...c, key: true }] }] };
   assert.ok(analyse(late, exercises).notes.some((n) => /priorytetowe „Hammer na kracie siedząc” jest dopiero 3\./.test(n.text)));
   const first = { ...late, days: [{ ...late.days[0], items: [{ ...c, key: true }, a, b] }] };

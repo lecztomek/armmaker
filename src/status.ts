@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
-import { roleOf } from './analysis.ts';
+import { roleOf, styleOf } from './analysis.ts';
 import { TEST_ERROR } from './forecast.ts';
 import { blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
 
@@ -11,7 +11,7 @@ export interface Status { verdict: Verdict; lifts: LiftStatus[]; notes: string[]
 
 const WINDOW = 56;
 /** Changes smaller than this are noise: one repetition more or less, a worse day. */
-const UP = 0.01, DOWN = -0.03;
+export const UP = 0.01, DOWN = -0.03;
 
 interface Mark { score: number; label: string }
 /** One number per session, so that more repetitions at the same weight also count as progress. */
@@ -83,9 +83,15 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     missed = days >= 12 && real < plan * 0.75;
     if (missed) notes.push(`W ostatnich ${days} dniach: ${real} z około ${plan} zaplanowanych treningów. ${flat + down > up ? 'To może być główny powód.' : 'Regularność da najwięcej.'}`);
   }
-  if (down >= 2 && !missed && gap < 10) notes.push('Kilka ćwiczeń spada naraz, a trenujesz regularnie: to wygląda na zmęczenie. Rozważ lżejszy tydzień, np. połowę serii.');
+  const month = done.filter((w) => daysBetween(w.date, now) < 28), fights = month.filter((w) => w.kind === 'sparring').length;
+  if (down >= 2 && !missed && gap < 10) notes.push(`Kilka ćwiczeń spada naraz, a trenujesz regularnie: to wygląda na zmęczenie${fights >= 2 ? ` (w ostatnie 4 tygodnie: ${plural(fights, 'sparing', 'sparingi', 'sparingów')})` : ''}. Rozważ lżejszy tydzień, np. połowę serii.`);
   const pain = lifts.filter((l) => done.flatMap((w) => w.items).filter((i) => i.exerciseId === l.key.split('|')[0] && !i.skipped).at(-1)?.effort === 'pain').map((l) => l.name);
   if (pain.length) notes.push(`Ostatnio ból lub utrata pozycji: ${[...new Set(pain)].join(', ')}. Nie dokładaj, najpierw oceń przyczynę.`);
+  // How a set ended matters for size, much less for strength (see Why.tsx).
+  const lazy = new Map<string, boolean[]>();
+  for (const i of month.flatMap((w) => w.items)) if (!i.skipped && i.effort && i.protocol.type !== 'test' && styleOf(i) === 'mass') lazy.set(i.name, [...(lazy.get(i.name) ?? []), i.effort === 'easy']);
+  const easy = [...lazy].filter(([, v]) => v.length >= 2 && v.filter(Boolean).length * 2 > v.length).map(([k]) => k);
+  if (easy.length) notes.push(`Serie na masę kończysz z dużym zapasem: ${easy.join(', ')}. Masa rośnie lepiej blisko upadku.`);
   const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);
   if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń.`);
   const fading = lifts.filter((l) => l.role === 'maintain' && l.trend === 'down');

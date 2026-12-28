@@ -4,7 +4,8 @@ import { testAdvice } from './advice.ts';
 import { useGoals } from './Goals.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
-import { addDays, fmt, fmtDate, newestFirst, runText, summary } from './logic.ts';
+import { addDays, fmt, fmtDate, newestFirst, plural, runText, summary } from './logic.ts';
+import { weekReview } from './review.ts';
 import { StatusLine } from './StatusCard.tsx';
 import { dropWorkout, ItemList, nextUp, PastSheet } from './Training.tsx';
 import { go, Head, Header } from './ui.tsx';
@@ -24,6 +25,7 @@ export function Dashboard() {
   const weekday = new Date(`${now}T12:00:00Z`).getUTCDay(), monday = addDays(now, -((weekday + 6) % 7));
   const week = weekly(s.workouts, s.blocks, s.exercises, plan, now).at(-1), sets = week && week.from === monday ? total(week.split) : 0;
   const trained = done.filter((w) => w.date >= monday && w.date <= now && (w.kind === 'training' || w.kind === 'free')).length;
+  const fights = done.filter((w) => w.date >= monday && w.date <= now && w.kind === 'sparring').length, review = weekReview(s.workouts, s.blocks, s.exercises, plan, now);
   const current = plan.find((p) => p.id === block?.id), focus = (d: string) => Number(current?.focus(d) === 'progress');
   const maxes = series.filter((x) => x.kind === 'max').sort((a, b) => focus(b.direction) - focus(a.direction) || b.points.at(-1)!.date.localeCompare(a.points.at(-1)!.date)).slice(0, 3);
   return (
@@ -59,6 +61,7 @@ export function Dashboard() {
         })}</div>
         <div className="lines">
           <div><span>Treningi</span><b>{trained}</b></div>
+          {fights > 0 && <div><span>Sparingi</span><b>{fights}</b></div>}
           <div><span>Serie{week?.target ? ' z planu' : ''}</span><b>{sets}{week?.target ? ` z ${Math.round(week.target)}` : ''}</b></div>
           {sets > 0 && (['strength', 'mass', 'endurance'] as Style[]).filter((k) => week!.split[k]).map((k) => <div key={k}><span className="sub">w tym {STYLE_NAME[k]}</span><span>{week!.split[k]}</span></div>)}
         </div>
@@ -86,8 +89,22 @@ export function Dashboard() {
         ))}</div> : <p className="muted">Dopisz maksy, a podpowiem ciężary w treningu.</p>}
       </section>
 
+      {review && (
+        <section className="card review">
+          <Head title="Podsumowanie tygodnia" note={`${fmtDate(review.from).slice(0, 5)} – ${fmtDate(review.to)}`} />
+          <p className="lead">{review.planned ? `${review.trainings} z ${plural(review.planned, 'treningu', 'treningów', 'treningów')}` : plural(review.trainings, 'trening', 'treningi', 'treningów')}, {review.target ? `${review.sets} z ${review.target} serii` : plural(review.sets, 'seria', 'serie', 'serii')}{review.sparrings > 0 && `, ${plural(review.sparrings, 'sparing', 'sparingi', 'sparingów')}`}</p>
+          <div className="lines">
+            {review.records.length > 0 && <div><span>Nowy maks<small>{review.records.join(', ')}</small></span></div>}
+            {review.up.length > 0 && <div className="up"><span>Urosło<small>{review.up.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>{review.up.length}</b></div>}
+            {review.flat.length > 0 && <div><span>Bez zmian<small>{review.flat.join(', ')}</small></span><b>{review.flat.length}</b></div>}
+            {review.down.length > 0 && <div className="down"><span>Słabiej<small>{review.down.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>{review.down.length}</b></div>}
+            {review.pain.length > 0 && <div className="down"><span>Ból<small>{review.pain.join(', ')}</small></span><b>{review.pain.length}</b></div>}
+          </div>
+        </section>
+      )}
+
       {last && (
-        <section className="card lastone">
+        <section className={`card lastone ${review ? '' : 'alone'}`}>
           <Head title={`Ostatnio: ${last.title}`} note={fmtDate(last.date)} to={`trening/${last.id}`} />
           <div className="lines">{last.items.filter((i) => !i.skipped).map((i) => <div key={i.id}><span>{i.name}</span><span className="muted">{summary(i)}</span></div>)}</div>
         </section>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { STYLE_NAME, total, type Split, type Style } from './analysis.ts';
 import { allSeries, phases, type Phase, type Series } from './forecast.ts';
 import { drift, lifts, planResults, weekly, type PlanResult, type Reality } from './insight.ts';
@@ -40,7 +40,7 @@ export function WeekChart() {
       <figure className="chart" ref={box}>
         <div className="readout" aria-live="polite">
           <span>{fmtDate(w.from)} – {fmtDate(addDays(w.from, 6))}{at === weeks.length - 1 && ' · trwa'}{w.planName && ` · ${w.planName}`}</span>
-          <div><span><b>{plural(total(w.split), 'seria', 'serie', 'serii')}</b>{w.target != null && ` z ${Math.round(w.target)} w planie`}</span><span>{STYLES.filter((k) => w.split[k]).map((k) => `${STYLE_NAME[k]} ${w.split[k]}`).join(' · ')}</span></div>
+          <div><span><b>{plural(total(w.split), 'seria', 'serie', 'serii')}</b>{w.target != null && ` z ${Math.round(w.target)} w planie`}</span><span>{STYLES.filter((k) => w.split[k]).map((k) => `${STYLE_NAME[k]} ${w.split[k]}`).join(' · ')}{w.sparrings > 0 && ` · ${plural(w.sparrings, 'sparing', 'sparingi', 'sparingów')}`}</span></div>
         </div>
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Serie na siłę, masę i wytrzymałość w kolejnych tygodniach. Dane w tabeli poniżej.">
           {groups.map((g) => g.id && <g key={g.a}><line x1={x(g.a)} x2={x(g.a)} y1={8} y2={H - B} className="grid" /><svg x={x(g.a)} y="0" width={(g.z - g.a + 1) * step - 4} height={T}><text x="4" y="16" className="phase-name">{g.name}</text></svg></g>)}
@@ -52,15 +52,16 @@ export function WeekChart() {
                 <rect x={x(i)} y={T} width={step} height={H - T - B} fill="transparent" />
                 {STYLES.map((q) => { if (!k.split[q]) return null; const a = y(sum + k.split[q]), z = y(sum); sum += k.split[q]; return <rect key={q} x={x(i) + (step - bw) / 2} y={a} width={bw} height={Math.max(1, z - a - 1.5)} rx="2" className={q} />; })}
                 {k.target != null && <line x1={x(i) + 1} x2={x(i) + step - 1} y1={y(k.target)} y2={y(k.target)} className="target" />}
+                {k.sparrings > 0 && <text x={x(i) + step / 2} y={y(sum) - 6} textAnchor="middle">{k.sparrings > 1 ? k.sparrings : ''}S</text>}
                 {(i === 0 || k.from.slice(5, 7) !== weeks[i - 1].from.slice(5, 7)) && <text x={x(i) + step / 2} y={H - 6} textAnchor="middle">{MONTHS[Number(k.from.slice(5, 7)) - 1]}</text>}
               </g>
             );
           })}
         </svg>
-        <figcaption className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]}</span>)}<span><i className="key target" />tyle zakłada plan</span></figcaption>
+        <figcaption className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]}</span>)}<span><i className="key target" />tyle zakłada plan</span>{weeks.some((k) => k.sparrings > 0) && <span>S = sparing</span>}</figcaption>
       </figure>
-      <details><summary>Tabela tygodni</summary><table className="data"><thead><tr><th>Od</th><th>Siła</th><th>Masa</th><th>Wytrz.</th><th>Plan</th></tr></thead>
-        <tbody>{[...weeks].reverse().map((k) => <tr key={k.from}><td>{fmtDate(k.from)}</td>{STYLES.map((q) => <td key={q}>{k.split[q]}</td>)}<td>{k.target == null ? '–' : Math.round(k.target)}</td></tr>)}</tbody></table></details>
+      <details><summary>Tabela tygodni</summary><table className="data"><thead><tr><th>Od</th><th>Siła</th><th>Masa</th><th>Wytrz.</th><th>Plan</th><th>Sparingi</th></tr></thead>
+        <tbody>{[...weeks].reverse().map((k) => <tr key={k.from}><td>{fmtDate(k.from)}</td>{STYLES.map((q) => <td key={q}>{k.split[q]}</td>)}<td>{k.target == null ? '–' : Math.round(k.target)}</td><td>{k.sparrings || '–'}</td></tr>)}</tbody></table></details>
     </section>
   );
 }
@@ -111,7 +112,7 @@ function PlanAxis({ plan, from, now, x }: { plan: Phase[]; from: string; now: st
 }
 
 /** How far the training is from the plan's definition. */
-export function RealityCard({ r, title }: { r: Reality; title: string }) {
+export function RealityCard({ r, title, children }: { r: Reality; title: string; children?: ReactNode }) {
   const top = Math.max(...r.muscles.map((m) => Math.max(m.done, m.planned)), 1);
   const share = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   const Meter = ({ label, a, b }: { label: string; a: number; b: number }) => <div className="meter"><span>{label}</span><b>{a} / {b}</b><div className="track"><i style={{ width: `${Math.min(100, share(a, b))}%` }} /></div></div>;
@@ -121,6 +122,7 @@ export function RealityCard({ r, title }: { r: Reality; title: string }) {
       <ul>{drift(r).map((t) => <li key={t}>{t}</li>)}</ul>
       <Meter label="Treningi do dziś" a={r.trainings.done} b={r.trainings.planned} />
       <Meter label="Serie w zrobionych treningach" a={r.sets.done} b={r.sets.planned} />
+      {children}
       <h3>Rodzaj pracy</h3>
       <div className="pair"><small>plan</small>{total(r.split.planned) > 0 && <SplitBar split={r.split.planned} />}<small>zrobione</small>{total(r.split.done) > 0 && <SplitBar split={r.split.done} />}</div>
       <StyleLegend />
@@ -138,7 +140,7 @@ export function RealityCard({ r, title }: { r: Reality; title: string }) {
 export function PlanCards({ results }: { results: PlanResult[] }) {
   if (!results.length) return <p className="empty">Ocena planu pojawi się po pierwszych treningach.</p>;
   const top = Math.max(5, ...results.flatMap((r) => r.gains.map((g) => Math.abs(g.pct))));
-  return <div className="planresults">{results.map((r) => (
+  return <div className="column">{results.map((r) => (
     <section key={r.block.id} className="card planres">
       <span className="blockline"><b>{r.block.name}</b><span>{r.block.status === 'active' ? 'trwa' : fmtDate(r.real.to)}</span></span>
       <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${signed(r.gain)} w priorytetach`}</b><small>{r.text}</small></span></div>

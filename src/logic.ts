@@ -1,3 +1,5 @@
+import { allSeries } from './forecast.ts';
+import { estimateMax, lifts } from './insight.ts';
 import type { Effort, Block, Day, Exercise, Hand, PerHand, PlanItem, Progression, ProgressionKind, Protocol, ProtocolType, SetLog, WarmupStep, Workout, WorkoutItem } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -137,11 +139,17 @@ export function makeItem(plan: PlanItem, ex: Exercise): WorkoutItem {
   };
 }
 /** Weights from the last comparable session; items already started are left alone. */
-export interface MaxRef { date: string; kg: PerHand }
-/** The last tested max of this very exercise. Another handle or pulley means other kilograms, so nothing carries over from other exercises or, where it matters, places. */
+/** `kg` is what the max is worth on that day, `tested` the last test on `date`. */
+export interface MaxRef { date: string; kg: PerHand; tested: PerHand; est: boolean }
+/** The last tested max of this very exercise, moved by what its own working sets gained or lost since (the same number as on the card of the max). Another handle or pulley means other kilograms, so nothing carries over from other exercises or, where it matters, places. */
 export function maxFor(ws: Workout[], ex: Exercise | undefined, exercises: Exercise[], location: string, date: string): MaxRef | null {
   const g = ex && maxHistory(ws.filter((w) => w.date <= date), exercises).find((x) => x.exerciseId === ex.id && (!ex.perLocation || x.location === location));
-  return g ? { date: g.entries[0].date, kg: g.entries[0].kg } : null;
+  if (!ex || !g) return null;
+  const { date: on, kg: tested } = g.entries[0], own = ws.filter((w) => w.date <= date).flatMap((w) => { const items = w.items.filter((i) => i.exerciseId === ex.id); return items.length ? [{ ...w, items }] : []; });
+  const line = allSeries(own, exercises).find((x) => x.kind === 'max' && x.key.endsWith(`|${ex.perLocation ? location : ''}`)), work = lifts(own, exercises);
+  let est = false;
+  const kg = Object.fromEntries(Object.entries(tested).map(([h, v]) => { const e = line && v ? estimateMax(line, h as Hand, work, date) : null; if (e?.same) est = true; return [h, e?.same ? Math.round(e.y * 10) / 10 : v]; })) as PerHand;
+  return { date: on, kg, tested, est };
 }
 export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
 /** Starting weights set in the plan, in steps the equipment allows. */
@@ -173,11 +181,11 @@ export function firstWeight(all: Workout[], w: Workout, item: WorkoutItem, exerc
   if (set) return { kg: set, pct, from: item.start?.pct ? 'maksa' : '' };
   if (findPrevious(all, w, item, ex.perLocation).same) return null;
   const count = (kg: PerHand, from: string): FirstWeight | null => {
-    const v = startKg({ ...item, start: { pct } }, ex, { date: w.date, kg });
+    const v = startKg({ ...item, start: { pct } }, ex, { date: w.date, kg, tested: kg, est: true });
     return v && { kg: v, pct, from };
   };
   const max = maxFor(all, ex, exercises, w.location, w.date);
-  if (max) return count(max.kg, 'maksa');
+  if (max) return count(max.kg, max.est ? 'maksa szacowanego na dziś' : 'maksa');
   // Other sets of this exercise. A hold of about 10 s is taken as 75% of the max.
   const others = all.filter((x) => x.id !== w.id && x.status === 'done' && newestFirst(w, x) < 0 && (!ex.perLocation || x.location === w.location)).sort(newestFirst)
     .flatMap((x) => x.items.filter((i) => i.exerciseId === ex.id && ['reps', 'max', 'iso'].includes(i.protocol.type) && hasResult(i)));
@@ -514,6 +522,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
       return effort === 'hard' ? say(kg, 'komplet, ale ledwo') : say(kg + addKg(kg, g, ex) * (effort === 'easy' ? 2 : 1), effort === 'easy' ? 'duży zapas' : 'zapas 1–2');
     }
     if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need }];
-    return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need }];
+    const short = !ok && low < target ? { why: `ostatnio ${last.join('/')}, a cel to ${target} w każdej serii` } : {};
+    return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need, ...short }];
   });
 }

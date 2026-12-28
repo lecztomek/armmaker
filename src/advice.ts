@@ -76,8 +76,8 @@ export function testAdvice(ws: Workout[], block: Block | undefined, exercises: E
 
   const advise = (exercise: Exercise): TestAdvice => {
     const last = tested.get(exercise.id), priority = priorityDirs.has(exercise.direction);
-    const lastWork = ws.filter((w) => w.status === 'done' && w.kind !== 'test' && w.date <= now && w.items.some((i) =>
-      !i.skipped && i.sets.some((s) => s.done) && exercises.find((e) => e.id === i.exerciseId)?.direction === exercise.direction)).sort(newestFirst)[0];
+    const lastWork = ws.filter((w) => w.status === 'done' && w.kind !== 'test' && w.date <= now && (w.kind === 'sparring' || w.items.some((i) =>
+      !i.skipped && i.sets.some((s) => s.done) && exercises.find((e) => e.id === i.exerciseId)?.direction === exercise.direction))).sort(newestFirst)[0]; // a sparring tires every direction
     const rested = max(now, ...(lastWork ? [addDays(lastWork.date, DAYS_FRESH)] : []), ...(recovery ? [addDays(recovery, 1)] : []));
     const make = (level: TestAdvice['level'], reason: string, from = rested): TestAdvice => ({ exercise, priority, level, reason, from, last });
     if (!last) return make('due', 'Priorytet planu bez żadnego maksa: potrzebny punkt startowy');
