@@ -1,12 +1,12 @@
 import { setMarks } from './review.ts';
 import { SetBar, SetLegend } from './SetBar.tsx';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { Hand, Workout, WorkoutItem } from './types.ts';
 import { DirIcon } from './Dir.tsx';
-import { effortText, fmt, fmtDate, handsOf, handSummary, newestFirst, plural, protocolLabel, summary, topValue, variantKey, warmText } from './logic.ts';
+import { effortText, fmt, fmtDate, handsOf, handSummary, newestFirst, nextTime, plural, protocolLabel, summary, topValue, variantKey, warmText } from './logic.ts';
 import { PastSheet } from './Training.tsx';
 import { useStore } from './store.ts';
-import { Chips, go, Header, useWide } from './ui.tsx';
+import { Chips, go, Header, NextTime, useWide } from './ui.tsx';
 
 const MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
 const DAY = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
@@ -28,7 +28,7 @@ function changes(done: Workout[], perPlace: (id: string) => boolean): Map<Workou
 
 /** Everything done, as one table: a line per training and a row per exercise. */
 export function History() {
-  const { workouts, exercises } = useStore();
+  const { workouts, exercises, blocks } = useStore();
   const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), wide = useWide(), span = wide ? 6 : 3;
   const done = useMemo(() => workouts.filter((w) => w.status === 'done').sort(newestFirst), [workouts]);
   const isKind = (w: Workout, k: Kind) => k === 'all' || w.kind === k || (k === 'training' && w.kind === 'free');
@@ -72,14 +72,15 @@ export function History() {
                   </button></td></tr>
                   {w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
                   {items.map((i) => {
-                    const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = effortText(i);
+                    const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = effortText(i), next = nextTime(workouts, w, i, exercises, blocks);
                     return (
-                      <tr key={i.id} className={none ? 'skipped' : ''}>
+                      <Fragment key={i.id}><tr className={`${none ? 'skipped' : ''} ${next.length ? 'hasnext' : ''}`}>
                         <td><span className="named"><DirIcon small d={dirOf(i.exerciseId)} /><span>{i.name}{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}<SetBar marks={none && i.optional ? [] : setMarks(i)} /></span></span></td>
                         {wide && <td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>}
                         {none || i.twoHanded || i.protocol.type === 'free' ? <td colSpan={2}>{none ? 'pominięte' : i.protocol.type === 'free' ? summary(i) : cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}
                         {wide && <><td className="warmline">{warm}</td><td>{feel}</td></>}
                       </tr>
+                      {next.length > 0 && <tr className="nexttime"><td colSpan={span}><NextTime lines={next} /></td></tr>}</Fragment>
                     );
                   })}
                 </tbody>

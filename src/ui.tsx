@@ -1,3 +1,4 @@
+import type { NextLine } from './logic.ts';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { fmt, parseNum } from './logic.ts';
 
@@ -124,3 +125,6 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </div>
   );
 }
+
+/** What the next session of an exercise will offer. */
+export const NextTime = ({ lines }: { lines: NextLine[] }) => <p className="next"><span>Następnym razem</span>{lines.map((x) => <em key={x.text} className={x.up ? 'up' : ''}>{x.up && '▲ '}{x.text}</em>)}</p>;

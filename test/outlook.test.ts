@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { switchMethod } from '../src/analysis.ts';
-import { effortText, handSummary, isRated, makeItem, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, rateHand, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
+import { effortText, handSummary, isRated, makeItem, nextTime, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, rateHand, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, presets, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
@@ -245,4 +245,16 @@ test('a hold failed by the timer repeats the same step', () => {
   assert.match(handSummary(hold.it, 'L'), /14\/✗/);
   assert.equal(run('time').s[1].to, 14);
   assert.deepEqual(run('feel').s[1].to, 40, 'one failed set of two does not lower the weight');
+});
+
+test('history tells what comes next, only for the newest result', () => {
+  const two = { ...ex, twoHanded: false }, plan = pickPreset(item('a'), 'careful', two);
+  const at = (id: string, date: string, L: number): Workout => ({ ...maxWorkout(two, date, 'Dom', { P: 1 }), id, kind: 'training', items: [{ ...makeItem(plan, two), sets: [5, 5, 5].map((n) => ({ done: true, w: { P: 40, L: 40 }, r: { P: n, L } })), effort: 'ok' }] });
+  const ws = [at('1', '2026-12-01', 5), at('2', '2026-12-08', 4)], say = (w: Workout, b: Block[] = []) => nextTime(ws, w, w.items[0], [two], b);
+  assert.deepEqual(say(ws[0]), []);
+  assert.deepEqual(say(ws[1]).map((x) => x.up), [true, false]);
+  assert.match(say(ws[1])[0].text, /^P 40 → 41 kg$/);
+  assert.match(say(ws[1])[1].text, /^L zostaje 40 kg \(ostatnio 4\/4\/4/);
+  const off = { ...block, id: ws[1].blockId ?? 'b', days: [day('1', [{ ...plan, progression: { ...plan.progression!, on: false } }])] } as Block;
+  assert.deepEqual(say({ ...ws[1], blockId: off.id }, [off]), [{ up: false, text: 'to samo, bez progresji w planie' }]);
 });

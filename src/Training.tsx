@@ -4,12 +4,12 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, effortText, isRated, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
+  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
-import { Chips, Field, go, Header, Sheet, Stepper } from './ui.tsx';
+import { Chips, Field, go, Header, Sheet, Stepper, NextTime } from './ui.tsx';
 import { HoldTimer, type HoldSide, RestBar, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
@@ -393,6 +393,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
+  const next = w.status === 'done' ? nextTime(s.workouts, w, item, s.exercises, s.blocks) : [];
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
   return (
     <section ref={card} className={`card item ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
@@ -405,6 +406,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
         </span>
         <span className="state">{item.skipped ? '–' : complete ? '✓' : test ? '' : `${done}/${item.sets.length}`}</span>
       </button>
+      {next.length > 0 && <NextTime lines={next} />}
       {rate && (open || !isRated(item)) && (
         <div className="effort"><span>Jak poszło?</span>
           {(item.efforts ? hands : [null]).map((h) => <div key={h ?? ''} className="felt">{h && <b>{handName(h)}</b>}<div className="chips" role="group" aria-label={`Jak poszło${h ? `, ${handName(h)}` : ''}`}>{EFFORT.map(([k, text]) => { const on = (h ? item.efforts?.[h] : item.effort) === k; return <button type="button" key={k} aria-pressed={on} onClick={() => onChange((i) => (h ? rateHand(i, h, on ? undefined : k) : { ...i, effort: on ? undefined : k }))}>{text}</button>; })}</div></div>)}

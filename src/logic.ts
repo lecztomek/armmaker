@@ -605,3 +605,21 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, ex?: Exe
     return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need, ...short }];
   });
 }
+
+export interface NextLine { up: boolean; text: string }
+/** What the next session of an exercise will offer, in words. Only for its newest result: the older ones are already answered. */
+export function nextTime(ws: Workout[], w: Workout, i: WorkoutItem, exercises: Exercise[], blocks: Block[]): NextLine[] {
+  const ex = exercises.find((e) => e.id === i.exerciseId), key = variantKey(i);
+  if (w.status !== 'done' || i.protocol.type === 'test' || i.protocol.type === 'free' || !hasResult(i)) return [];
+  const newer = ws.some((x) => x.id !== w.id && x.status === 'done' && newestFirst(x, w) < 0 && (!ex?.perLocation || x.location === w.location) && x.items.some((y) => variantKey(y) === key && hasResult(y)));
+  if (newer) return [];
+  // The plan may have a different progression by now, and the next session goes by the plan.
+  const plan = blocks.find((b) => b.id === w.blockId)?.days.flatMap((d) => d.items).find((x) => variantKey(x) === key), item: WorkoutItem = plan && ex ? makeItem(plan, ex) : i;
+  if (!progressionLabel(item, ex)) return [{ up: false, text: 'to samo, bez progresji w planie' }];
+  const lines = suggest(ws, { ...w, id: '', date: '9999-12-31' }, item, ex).map((t): NextLine & { hand: Hand } => {
+    const up = t.to !== t.from || !!t.total, why = t.why ?? (t.need > 1 && !up ? `udane sesje: ${t.ok} z ${t.need}` : '');
+    const text = t.total ? `pobij razem ${fmt(t.from)} powt.` : t.to === t.from ? `zostaje ${fmt(t.from)} ${t.unit}` : `${fmt(t.from)} → ${fmt(t.to)} ${t.unit}`;
+    return { hand: t.hand, up: up || (t.sets ?? 0) > (i.protocol.sets ?? 0), text: why ? `${text} (${why})` : text };
+  });
+  return lines.length > 1 && lines.every((x) => x.text === lines[0].text) ? [{ up: lines[0].up, text: lines[0].text }] : lines.map(({ hand, up, text }) => ({ up, text: hand === 'B' ? text : `${hand} ${text}` }));
+}
