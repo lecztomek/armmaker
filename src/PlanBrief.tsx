@@ -10,7 +10,7 @@ const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const HEAD: Record<string, string> = { siłowo: 'głównie siła', 'na masę': 'głównie masa', 'lekko / wytrzymałość': 'głównie wytrzymałość', mieszanie: 'siła i masa razem' };
 
 /** What a plan is about, without reading it: directions, strength or mass, how much and on which days. */
-export function PlanBrief({ block, exercises }: { block: Block; exercises: Exercise[] }) {
+export function PlanBrief({ block, exercises, noScore }: { block: Block; exercises: Exercise[]; noScore?: boolean }) {
   const score = useRating(block)?.score, week = 7 / Math.max(1, block.days.length), focus = chosen(block);
   const days = block.days.map((d) => (d.rest ? [] : d.items)), items = days.flat(), v = volume(items, exercises), sum = total(v.split);
   if (!sum) return <p className="muted">Pusty plan. Dodaj dni i ćwiczenia, a zobaczysz tu, na czym się skupia.</p>;
@@ -34,7 +34,7 @@ export function PlanBrief({ block, exercises }: { block: Block; exercises: Exerc
           <div><span>Treningi w tygodniu</span><b>{one(minutes.length * week)}</b></div>
           <div><span>Serie w tygodniu</span><b>{Math.round(sum * week)}</b></div>
           <div><span>Średni trening</span><b>{Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length)} min</b></div>
-          {score != null && <div><span>Ocena planu</span><b>{fmt(score)} / 10</b></div>}
+          {!noScore && score != null && <div><span>Ocena planu</span><b>{fmt(score)} / 10</b></div>}
         </div>
       </div>
       <div className="briefcol">

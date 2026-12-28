@@ -143,7 +143,8 @@ export function BlockEditor({ id }: { id: string }) {
   return (
     <main className="planner broad">
       <Header title={b.name || 'Plan'} back="plan" />
-      <section className="card"><PlanBrief block={b} exercises={s.exercises} /></section>
+      <RatingCard block={b} />
+      <section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section>
       <div className="overview">
         <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
         <section className="card">
@@ -193,10 +194,7 @@ export function BlockEditor({ id }: { id: string }) {
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
       </div>
-      <div className="overview">
-        <RatingCard block={b} />
-        <Analysis block={b} exercises={s.exercises} />
-      </div>
+      <Analysis block={b} exercises={s.exercises} />
       {adding && (
         <ExercisePicker onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);
