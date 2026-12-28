@@ -3,12 +3,12 @@ import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
-import { Growth, PlanCards, RealityCard, useInsight, WeekChart } from './Insight.tsx';
+import { Growth, PlanCards, RealityCard, TimeCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { go, Header } from './ui.tsx';
 
-const TABS = [['', 'Ocena'], ['wyniki', 'Wyniki'], ['serie', 'Serie']] as const;
+const TABS = [['', 'Ocena'], ['wyniki', 'Wyniki'], ['serie', 'Serie i czas']] as const;
 export function Records({ tab = '' }: { tab?: string }) {
   const { results } = useInsight(), [pick, setPick] = useState('');
   const at = TABS.some(([id]) => id === tab) ? tab : '';
@@ -18,7 +18,7 @@ export function Records({ tab = '' }: { tab?: string }) {
       <div className="chips tabs3" role="group" aria-label="Widok postępu">{TABS.map(([id, text]) => <button type="button" key={id} aria-pressed={at === id} onClick={() => go(`postep/${id}`)}>{text}</button>)}</div>
       {at === '' && <div className="halfs"><StatusCard /><PlanCards results={results} /></div>}
       {at === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
-      {at === 'serie' && <WeekChart />}
+      {at === 'serie' && <><WeekChart /><TimeCard /></>}
     </main>
   );
 }

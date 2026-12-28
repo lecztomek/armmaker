@@ -1,7 +1,7 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { total } from './analysis.ts';
 import type { Phase } from './forecast.ts';
-import { weekly } from './insight.ts';
+import { monday, weekly } from './insight.ts';
 import { addDays, adherence, findPrevious, fmt, handsOf, hasWeight, newestFirst, protocolLabel, summary, topValue, variantKey } from './logic.ts';
 import { DOWN, mark, UP } from './status.ts';
 
@@ -86,3 +86,16 @@ export function lastTraining(w: Workout, ws: Workout[], exercises: Exercise[]): 
       : up + count('flat') > 0 ? ['Weszło tak jak poprzednio', 'flat'] : ['Trening zrobiony', 'flat'];
   return { word, grade, done: a.planned ? a.done : rows.length && w.items.reduce((n, i) => n + (i.skipped ? 0 : i.sets.filter((x) => x.done).length), 0), planned: a.planned, minutes: minutesOf(w), rows };
 }
+
+export interface TimeSpent { total: number; count: number; /** Trainings without a known time. */ unknown: number; week: number; month: number; average: number; /** Minutes for one set, breaks included. */ perSet: number; weeks: { from: string; min: number; count: number }[]; days: { title: string; min: number; count: number }[] }
+/** Time in the gym: all of it, week by week and the usual length of each training. Sparrings are not timed. */
+export function timeSpent(ws: Workout[], now: string, limit = 26): TimeSpent | null {
+  const all = ws.filter((w) => w.status === 'done' && w.kind !== 'sparring' && w.date <= now), timed = all.flatMap((w) => { const min = minutesOf(w); return min == null ? [] : [{ w, min }]; });
+  if (!timed.length) return null;
+  const sum = (l: typeof timed) => l.reduce((n, x) => n + x.min, 0), total = sum(timed), sets = timed.reduce((n, { w }) => n + w.items.reduce((k, i) => k + (i.skipped ? 0 : i.sets.filter((x) => x.done).length), 0), 0);
+  const last = monday(now), first = [monday(timed.map((x) => x.w.date).sort()[0]), addDays(last, -7 * (limit - 1))].sort()[1], weeks: TimeSpent['weeks'] = [];
+  for (let from = first; from <= last; from = addDays(from, 7)) { const l = timed.filter((x) => monday(x.w.date) === from); weeks.push({ from, min: sum(l), count: l.length }); }
+  const titles = [...new Set(timed.map((x) => x.w.title))].map((title) => { const l = timed.filter((x) => x.w.title === title); return { title, min: Math.round(sum(l) / l.length), count: l.length }; });
+  return { total, count: timed.length, unknown: all.length - timed.length, week: weeks.at(-1)!.min, month: sum(timed.filter((x) => x.w.date.slice(0, 7) === now.slice(0, 7))), average: Math.round(total / timed.length), perSet: sets ? total / sets : 0, weeks, days: titles.sort((a, b) => b.count - a.count || b.min - a.min).slice(0, 8) };
+}
+export const hours = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`);

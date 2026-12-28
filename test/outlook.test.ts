@@ -4,6 +4,7 @@ import { switchMethod } from '../src/analysis.ts';
 import { effortText, handSummary, isRated, makeItem, nextTime, maxAnywhere, maxFor, maxWorkout, pickPreset, progressionName, prefill, progressionOf, rateHand, setKind, suggest, usualPct, usualPlan, warmText, warmupW } from '../src/logic.ts';
 import { DEFAULT_METHODS, DEFAULT_PRESETS, presets, setMethods, setPresets } from '../src/methods.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText } from '../src/outlook.ts';
+import { hours, timeSpent } from '../src/review.ts';
 import type { Block, Exercise, PlanItem, Progression, Workout } from '../src/types.ts';
 
 const ex: Exercise = { id: 'curl', name: 'Curl', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step: 0.5 };
@@ -257,4 +258,14 @@ test('history tells what comes next, only for the newest result', () => {
   assert.match(say(ws[1])[1].text, /^L zostaje 40 kg \(ostatnio 4\/4\/4/);
   const off = { ...block, id: ws[1].blockId ?? 'b', days: [day('1', [{ ...plan, progression: { ...plan.progression!, on: false } }])] } as Block;
   assert.deepEqual(say({ ...ws[1], blockId: off.id }, [off]), [{ up: false, text: 'to samo, bez progresji w planie' }]);
+});
+
+test('time of trainings adds up by week, month and training', () => {
+  const at = (date: string, min: number, title: string, more: Partial<Workout> = {}): Workout => ({ ...maxWorkout(ex, date, 'Dom', { B: 1 }), id: date + title, kind: 'training', title, startedAt: 0, finishedAt: min * 60000, ...more, past: more.past });
+  const t = timeSpent([at('2026-11-30', 60, 'A'), at('2026-12-09', 80, 'A'), at('2026-12-10', 50, 'B'), at('2026-12-10', 2, 'Z'), at('2026-12-10', 70, 'P', { past: true }), at('2026-12-10', 90, 'S', { kind: 'sparring' })], '2026-12-11')!;
+  assert.deepEqual([t.total, t.count, t.unknown, t.week, t.month, t.average], [190, 3, 2, 130, 130, 63]);
+  assert.deepEqual(t.weeks.map((w) => [w.from, w.min, w.count]), [['2026-11-30', 60, 1], ['2026-12-07', 130, 2]]);
+  assert.deepEqual(t.days, [{ title: 'A', min: 70, count: 2 }, { title: 'B', min: 50, count: 1 }]);
+  assert.deepEqual([hours(45), hours(60), hours(130)], ['45 min', '1 h', '2 h 10 min']);
+  assert.equal(timeSpent([], '2026-12-11'), null);
 });

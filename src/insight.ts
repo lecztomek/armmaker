@@ -8,7 +8,7 @@ const none = (): Split => ({ strength: 0, mass: 0, endurance: 0 });
 const doneSets = (i: WorkoutItem) => (i.skipped ? 0 : i.sets.filter((s) => s.done).length);
 /** Working sets really done: no tests and no rehab. */
 const working = (w: Workout) => (w.kind === 'test' || w.kind === 'sparring' ? [] : w.items.filter((i) => i.protocol.type !== 'test' && i.role !== 'rehab' && doneSets(i)));
-const monday = (d: string) => addDays(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
+export const monday = (d: string) => addDays(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
 const inPhase = (plan: Phase[], d: string) => plan.find((p) => d >= p.from && d <= p.to);
 
 export interface Week { from: string; split: Split; trainings: number; sparrings: number; planId: string | null; planName: string; /** Sets a week by the plan's definition. */ target: number | null }

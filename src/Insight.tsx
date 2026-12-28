@@ -1,3 +1,4 @@
+import { hours, timeSpent } from './review.ts';
 import { useState, type ReactNode } from 'react';
 import { STYLE_NAME, total, type Split, type Style } from './analysis.ts';
 import { allSeries, phases, type Phase, type Series } from './forecast.ts';
@@ -62,6 +63,37 @@ export function WeekChart() {
       </figure>
       <details><summary>Tabela tygodni</summary><table className="data"><thead><tr><th>Od</th><th>Siła</th><th>Masa</th><th>Wytrz.</th><th>Plan</th><th>Sparingi</th></tr></thead>
         <tbody>{[...weeks].reverse().map((k) => <tr key={k.from}><td>{fmtDate(k.from)}</td>{STYLES.map((q) => <td key={q}>{k.split[q]}</td>)}<td>{k.target == null ? '–' : Math.round(k.target)}</td><td>{k.sparrings || '–'}</td></tr>)}</tbody></table></details>
+    </section>
+  );
+}
+
+/** How much time training takes: the sums, week by week, and how long each training usually is. */
+export function TimeCard() {
+  const { s, now } = useInsight(), t = timeSpent(s.workouts, now), [pick, setPick] = useState<number | null>(null), [box, W] = useWidth(340);
+  if (!t) return null;
+  const H = W > 600 ? 220 : 170, T = 12, B = 22, n = Math.max(t.weeks.length, 6), step = (W - L - R) / n, bw = Math.min(48, step - 4), most = Math.max(60, ...t.weeks.map((w) => w.min)) * 1.05, grid = [30, 60, 120, 240].find((g) => most / g <= 4.5) ?? 480;
+  const y = (v: number) => T + (1 - v / most) * (H - T - B), x = (i: number) => L + i * step, at = pick ?? t.weeks.length - 1, w = t.weeks[at];
+  return (
+    <section className="card">
+      <h2>Czas treningów</h2>
+      <div className="sums">{([['Ten tydzień', hours(t.week)], ['Ten miesiąc', hours(t.month)], ['Razem', hours(t.total)], ['Średni trening', hours(t.average)]] as const).map(([k, v]) => <span key={k}><small>{k}</small><b>{v}</b></span>)}</div>
+      <figure className="chart" ref={box}>
+        <div className="readout" aria-live="polite"><span>{fmtDate(w.from)} – {fmtDate(addDays(w.from, 6))}{at === t.weeks.length - 1 && ' · trwa'}</span><div><span><b>{hours(w.min)}</b> · {plural(w.count, 'trening', 'treningi', 'treningów')}</span></div></div>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Czas treningów w kolejnych tygodniach">
+          {Array.from({ length: Math.floor(most / grid) + 1 }, (_, i) => i * grid).map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 5} y={y(v) + 4} textAnchor="end">{grid < 60 && v % 60 ? `${v}′` : v ? `${v / 60} h` : 0}</text></g>)}
+          {t.weeks.map((k, i) => (
+            <g key={k.from} opacity={pick == null || pick === i ? 1 : 0.45} onClick={() => setPick(pick === i ? null : i)}>
+              <rect x={x(i)} y={T} width={step} height={H - T - B} fill="transparent" />
+              {k.min > 0 && <rect x={x(i) + (step - bw) / 2} y={y(k.min)} width={bw} height={y(0) - y(k.min)} rx="2" className="timebar" />}
+              {(i === 0 || k.from.slice(5, 7) !== t.weeks[i - 1].from.slice(5, 7)) && <text x={x(i) + step / 2} y={H - 6} textAnchor="middle">{MONTHS[Number(k.from.slice(5, 7)) - 1]}</text>}
+            </g>
+          ))}
+        </svg>
+      </figure>
+      <h3>Ile zwykle trwa</h3>
+      <div className="lines">{t.days.map((d) => <div key={d.title}><span>{d.title}<small>{plural(d.count, 'raz', 'razy', 'razy')}</small></span><b>{hours(d.min)}</b></div>)}
+        {t.perSet > 0 && <div><span>Jedna seria<small>razem z przerwą i rozgrzewką</small></span><b>{fmt(Math.round(t.perSet * 10) / 10)} min</b></div>}</div>
+      {t.unknown > 0 && <p className="muted">Bez czasu: {plural(t.unknown, 'trening', 'treningi', 'treningów')} (dopisane później, krótsze niż 5 min albo dłuższe niż 4 h).</p>}
     </section>
   );
 }
