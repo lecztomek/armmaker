@@ -38,7 +38,7 @@ function activate(b: Block) {
   else save('blocks', { ...b, status: 'active', startedAt: b.startedAt ?? today(), finishedAt: null });
 }
 const copyOf = (b: Block, all: Block[]): Block => ({
-  ...b, id: uid(), name: `${b.name} (kopia)`, status: 'planned', pos: 0, startedAt: null, finishedAt: null, length: [], order: Math.max(...all.map((x) => x.order)) + 1,
+  ...b, id: uid(), name: `${b.name} (kopia)`, status: 'planned', pos: 0, startedAt: null, finishedAt: null, lengths: [], order: Math.max(...all.map((x) => x.order)) + 1,
   days: b.days.map((d) => ({ ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) })),
 });
 

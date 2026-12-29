@@ -33,6 +33,11 @@ test('shorter when it does not work although it is done', () => {
   assert.equal(ask(24, { grade: 'stuck', sure: 2 }), null);
   assert.equal(ask(45, { grade: 'stuck' }), null, 'nearly over anyway');
 });
+test('the oldest plans hold a number under length', () => {
+  const old = { ...b, weeks: undefined, length: 24 } as Block;
+  assert.deepEqual(ask(45, {}, old), ['longer', 10]);
+  assert.equal(withLength(old, 10, '2026-02-01').lengths!.length, 1);
+});
 test('over, and quiet after an answer', () => {
   assert.deepEqual(ask(60, { grade: 'stuck' }), ['over', 11]);
   const kept = withLength(b, 8, addDays('2026-01-01', 45));

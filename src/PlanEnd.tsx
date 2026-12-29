@@ -43,4 +43,4 @@ export function LengthCard({ block }: { block: Block }) {
   );
 }
 /** Earlier changes of the length, for the report. */
-export const LengthLog = ({ block }: { block: Block }) => <>{(block.length ?? []).filter((x) => x.from !== x.to).map((x) => <p key={x.date + x.to} className="muted">{fmtDate(x.date)}: {x.to > x.from ? 'wydłużony' : 'skrócony'} z {x.from} do {x.to} tygodni{x.why && `. ${x.why}`}</p>)}</>;
+export const LengthLog = ({ block }: { block: Block }) => <>{(block.lengths ?? []).filter((x) => x.from !== x.to).map((x) => <p key={x.date + x.to} className="muted">{fmtDate(x.date)}: {x.to > x.from ? 'wydłużony' : 'skrócony'} z {x.from} do {x.to} tygodni{x.why && `. ${x.why}`}</p>)}</>;

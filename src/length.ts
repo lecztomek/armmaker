@@ -16,7 +16,7 @@ export function planSpan(ws: Workout[], b: Block, now: string): Span | null {
 export interface Proposal { kind: 'longer' | 'shorter' | 'over'; weeks: number; why: string }
 /** Shorter when the plan does not work although it is being done, longer when it still gives a lot near its end. The user decides. */
 export function proposal(b: Block, span: Span, r: PlanResult | undefined, now: string): Proposal | null {
-  const asked = b.length?.at(-1);
+  const asked = b.lengths?.at(-1);
   if (b.status !== 'active' || (asked && daysBetween(asked.date, now) < ASK_AGAIN)) return null;
   const { week, weeks, left } = span, growing = r?.grade === 'good' && r.sure === 3 && r.fresh != null && r.fresh > GROWING, more = Math.min(MOST_WEEKS, Math.max(weeks, left < 0 ? week : 0) + MORE);
   if (left <= SOON && growing && more > weeks) return { kind: 'longer', weeks: more, why: 'Idzie bardzo dobrze i wyniki dalej rosną, szkoda przerywać.' };
@@ -27,5 +27,5 @@ export function proposal(b: Block, span: Span, r: PlanResult | undefined, now: s
   return null;
 }
 /** A new length with its reason; the same number means the proposal was turned down. */
-export const withLength = (b: Block, weeks: number, now: string, why = ''): Block => ({ ...b, weeks, length: [...(b.length ?? []), { date: now, from: weeksOf(b), to: weeks, why }] });
+export const withLength = (b: Block, weeks: number, now: string, why = ''): Block => ({ ...b, weeks, lengths: [...(b.lengths ?? []), { date: now, from: weeksOf(b), to: weeks, why }] });
 export const weeksText = (n: number) => plural(n, 'tydzień', 'tygodnie', 'tygodni');

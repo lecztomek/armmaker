@@ -10,6 +10,18 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>ArmMaker</title>
+  <script>
+    // A page from an old copy asks for files that no longer exist: fetch the current one instead of staying blank.
+    addEventListener('error', function (e) {
+      var t = e.target, src = t && (t.src || t.href) || '';
+      if (src.indexOf('/assets/') < 0) return;
+      var last = Number(sessionStorage.getItem('armmaker-retry') || 0);
+      if (Date.now() - last < 20000) { document.getElementById('root').innerHTML = '<main class="empty" style="padding:24px;font:16px sans-serif">Nie udało się wczytać strony. Sprawdź internet i <a href="./">spróbuj ponownie</a>.</main>'; return; }
+      sessionStorage.setItem('armmaker-retry', String(Date.now()));
+      var q = new URLSearchParams(location.search); q.set('fresh', String(Date.now()));
+      location.replace(location.pathname + '?' + q.toString().replace('demo=', 'demo') + location.hash);
+    }, true);
+  </script>
 </head>
 <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

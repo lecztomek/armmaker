@@ -8,13 +8,17 @@ async function cachePage(cache, res) {
   const missing = [];
   for (const a of assets) if (!(await cache.match(a))) missing.push(a);
   await cache.addAll(missing);
-  const keep = new Set(['./', ...assets].map((a) => new URL(a, self.registration.scope).href));
+  // The version before stays too: a page opened from an older copy still finds its files.
+  const now = assets.map((a) => new URL(a, self.registration.scope).href), seen = await cache.match('./versions'), last = seen ? await seen.json() : [];
+  const same = last[0] && now.every((a) => last[0].includes(a)), versions = same ? last : [now, ...last].slice(0, 3);
+  await cache.put('./versions', new Response(JSON.stringify(versions)));
+  const keep = new Set([...['./', './versions'].map((a) => new URL(a, self.registration.scope).href), ...versions.flat()]);
   for (const req of await cache.keys()) if (!keep.has(req.url)) await cache.delete(req);
 }
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(async (c) => cachePage(c, await fetch('./', { cache: 'no-store' }))));
+  e.waitUntil(caches.open(CACHE).then(async (c) => cachePage(c, await fetch(`./?fresh=${Date.now()}`, { cache: 'no-store' }))));
 });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -24,7 +28,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       try {
-        const res = await fetch(e.request, { signal: AbortSignal.timeout(5000) });
+        // GitHub Pages lets browsers and its own servers keep a page for 10 minutes; an old page asks for files that are gone.
+        const res = await fetch(`./?fresh=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
         if (res.ok) e.waitUntil(cachePage(cache, res.clone()).catch(() => {}));
         return res;
       } catch {
