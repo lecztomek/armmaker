@@ -15,21 +15,28 @@ type Kind = 'all' | 'training' | 'test' | 'sparring';
 const setsOf = (w: Workout) => w.items.reduce((n, i) => n + (i.skipped ? 0 : i.sets.filter((x) => x.done).length), 0);
 
 /** Change of the top weight against the previous time the same sets were done (in the same place, if it matters). */
-function changes(done: Workout[], perPlace: (id: string) => boolean): Map<WorkoutItem, Partial<Record<Hand, number>>> {
-  const last = new Map<string, number>(), out = new Map<WorkoutItem, Partial<Record<Hand, number>>>();
+interface Diff { d: number; was: number; date: string }
+function changes(done: Workout[], perPlace: (id: string) => boolean): Map<WorkoutItem, Partial<Record<Hand, Diff>>> {
+  const last = new Map<string, { v: number; date: string }>(), out = new Map<WorkoutItem, Partial<Record<Hand, Diff>>>();
   for (const w of [...done].reverse()) for (const i of w.items) for (const h of handsOf(i.twoHanded)) {
     const v = i.skipped ? null : topValue(i, h), key = `${variantKey(i)}|${perPlace(i.exerciseId) ? w.location : ''}|${h}`, was = last.get(key);
     if (v == null) continue;
-    if (was != null && was !== v) out.set(i, { ...out.get(i), [h]: v - was });
-    last.set(key, v);
+    if (was) out.set(i, { ...out.get(i), [h]: { d: v - was.v, was: was.v, date: was.date } });
+    last.set(key, { v, date: w.date });
   }
   return out;
 }
 
+const arrow = (d: number) => (d > 0 ? '▲' : d < 0 ? '▼' : '=');
+/** A tested max: the result, how much it moved since the previous test and what it was then. */
+function Tested({ v, x }: { v: number | null; x?: Diff }) {
+  if (v == null) return <>–</>;
+  return <span className="tested"><b>{fmt(v)}<small> kg</small></b>{x ? <><em className={x.d > 0 ? 'up' : x.d < 0 ? 'down' : 'same'}>{x.d ? `${arrow(x.d)} ${x.d > 0 ? '+' : '−'}${fmt(Math.abs(x.d))} kg` : 'bez zmian'}</em><small>było {fmt(x.was)}</small></> : <em className="same">pierwszy<span className="desk"> test</span></em>}</span>;
+}
 /** Everything done, a table per training with a row per exercise. */
 export function History() {
   const { workouts, exercises, blocks } = useStore();
-  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), [open, setOpen] = useState<string | null | undefined>(undefined), wide = useWide(), span = wide ? 6 : 3;
+  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), [open, setOpen] = useState<string | null | undefined>(undefined), wide = useWide();
   const done = useMemo(() => workouts.filter((w) => w.status === 'done').sort(newestFirst), [workouts]);
   const isKind = (w: Workout, k: Kind) => k === 'all' || w.kind === k || (k === 'training' && w.kind === 'free');
   // Trainings first; tests and sparrings on demand.
@@ -40,7 +47,13 @@ export function History() {
   const months = new Map<string, Workout[]>();
   for (const w of list.slice(0, shown)) months.set(w.date.slice(0, 7), [...(months.get(w.date.slice(0, 7)) ?? []), w]);
   const kinds = ([['all', 'Wszystko'], ['training', 'Treningi'], ['test', 'Testy maksów'], ['sparring', 'Sparingi']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => isKind(w, k)));
-  const cell = (i: WorkoutItem, h: Hand) => { const d = diff.get(i)?.[h]; return <><Did i={i} h={h} />{d != null && <em className={d > 0 ? 'up' : 'down'}> {d > 0 ? '▲' : '▼'}{fmt(Math.abs(d))}</em>}</>; };
+  const cell = (i: WorkoutItem, h: Hand) => { if (i.protocol.type === 'test') return <Tested v={topValue(i, h)} x={diff.get(i)?.[h]} />; const d = diff.get(i)?.[h]?.d; return <><Did i={i} h={h} />{!!d && <em className={d > 0 ? 'up' : 'down'}> {d > 0 ? '▲' : '▼'}{fmt(Math.abs(d))}</em>}</>; };
+  const since = (i: WorkoutItem) => (i.protocol.type === 'test' ? Object.values(diff.get(i) ?? {})[0]?.date : undefined);
+  /** How a day of tests went, counted by hand. */
+  const moved = (items: WorkoutItem[]) => {
+    const all = items.filter((i) => !i.skipped).flatMap((i) => Object.values(diff.get(i) ?? {}).map((x) => x.d)), up = all.filter((d) => d > 0).length, down = all.filter((d) => d < 0).length;
+    return all.length > 0 && <span className="moved">{up > 0 && <em className="up">▲ {up} w górę</em>}{down > 0 && <em className="down">▼ {down} w dół</em>}{all.length > up + down && <em className="same">{all.length - up - down} bez zmian</em>}</span>;
+  };
   return (
     <main className="broad">
       <Header title="Historia"><button type="button" className="primary" onClick={() => setAdding(true)}>+ Dopisz trening</button></Header>
@@ -56,29 +69,29 @@ export function History() {
         <section key={m} className="month">
           <h2>{MONTHS[Number(m.slice(5)) - 1]} {m.slice(0, 4)}<small>{plural(ws.length, 'wpis', 'wpisy', 'wpisów')} · {plural(ws.reduce((n, w) => n + setsOf(w), 0), 'seria', 'serie', 'serii')}</small></h2>
             {ws.map((w) => {
-              const items = w.items.filter((i) => !only || i.exerciseId === only), full = wide || !!only || (open === undefined ? list[0].id : open) === w.id;
+              const items = w.items.filter((i) => !only || i.exerciseId === only), tests = w.kind === 'test', cols = wide && !tests, still = !!only || kind === 'test', full = wide || still || (open === undefined ? list[0].id : open) === w.id;
               return (
-                <table className={`log ${full ? 'open' : ''}`} key={w.id}>
-                  <colgroup><col className="c-name" />{wide && <col className="c-type" />}<col className="c-hand" /><col className="c-hand" />{wide && <><col className="c-feel" /><col className="c-next" /></>}</colgroup>
+                <table className={`log ${full ? 'open' : ''} ${tests ? 'tests' : ''}`} key={w.id}>
+                  <colgroup><col className="c-name" />{cols && <col className="c-type" />}<col className="c-hand" /><col className="c-hand" />{cols && <><col className="c-feel" /><col className="c-next" /></>}</colgroup>
                   <tbody>
-                  <tr className={`session k-${w.kind}`}><td colSpan={span}><button type="button" className="history" aria-expanded={wide ? undefined : full} onClick={() => (wide || only ? go(`trening/${w.id}`) : setOpen(full ? null : w.id))}>
-                    <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii'), w.kind !== 'sparring' && minutesOf(w) && `${minutesOf(w)} min`].filter(Boolean).join(' · ')}</small>{!full && <SetBar marks={items.filter((i) => !(i.skipped && i.optional)).flatMap((i) => setMarks(i))} />}</span><i aria-hidden="true">{wide || only ? '›' : full ? '▴' : '▾'}</i>
+                  <tr className={`session k-${w.kind}`}><td colSpan={cols ? 6 : 3}><button type="button" className="history" aria-expanded={wide || still ? undefined : full} onClick={() => (wide || still ? go(`trening/${w.id}`) : setOpen(full ? null : w.id))}>
+                    <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii'), w.kind !== 'sparring' && minutesOf(w) && `${minutesOf(w)} min`].filter(Boolean).join(' · ')}</small>{tests && moved(items)}{!full && !tests && <SetBar marks={items.filter((i) => !(i.skipped && i.optional)).flatMap((i) => setMarks(i))} />}</span><i aria-hidden="true">{wide || still ? '›' : full ? '▴' : '▾'}</i>
                   </button></td></tr>
-                  {full && w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
-                  {full && items.length > 0 && <tr className="subhead"><th>Ćwiczenie</th>{wide && <th>Serie</th>}<th>Prawa</th><th>Lewa</th>{wide && <><th>Jak poszło</th><th>{items.some((i) => nextTime(workouts, w, i, exercises, blocks).length) && 'Następnym razem'}</th></>}</tr>}
+                  {full && w.kind === 'sparring' && <tr><td colSpan={cols ? 6 : 3} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
+                  {full && items.length > 0 && <tr className="subhead"><th>Ćwiczenie</th>{cols && <th>Serie</th>}<th>Prawa</th><th>Lewa</th>{cols && <><th>Jak poszło</th><th>{items.some((i) => nextTime(workouts, w, i, exercises, blocks).length) && 'Następnym razem'}</th></>}</tr>}
                   {full && items.map((i) => {
                     const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = effortText(i), next = nextTime(workouts, w, i, exercises, blocks);
                     return (
                       <Fragment key={i.id}><tr className={`${none ? 'skipped' : ''} ${next.length ? 'hasnext' : ''}`}>
-                        <td><span className="named"><span><b>{i.name}</b>{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}{wide && warm && <small>rozgrzewka {warm}</small>}<SetBar marks={none && i.optional ? [] : setMarks(i)} /></span></span></td>
-                        {wide && <td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>}
+                        <td><span className="named"><span><b>{i.name}</b>{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}{since(i) && <small>poprzedni test {fmtDate(since(i)!)}</small>}{wide && warm && <small>rozgrzewka {warm}</small>}<SetBar marks={none && i.optional ? [] : setMarks(i)} /></span></span></td>
+                        {cols && <td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>}
                         {none || i.twoHanded || i.protocol.type === 'free' ? <td colSpan={2}>{none ? 'pominięte' : i.protocol.type === 'free' ? summary(i) : cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}
-                        {wide && <><td>{feel}</td><td>{next.length > 0 && <NextTime lines={next} />}</td></>}
+                        {cols && <><td>{feel}</td><td>{next.length > 0 && <NextTime lines={next} />}</td></>}
                       </tr>
-                      {!wide && next.length > 0 && <tr className="nexttime"><td colSpan={span}><NextTime lines={next} /></td></tr>}</Fragment>
+                      {!wide && next.length > 0 && <tr className="nexttime"><td colSpan={cols ? 6 : 3}><NextTime lines={next} /></td></tr>}</Fragment>
                     );
                   })}
-                  {!wide && full && !only && <tr className="openrow"><td colSpan={span}><button type="button" className="ghost wide" onClick={() => go(`trening/${w.id}`)}>Otwórz i popraw</button></td></tr>}
+                  {!wide && full && !still && <tr className="openrow"><td colSpan={cols ? 6 : 3}><button type="button" className="ghost wide" onClick={() => go(`trening/${w.id}`)}>Otwórz i popraw</button></td></tr>}
                 </tbody></table>
               );
             })}

@@ -212,4 +212,5 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Lista planów** pokazuje tylko: ocenę, treningi i serie na tydzień, średni czas, co plan rozwija i który to tydzień (`PlanFacts`). Kierunki, rodzaj pracy i dni są w środku, w części Jakość.
 - **Ikona kierunku tylko raz:** w Bazie i przy wyborze ćwiczenia ma ją nagłówek grupy, nie każdy wiersz (wiersz pokazuje najwyżej własne zdjęcie). Historia jest bez ikon.
 - **Historia:** każdy trening to osobne pudełko; tytuł na pasku, ćwiczenia wcięte pod nim. **Ostatni trening** to nazwa, jedno zdanie, jak poszło, i mała tabela z rękami.
+- **Testy maksów w Historii (decyzja użytkownika):** przy każdej ręce duży wynik, zmiana w kg od poprzedniego testu, ile było i kiedy; „bez zmian” i „pierwszy test” też są napisane. Nagłówek dnia liczy, ile wyników poszło w górę i w dół. Pod filtrem Testy maksów wszystko jest od razu rozwinięte.
 - **Maksy:** jedna tabela rekordów (ćwiczenie, prawa, lewa, zmiana), wiersz rozwija szczegóły; pod nią wykres. Terminy testów są w jednej karcie.
