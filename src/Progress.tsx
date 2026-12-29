@@ -23,7 +23,7 @@ export function Records({ tab = '' }: { tab?: string }) {
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
       {at === '' && wide && <Summary />}
       {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
-      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends kind="work" /></>}
+      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends /></>}
       {at === 'aktywnosc' && wide && <Activity />}
       {at === 'aktywnosc' && !wide && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>

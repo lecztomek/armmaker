@@ -42,8 +42,8 @@ export const EstimateWhy = ({ e }: { e: Estimate & { hand?: string } }) => (
   </details>
 );
 /** Results so far, twelve weeks of forecast and the goal. */
-export const MaxChart = ({ ex, m, f, plan, now, height = 190 }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number }) =>
-  <ProgressChart compact far height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
+export const MaxChart = ({ ex, m, f, plan, now, height = 190, full }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number; /** With the touched day and the legend. */ full?: boolean }) =>
+  <ProgressChart compact={!full} far height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
 
 /** An estimate over the goal is not the goal yet: only a test settles it. */
 export const goalColumns = (v: GoalView): Column[] => v.hands.map((h) => { const kg = h.today ?? h.last ?? null; return { hand: h.hand, kg: kg && Math.round(kg * 10) / 10, goal: h.goal, say: h.reached ? '✓ osiągnięty' : kg != null && kg >= h.goal ? 'zrób test' : undefined }; });
