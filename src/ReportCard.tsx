@@ -15,7 +15,7 @@ export function saveFile(text: string, name: string) {
 /** A short JSON to hand over, unlike the backup, which holds everything. */
 export function ReportCard() {
   const { s, now, series, results } = useInsight(), { views, ratios } = useRatios(), wide = useWide(), [msg, setMsg] = useState('');
-  const data = report({ ...s, goals: views, ratios, series, results, now }), text = JSON.stringify(data, null, 1), name = `armmaker-raport-${now}.json`;
+  const data = report({ ...s, goals: views, ratios, body: s.settings.body, series, results, now }), text = JSON.stringify(data, null, 1), name = `armmaker-raport-${now}.json`;
   const copy = () => navigator.clipboard.writeText(text).then(() => setMsg('Skopiowane. Możesz wkleić.'), () => setMsg('Nie udało się skopiować. Użyj pliku.'));
   const send = () => {
     const file = new File([text], name, { type: 'application/json' });
@@ -25,7 +25,7 @@ export function ReportCard() {
   return (
     <section className="card">
       <h2>Raport</h2>
-      <p className="muted">Krótki zrzut JSON: aktywny plan, treningi z {REPORT_DAYS} dni, do {REPORT_TOP} ostatnich celów i maksów. Bez Twojego imienia i maila.</p>
+      <p className="muted">Krótki zrzut JSON: aktywny plan, treningi z {REPORT_DAYS} dni, do {REPORT_TOP} ostatnich celów i maksów, proporcje i pomiary ciała. Bez Twojego imienia i maila.</p>
       <p>{[data.plan ? 'plan' : 'brak aktywnego planu', plural(data.treningi.lista.length, 'trening', 'treningi', 'treningów'), plural(data.cele.length, 'cel', 'cele', 'celów'), plural(data.maksy.length, 'maks', 'maksy', 'maksów'), `${Math.max(1, Math.round(new Blob([text]).size / 1024))} KB`].join(' · ')}</p>
       <div className="actions two">
         <button type="button" className="ghost" onClick={() => void copy()}>Skopiuj</button>

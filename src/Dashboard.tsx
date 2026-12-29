@@ -1,3 +1,4 @@
+import { BodyBrief } from './Body.tsx';
 import { RatiosBrief } from './Ratios.tsx';
 import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
@@ -106,8 +107,11 @@ export function Dashboard() {
           <div key={g.exercise.id}><Ring parts={g.hands.map((h) => ({ part: h.part, soft: h.todayPart, cls: h.hand }))} label={g.hands.map((h) => `${tag(h.hand)}${Math.round(h.part * 100)}%`).join(', ')}><b>{g.hands.some((h) => h.today != null) && '~'}{Math.round((g.hands.reduce((n, h) => n + (h.today != null ? h.todayPart : h.part), 0) / g.hands.length) * 100)}%</b></Ring>
             <b>{g.exercise.name}</b>{g.hands.map((h) => <small key={h.hand}>{tag(h.hand)}{h.today != null && 'ok. '}{fmt(h.today ?? h.last)} z {fmt(h.goal)} kg</small>)}{g.state === 'late' && <small>za wolno</small>}</div>
         ))}</div> : <p className="muted">Ustaw, jaki maks i do kiedy. Zobaczysz, czy zdążysz.</p>}
-        <RatiosBrief />
       </section>
+
+      <RatiosBrief head={<Head title="Proporcje" to="cele" />} />
+
+      <BodyBrief head={<Head title="Ciało" to="postep/cialo" />} />
 
       <section className="card">
         <Head title="Maksy" to="maksy" />

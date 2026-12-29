@@ -1,0 +1,60 @@
+import { useState, type ReactNode } from 'react';
+import type { Hand, PerHand } from './types.ts';
+import { bodyViews, PARTS, withMeasurement, type PartDef, type PartView } from './body.ts';
+import { ProgressChart } from './Chart.tsx';
+import { fmt, fmtDate, today } from './logic.ts';
+import { getState, save, useStore } from './store.ts';
+import { Field, NumInput, Sheet } from './ui.tsx';
+
+const handsOfPart = (p: PartDef): Hand[] => (p.pair ? ['P', 'L'] : ['B']);
+const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
+/** „P 36,5 +0,5 · L 36”: no colour, as more is not always better. */
+function Now({ v }: { v: PartView }) {
+  return <>{handsOfPart(v.part).filter((h) => v.last.v[h]).map((h, i) => {
+    const d = v.was?.v[h] ? Math.round((v.last.v[h]! - v.was.v[h]!) * 10) / 10 : null;
+    return <span key={h}>{i > 0 && ' · '}{tag(h)}{fmt(v.last.v[h])}{d != null && <i className="delta"> {d > 0 ? '+' : d < 0 ? '−' : '±'}{fmt(Math.abs(d))}</i>}</span>;
+  })} {v.part.unit}</>;
+}
+export function BodyScreen() {
+  const s = useStore(), list = s.settings.body ?? [], views = bodyViews(list), [editing, setEditing] = useState<string | null>(null), now = today();
+  return (
+    <>
+      <button type="button" className="primary wide" onClick={() => setEditing(now)}>+ Dodaj pomiar</button>
+      {!views.length && <p className="empty">Wpisz wagę i obwody bicepsa oraz przedramienia. Wystarczy raz na 2–4 tygodnie, zawsze o tej samej porze i przed treningiem.</p>}
+      <div className="bodygrid">{views.map((v) => (
+        <section key={v.part.id} className="card">
+          <span className="blockline"><b>{v.part.name}</b><span>{fmtDate(v.last.date)}</span></span>
+          <p className="lead"><Now v={v} />{v.was && <small>zmiana od {fmtDate(v.was.date)}</small>}</p>
+          {v.series.points.length > 1 && <ProgressChart compact height={190} series={v.series} plan={[]} goals={{}} now={v.last.date} forecasts={[]} />}
+        </section>
+      ))}</div>
+      {list.length > 0 && <section className="card"><h2>Pomiary</h2>{[...list].reverse().map((m) => (
+        <button type="button" key={m.date} className="item-head" aria-label={`Zmień pomiar z ${fmtDate(m.date)}`} onClick={() => setEditing(m.date)}><span><b>{fmtDate(m.date)}</b><small>{PARTS.filter((p) => m.v[p.id]).map((p) => `${p.name} ${handsOfPart(p).filter((h) => m.v[p.id][h]).map((h) => `${tag(h)}${fmt(m.v[p.id][h])}`).join(' / ')}`).join(' · ')}</small></span><span className="state">›</span></button>
+      ))}</section>}
+      {editing && <BodyForm key={editing} start={editing} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
+function BodyForm({ start, onClose }: { start: string; onClose: () => void }) {
+  const list = useStore().settings.body ?? [], of = (d: string) => list.find((m) => m.date === d)?.v ?? {};
+  const [date, setDate] = useState(start), [v, setV] = useState<Record<string, PerHand>>(() => of(start)), [all, setAll] = useState(() => PARTS.some((p) => p.more && list.some((m) => m.v[p.id])));
+  const last = Object.fromEntries(bodyViews(list.filter((m) => m.date < date)).map((x) => [x.part.id, x.last.v])), old = list.some((m) => m.date === start);
+  const store = (body: typeof list) => { save('settings', { ...getState().settings, body }); onClose(); };
+  return (
+    <Sheet title="Pomiar" onClose={onClose}>
+      <Field label="Data"><input type="date" value={date} max={today()} onChange={(e) => { const d = e.target.value; if (!d) return; setDate(d); if (!old) setV({ ...v, ...of(d) }); }} /></Field>
+      {PARTS.filter((p) => all || !p.more).map((p) => (
+        <div key={p.id} className={p.pair ? 'grid2' : ''}>{handsOfPart(p).map((h) => <Field key={h} label={`${p.name}${h === 'P' ? ' prawy' : h === 'L' ? ' lewy' : ''} (${p.unit})`.replace('Przedramię prawy', 'Przedramię prawe').replace('Przedramię lewy', 'Przedramię lewe')}><NumInput label={`${p.name} ${h}`} value={v[p.id]?.[h]} placeholder={last[p.id]?.[h] ? fmt(last[p.id][h]) : '–'} onChange={(n) => setV({ ...v, [p.id]: { ...v[p.id], [h]: n } })} /></Field>)}</div>
+      ))}
+      {!all && <button type="button" className="ghost wide" onClick={() => setAll(true)}>Nadgarstek, klatka, pas</button>}
+      <button type="button" className="primary wide" onClick={() => store(withMeasurement(old ? list.filter((m) => m.date !== start) : list, date, v))}>Zapisz</button>
+      {old && <button type="button" className="danger wide" onClick={() => { if (confirm('Usunąć ten pomiar?')) store(list.filter((m) => m.date !== start)); }}>Usuń pomiar</button>}
+    </Sheet>
+  );
+}
+/** The latest numbers on the dashboard, once there are any. */
+export function BodyBrief({ head }: { head: ReactNode }) {
+  const views = bodyViews(useStore().settings.body ?? []);
+  if (!views.length) return null;
+  return <section className="card">{head}<div className="facts">{views.map((v) => <div key={v.part.id}><span>{v.part.name}</span><b><Now v={v} /></b></div>)}</div></section>;
+}

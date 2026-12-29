@@ -6,6 +6,7 @@ import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
 import { Check, Field, go, Header, useWide } from './ui.tsx';
 import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
+import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
 import { TestsCard } from './TestsCard.tsx';
 import { FocusCard } from './FocusCard.tsx';
@@ -169,6 +170,7 @@ export function BlockEditor({ id }: { id: string }) {
       <RatingCard block={b} />
       <section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section>
       <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
+      <RatioPlanCard block={b} />
       <LengthCard block={b} />
       <TestsCard block={b} />
       {!wide && <div className="actions">{actions}</div>}

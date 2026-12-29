@@ -1,45 +1,54 @@
-import { useState } from 'react';
-import type { Exercise } from './types.ts';
+import { useState, type ReactNode } from 'react';
+import type { Block, Exercise, PerHand } from './types.ts';
 import { Thumb } from './Dir.tsx';
 import { useGoals } from './Goals.tsx';
-import { fmt, fmtDate, isTestable } from './logic.ts';
+import { fmt, fmtDate, handsOf, isTestable, uid } from './logic.ts';
+import { lastOf, maxSeries } from './goals.ts';
+import { ratioFixes, weakLinks, withFixes, type Fix } from './weak.ts';
 import { CLOSE, isClose, ratioViews, type HandRatio } from './ratios.ts';
 import { getState, save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { NumInput, Sheet } from './ui.tsx';
+import { go, NumInput, Sheet } from './ui.tsx';
 
 const HAND = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' }, whole = (n: number) => `${Math.round(n)}%`;
+const about = (h: HandRatio) => (h.estimated ? 'ok. ' : '');
 const MOVE = { closer: ['up', '▲ bliżej celu'], farther: ['down', '▼ dalej od celu'], same: ['muted', '● bez zmian'] } as const;
+
+const perHand = (v: PerHand) => handsOf('B' in v).filter((h) => v[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(v[h])}`).join(' · ');
 
 export function useRatios() {
   const g = useGoals();
   return { ...g, ratios: ratioViews(g.s.settings, g.s.exercises, g.series, (ex) => g.look(ex).e, g.now) };
 }
-function HandRow({ h, target }: { h: HandRatio; target: number | null }) {
+function Bar({ h, target }: { h: HandRatio; target: number | null }) {
   const top = Math.max(100, h.pct, target ?? 0) * 1.05, at = (n: number) => `${(n / top) * 100}%`;
+  return <span className="track" role="img" aria-label={`${HAND[h.hand]}: ${whole(h.pct)}${target != null ? `, cel ${whole(target)}` : ''}`}><i className={h.hand} style={{ width: at(h.pct) }} />{target != null && <b style={{ left: at(target) }} />}</span>;
+}
+function HandRow({ h, target }: { h: HandRatio; target: number | null }) {
   return (
     <div className="ratio">
       <span>{HAND[h.hand]}</span>
-      <span className="track" role="img" aria-label={`${HAND[h.hand]}: ${whole(h.pct)}${target != null ? `, cel ${whole(target)}` : ''}`}><i className={h.hand} style={{ width: at(h.pct) }} />{target != null && <b style={{ left: at(target) }} />}</span>
+      <Bar h={h} target={target} />
       <b>{h.estimated && '~'}{whole(h.pct)}</b>
-      <small>{[`${fmt(h.kg)} z ${fmt(h.baseKg)} kg`, h.missing ? `do celu brakuje ${fmt(h.missing)} kg` : h.gap != null && h.gap > CLOSE ? 'ponad cel' : ''].filter(Boolean).join(' · ')}
+      <small>{about(h)}{fmt(h.kg)} kg{target != null && `, cel ${about(h)}${fmt(Math.round(h.baseKg * target) / 100)} kg (${whole(target)} z ${fmt(h.baseKg)} kg)`}{h.gap != null && h.gap > CLOSE && ', ponad cel'}
         {h.was && <><br />{fmtDate(h.was.date)}: {whole(h.was.pct)} {h.move && <span className={MOVE[h.move][0]}>{MOVE[h.move][1]}</span>}</>}</small>
     </div>
   );
 }
 /** How strong the chosen lifts are against one of them. */
 export function RatiosCard() {
-  const { ratios, s } = useRatios(), [editing, setEditing] = useState(false);
+  const g = useRatios(), { ratios, s } = g, [editing, setEditing] = useState(false);
   const bare = ratios ? [...(ratios.hasMax ? [] : [ratios.base]), ...ratios.list.filter((v) => !v.hands.length && ratios.hasMax).map((v) => v.exercise)] : [];
   return (
     <section className="card">
       <span className="blockline"><h2>Proporcje</h2>{ratios && <button type="button" className="tag" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button>}</span>
       {ratios ? <>
-        <p className="muted">100% to <b>{ratios.base.name}</b>. Kreska na pasku to cel.</p>
+        <p className="muted">100% to <b>{ratios.base.name}</b>{ratios.hasMax && `, maks ${perHand(lastOf(maxSeries(g.series, ratios.base)))} kg`}. Kreska na pasku to cel.</p>
         <div className="ratiogrid">{ratios.list.map((v) => (
           <div key={v.exercise.id} className="ratios"><span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><span>{isClose(v) && '✓ '}{v.target != null ? `cel ${whole(v.target)}` : 'bez celu'}</span></span>
             {v.hands.length ? v.hands.map((h) => <HandRow key={h.hand} h={h} target={v.target} />) : <small className="muted">Potrzebny maks w obu ćwiczeniach.</small>}</div>
         ))}</div>
+        <WeakLinks />
         {ratios.list.some((v) => v.hands.some((h) => h.estimated)) && <small className="muted">„~” to szacunek z treningów. Dokładną proporcję pokaże test maksów.</small>}
         {bare.length > 0 && <button type="button" className="ghost wide" onClick={() => beginTest(bare)}>Test: {bare.map((e) => e.name).join(', ')}</button>}
       </> : <><p className="muted">Wybierz jedno ćwiczenie i ustal, ile procent jego maksa mają mieć inne. Zobaczysz, co odstaje i czy się wyrównuje.</p><button type="button" className="ghost wide" onClick={() => setEditing(true)}>Ustaw proporcje</button></>}
@@ -77,10 +86,54 @@ function RatioForm({ start, onClose }: { start?: { base: string; items: { id: st
     </Sheet>
   );
 }
-/** One line for each lift on the dashboard. */
-export function RatiosBrief() {
-  const { ratios } = useRatios();
+const Move = ({ h }: { h: HandRatio }) => (h.gap != null && Math.abs(h.gap) <= CLOSE ? <span className="up"> ✓</span> : h.move === 'closer' ? <span className="up"> ▲</span> : h.move === 'farther' ? <span className="down"> ▼</span> : null);
+/** Its own tile on the dashboard. */
+export function RatiosBrief({ head }: { head: ReactNode }) {
+  const { ratios } = useRatios(), worst = weakLinks(ratios).weak[0];
   if (!ratios?.list.length) return null;
-  const mark = (h: HandRatio) => (h.gap != null && Math.abs(h.gap) <= CLOSE ? <span className="up"> ✓</span> : h.move === 'closer' ? <span className="up"> ▲</span> : h.move === 'farther' ? <span className="down"> ▼</span> : null);
-  return <div className="facts ratiobrief"><h3>Proporcje do: {ratios.base.name}</h3>{ratios.list.map((v) => <div key={v.exercise.id}><span>{v.exercise.name}</span><b>{v.hands.length ? v.hands.map((h, i) => <span key={h.hand}>{i > 0 && ' · '}{h.hand !== 'B' && `${h.hand} `}{h.estimated && '~'}{whole(h.pct)}{mark(h)}</span>) : 'brak maksa'}{v.target != null && <small> cel {whole(v.target)}</small>}</b></div>)}</div>;
+  return (
+    <section className="card ratiotile">
+      {head}
+      <p className="muted">100% to {ratios.base.name}</p>
+      {ratios.list.map((v) => (
+        <div key={v.exercise.id} className="rlift"><span className="blockline"><b>{v.exercise.name}</b>{v.target != null && <small>cel {whole(v.target)}</small>}</span>
+          {v.hands.length ? v.hands.map((h) => <div key={h.hand} className="ratio"><span>{HAND[h.hand]}</span><Bar h={h} target={v.target} /><b>{h.estimated && '~'}{whole(h.pct)}<Move h={h} /></b></div>) : <small className="muted">brak maksa</small>}</div>
+      ))}
+      {worst && <p>Najsłabsze ogniwo: <b>{worst.exercise.name}</b></p>}
+    </section>
+  );
+}
+
+/** What is behind, and a plan that goes after it. */
+function WeakLinks() {
+  const { ratios, s } = useRatios(), { weak } = weakLinks(ratios), from = s.blocks.find((b) => b.status === 'active') ?? [...s.blocks].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0];
+  if (!weak.length) return ratios?.list.some((v) => v.target != null && v.hands.length) ? <p>✓ Nic nie odstaje od Twoich proporcji.</p> : null;
+  const make = () => {
+    const dirs = [...new Set(weak.map((w) => w.exercise.direction))].slice(0, 3);
+    const copy: Block = { ...from!, id: uid(), name: `Pod proporcje: ${weak[0].exercise.name}`, priorities: dirs.join(', '), status: 'planned', pos: 0, startedAt: null, finishedAt: null, lengths: [], why: {}, order: Math.max(...s.blocks.map((b) => b.order)) + 1,
+      tests: [...new Set([ratios!.base, ...weak.map((w) => w.exercise)].map((e) => e.id))], days: from!.days.map((d) => ({ ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) })) };
+    save('blocks', withFixes(copy, s.exercises, s.workouts, ratios));
+    go(`plan/${copy.id}`);
+  };
+  return (
+    <div className="weak">
+      <h3>Słabe ogniwa</h3>
+      <ol>{weak.map((w) => <li key={w.exercise.id}><b>{w.exercise.name}</b><small>{[w.missing ? `słabszej ręce brakuje ${fmt(w.missing)} kg` : 'reszta wyprzedza to ćwiczenie', w.improving && 'już się zbliża'].filter(Boolean).join(', ')}</small></li>)}</ol>
+      {from?.days.some((d) => !d.rest) && <><button type="button" className="primary wide" onClick={make}>Ułóż plan pod proporcje</button><small className="muted">Zrobię kopię planu „{from.name}” z większym naciskiem na słabe ogniwa. Obecny plan zostanie bez zmian.</small></>}
+    </div>
+  );
+}
+/** In the plan: what to change in it so that the ratios get closer. */
+export function RatioPlanCard({ block }: { block: Block }) {
+  const { ratios, s } = useRatios(), { weak } = weakLinks(ratios), fixes = ratioFixes(block, s.exercises, s.workouts, ratios), open = fixes.filter((f) => f.next);
+  if (!weak.length || block.status === 'done') return null;
+  const Row = ({ f }: { f: Fix }) => <div className="line"><span><b>{f.why === 'weak' ? '▼ ' : '▲ '}{f.exercise.name}</b><small className="muted block">{f.text}</small></span>{f.next && <button type="button" className="ghost small" aria-label={`Zastosuj: ${f.exercise.name}`} onClick={() => save('blocks', f.next!)}>Zastosuj</button>}</div>;
+  return (
+    <section className="card">
+      <h2>Słabe ogniwa</h2>
+      <p className="muted">Według Twoich proporcji do: {ratios!.base.name}. ▼ odstaje, ▲ wyprzedza resztę.</p>
+      {fixes.map((f) => <Row key={f.exercise.id} f={f} />)}
+      {open.length > 1 && <button type="button" className="primary wide" onClick={() => save('blocks', withFixes(block, s.exercises, s.workouts, ratios))}>Zastosuj wszystkie</button>}
+    </section>
+  );
 }

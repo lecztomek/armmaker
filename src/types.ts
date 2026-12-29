@@ -105,6 +105,8 @@ export interface Workout {
 }
 /** A kind of sets, e.g. 5, 8–12, Iso10 or Ch10, with everything a plan takes from it unless the exercise says otherwise. */
 export interface Method extends Omit<Protocol, 'sets'> { id: string; restSec: number; /** Weight for the first time, % of the max. */ pct: number | null; /** Missing: the usual one for this kind. */ progression?: Progression | null }
-export interface Settings { id: 'main'; locations: string[]; lastLocation: string; /** Wanted maxes as % of the max of `base`; without `pct` only watched. */ ratios?: { base: string; items: { id: string; pct: number | null }[] }; methods?: Method[]; progressions?: Preset[]; /** Ready progressions that were on offer when the list was saved; later ones are added to it. */ offered?: string[] }
+/** Numbers by the part from PARTS; `B` where there is only one. */
+export interface Measurement { date: string; v: Record<string, PerHand> }
+export interface Settings { id: 'main'; locations: string[]; lastLocation: string; /** Body weight and girths, see body.ts. */ body?: Measurement[]; /** Wanted maxes as % of the max of `base`; without `pct` only watched. */ ratios?: { base: string; items: { id: string; pct: number | null }[] }; methods?: Method[]; progressions?: Preset[]; /** Ready progressions that were on offer when the list was saved; later ones are added to it. */ offered?: string[] }
 /** `data` is a shrunken JPEG as a data URL. */
 export interface Photo { id: string; exerciseId: string; data: string }
