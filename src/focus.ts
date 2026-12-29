@@ -30,7 +30,7 @@ export function focusReport(b: Block, exercises: Exercise[], lifts: LiftStatus[]
     const mine = used.filter((u) => u.dir === direction), sets = setsOf(direction), days = new Set(mine.map((u) => u.day)).size, perWeek = one(days * cycle), issues: string[] = [];
     if (!mine.length) issues.push('nie ma żadnego ćwiczenia w planie');
     else {
-      if (!mine.some((u) => grows(u.role))) issues.push('żadne ćwiczenie nie jest na progres ani hipertrofię');
+      if (!mine.some((u) => grows(u.role))) issues.push('żadne ćwiczenie nie ma roli „Siła” ani „Hipertrofia”');
       if (mine.every((u) => u.optional)) issues.push('tylko ćwiczenia opcjonalne');
     }
     const trends = lifts.filter((l) => exercises.find((e) => e.id === l.key.split('|')[0])?.direction === direction).map((l) => l.trend);

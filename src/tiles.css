@@ -217,3 +217,4 @@ body { --pale: color-mix(in srgb, var(--t5) 60%, var(--t4)); } .dots i.on, .bent
 /* A narrow laptop: the panel does not fit beside the exercises, so the rating goes above and the muscles below. */
 @media (min-width: 900px) and (max-width: 1199px) { .planwork { grid-template-columns: minmax(0, 1fr); } .planside { display: contents; } .planside .scoreline { order: -1; } }
 @media (min-width: 900px) { .extra { flex-wrap: nowrap; white-space: nowrap; position: relative; z-index: 1; margin-top: -6px; width: max-content; } .plan .ex .name button { padding-block: 4px; } .plan .ex .extra button { padding-block: 0 !important; } .plan table:not(.kinds) thead th:nth-child(4) { width: 152px !important; } .plan .startcell .kgline { font-size: 13px; } .plan table:not(.kinds) thead th:nth-child(3) { width: 170px !important; } }
+.ptable.off { border-top: 1px solid var(--line); } .ptable.off > div:first-child { border-top: 0; }

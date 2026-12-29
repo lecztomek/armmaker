@@ -13,7 +13,6 @@ import { FocusCard } from './FocusCard.tsx';
 import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { ProgressCard, ProgressSheet, StartSheet } from './ProgressCard.tsx';
-import { rules } from './outlook.ts';
 import { methodFor } from './methods.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { MuscleMap } from './MuscleMap.tsx';
@@ -132,13 +131,9 @@ export function BlockEditor({ id }: { id: string }) {
     onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); if (drag.current) moveItem(drag.current, toDay, before); drag.current = null; },
   });
   const removeDay = (d: Day) => { if (!d.items.length || confirm('Usunąć dzień z ćwiczeniami?')) setDays(b.days.filter((x) => x.id !== d.id)); };
-  /** Opens the rule together with the other sessions that share it. */
-  const sharing = (id: string) => rules(b, s.exercises).list.find((r) => r.ids.includes(id))?.ids ?? [id];
-  const progress = (id: string) => { setEditing(null); setRuled(sharing(id)); };
   const setRule = (ids: string[], fn: (i: PlanItem) => PlanItem) => put({ days: b.days.map((d) => ({ ...d, items: d.items.map((i) => (ids.includes(i.id) ? fn(i) : i)) })) });
   const act: TableActions = {
     start: (id) => setStarting([id]),
-    rule: (id, fn) => setRule(sharing(id), fn),
     setDay, copyDay, removeDay, drop, moveDay: (i, d) => setDays(move(b.days, i, d)),
     add: setAdding, edit: (day, item) => setEditing({ day, item }), dragStart: (day, item) => { drag.current = { day, item }; },
   };
@@ -227,7 +222,7 @@ export function BlockEditor({ id }: { id: string }) {
       {starting && (() => { const i = b.days.flatMap((d) => d.items).find((x) => starting.includes(x.id)), ex = s.exercises.find((e) => e.id === i?.exerciseId); return i && ex && <StartSheet ex={ex} start={i.start?.kg ?? undefined} onClose={() => setStarting(null)} onSave={(kg) => setRule(starting, (x) => ({ ...x, start: { kg } }))} />; })()}
       {ruled && <ProgressSheet block={b} ids={ruled} onClose={() => setRuled(null)} onChange={(fn) => setRule(ruled, fn)} />}
       {editing && edited && (
-        <PlanItemEditor onProgression={() => progress(edited.id)} block={b} item={edited} name={s.exercises.find((e) => e.id === edited.exerciseId)?.name ?? ''} onClose={() => setEditing(null)}
+        <PlanItemEditor block={b} item={edited} name={s.exercises.find((e) => e.id === edited.exerciseId)?.name ?? ''} onClose={() => setEditing(null)}
           days={{
             value: b.days.findIndex((d) => d.id === editing.day), names: b.days.map((d, i) => `${i + 1}. ${d.rest ? 'Wolne' : d.name || 'Trening'}`),
             onChange: (i) => { moveItem(editing, b.days[i].id); setEditing({ ...editing, day: b.days[i].id }); },

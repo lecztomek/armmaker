@@ -99,7 +99,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
   const lifted = grow.filter((x) => hasWeight(x.i.protocol, x.ex)), name = (l: typeof lifted) => [...new Set(l.map((x) => x.ex.name))].join(', ');
   const off = lifted.filter((x) => !progressionOf({ ...x.i, role: x.role }, x.ex).on), vague = lifted.filter((x) => !off.includes(x) && !progressionLabel({ ...x.i, role: x.role }, x.ex)), pushed = new Set(lifted.map((x) => x.ex.id)).size;
   add('progress', 'Progresja', 2, !grow.length ? 0.2 : 1 - (lifted.length ? (0.8 * off.length + 0.4 * vague.length) / lifted.length : 0) - (pushed > 6 ? 0.3 : 0), !grow.length ? 'nic nie jest na progres ani hipertrofię' : `${plural(pushed, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')} z dokładaniem ciężaru`, [
-    ...(!grow.length ? ['Wybierz kierunki, na których się skupiasz, albo ustaw rolę „Progres” albo „Hipertrofia” przy głównych ćwiczeniach.'] : []),
+    ...(!grow.length ? ['Wybierz kierunki, na których się skupiasz, albo ustaw rolę „Siła” albo „Hipertrofia” przy głównych ćwiczeniach.'] : []),
     ...(off.length ? [`Ćwiczenie ma rosnąć, a progresja wyłączona: ${name(off)}.`] : []),
     ...(vague.length ? [`Podaj, przy ilu powtórzeniach dołożyć ciężar: ${name(vague)}.`] : []),
     ...(pushed > 6 ? [`Dokładasz w ${pushed} ćwiczeniach naraz. Łatwiej rosnąć w 3–5, w reszcie zmniejsz liczbę serii (utrzymanie).`] : []),

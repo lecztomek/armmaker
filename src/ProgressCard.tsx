@@ -1,5 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
-import { fmt, fmtDate, handsOf, maxAnywhere, maxHistory, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, topSecs, today, type MaxRef } from './logic.ts';
+import { adds, roleOf } from './analysis.ts';
+import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, topSecs, today, type MaxRef } from './logic.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
@@ -9,9 +10,18 @@ import { Field, go, NumInput, Sheet } from './ui.tsx';
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
 const half = (n: number) => fmt(Math.round(n * 2 + 1e-9) / 2);
 interface View extends Rule { g: Progression; kg: [Hand, number][]; paces: Pace[]; judged?: Judged; max: (MaxRef & { place: string }) | null; /** Exercises of the same direction that have a max, when this one has none. */ near: string[]; /** Place the weights come from. */ at: string }
-function useRules(block: Block): { list: View[]; still: string[] } {
-  const s = useStore(), now = today(), { list, still } = rules(block, s.exercises);
-  return { still, list: list.map((r) => {
+/** Exercises that could grow but have no rule: they are listed too, so that this is the one place to choose it. */
+interface Off { key: string; ids: string[]; item: PlanItem; ex: Exercise; days: number[] }
+function useRules(block: Block): { list: View[]; still: string[]; off: Off[] } {
+  const s = useStore(), now = today(), { list, still } = rules(block, s.exercises), off = new Map<string, Off>();
+  block.days.forEach((d, n) => { if (!d.rest) for (const x of d.items) {
+    const ex = s.exercises.find((e) => e.id === x.exerciseId), item = { ...x, role: roleOf(x, ex, block) }, key = variantKey(x);
+    if (!ex || !adds(item.role) || !kindsOf(item, ex).length || progressionOf(item, ex).on) continue;
+    const r = off.get(key) ?? { key, ids: [], item, ex, days: [] };
+    r.ids.push(x.id); if (!r.days.includes(n)) r.days.push(n);
+    off.set(key, r);
+  } });
+  return { off: [...off.values()], still: still.filter((n) => ![...off.values()].some((o) => o.ex.name === n)), list: list.map((r) => {
     const at = placeOf(s.workouts, r.ex, s.settings.lastLocation), g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
     const max = maxAnywhere(s.workouts, r.ex, s.exercises, at, now), near = max ? [] : maxHistory(s.workouts, s.exercises).filter((x) => x.exerciseId !== r.ex.id && s.exercises.find((e) => e.id === x.exerciseId)?.direction === r.ex.direction).map((x) => `„${x.name}”`).slice(0, 2);
     const paces = kg.map(([h, k]) => paceOf(s.workouts, s.blocks, block, r, h, s.exercises, at, now, k, max?.kg[h])), grows = g.kind !== 'reps' && g.kind !== 'time' && !!progressionLabel(r.item, r.ex);
@@ -52,14 +62,14 @@ function RealWhy({ v }: { v: View }) {
 
 /** All rules of adding weight in one place, with where they lead. */
 export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen: (ids: string[]) => void; /** Asks for the first weight. */ onStart: (ids: string[]) => void }) {
-  const { list, still } = useRules(block);
-  if (!list.length && !still.length) return null;
+  const { list, still, off } = useRules(block);
+  if (!list.length && !still.length && !off.length) return null;
   // Before the first max there is no weight to tell anything about.
   const known = list.some((v) => v.kg.length);
   return (
     <section className={`card progresses ${known ? '' : 'bare'}`}>
       <div className="head"><h2>Progresja</h2><button type="button" onClick={() => go('ustawienia/progresje')}>Lista progresji ›</button></div>
-      <p className="muted">Kiedy i o ile rośnie ciężar. Dotknij zasady, żeby wybrać inną.</p>
+      <p className="muted">Kiedy i o ile rośnie ciężar. Jedna zasada działa we wszystkich sesjach z tymi samymi seriami. Dotknij jej, żeby wybrać inną.</p>
       {list.length > 0 && <div className="ptable">
         <div className="phead"><span>Ćwiczenie</span><span>Zasada</span><span>Najbliższy raz</span>{known && <><span>Za 8 tyg., gdy każda sesja się uda</span><span>Za 8 tyg. realnie</span></>}</div>
         {list.map((v) => (
@@ -72,8 +82,14 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
           </div>
         ))}
       </div>}
+      {off.length > 0 && <div className="ptable off">{off.map((v) => (
+        <div key={v.key}>
+          <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small></span>
+          <span><button type="button" className="rule" aria-label={`Progresja: ${v.ex.name}`} onClick={() => onOpen(v.ids)}>Bez progresji ✎<small>nic nie rośnie samo</small></button></span>
+        </div>
+      ))}</div>}
       {!known && list.length > 0 && <small className="muted">Gdy podasz ciężar, dopiszesz maks albo zrobisz pierwszy trening, zobaczysz tu też, dokąd zasada doprowadzi za 8 tygodni.</small>}
-      {still.length > 0 && <small className="muted">Bez dokładania: {still.join(', ')}. To rehab, ćwiczenia bez ciężaru albo z wybranym „Bez progresji”.</small>}
+      {still.length > 0 && <small className="muted">Bez dokładania: {still.join(', ')}. To rehab albo serie, które tylko odhaczasz.</small>}
     </section>
   );
 }

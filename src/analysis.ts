@@ -120,7 +120,7 @@ export const isNamed = (b: Block | undefined, direction: string) =>
   (BACK.includes(direction) && namesBack(b)) ||
   direction.toLowerCase().split(' / ').some((p) => (b?.priorities.toLowerCase() ?? '').includes(p));
 
-export const ROLES: [Role, string][] = [['progress', 'Progres'], ['size', 'Hipertrofia'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
+export const ROLES: [Role, string][] = [['progress', 'Siła'], ['size', 'Hipertrofia'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
 /** Roles that are meant to improve. */
 export const grows = (r: Role | undefined) => r === 'progress' || r === 'size';
 /** Maintaining means fewer sets, not the same weight for ever; only rehab never adds. */
@@ -228,7 +228,7 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   });
   const unmarked = used.filter((e) => !musclesOf(e).main.length).map((e) => e.name);
   if (unmarked.length) notes.push({ bad: false, text: `Zaznacz mięśnie w: ${unmarked.join(', ')}` });
-  if (used.length && !priority.size) notes.push({ bad: false, text: 'Żadne ćwiczenie nie jest na progres: zaznacz, na czym się skupiasz, albo ustaw rolę' });
+  if (used.length && !priority.size) notes.push({ bad: false, text: 'Żadne ćwiczenie nie rozwija siły ani masy: zaznacz, na czym się skupiasz, albo ustaw rolę' });
   return { weeks, split: all.split, notes };
 }
 

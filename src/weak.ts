@@ -41,7 +41,7 @@ export function ratioFixes(b: Block, exercises: Exercise[], ws: Workout[], r: Ra
       if (to == null) return [];
       return say(`Nie ma go w planie. Dzień ${to + 1}: dodaj na początek, 3 serie`, insert(to, { restSec: methodFor(protocol)?.restSec ?? (isWeighted(ex) ? 180 : 90), note: '', ...usual, protocol: { ...protocol, sets: 3 }, optional: false, role: 'progress', id: '', exerciseId: ex.id }));
     }
-    if (mine.some(({ i }) => roleOf(i, ex, b) === 'maintain' || i.optional)) return say('Jest tylko na utrzymanie albo opcjonalnie. Zmień na progres', change((i) => ({ ...i, role: roleOf(i, ex, b) === 'maintain' ? 'progress' : i.role, optional: false }), ex.id));
+    if (mine.some(({ i }) => roleOf(i, ex, b) === 'maintain' || i.optional)) return say('Jest tylko na utrzymanie albo opcjonalnie. Zmień rolę na „Siła”', change((i) => ({ ...i, role: roleOf(i, ex, b) === 'maintain' ? 'progress' : i.role, optional: false }), ex.id));
     const days = [...new Set(mine.map((m) => m.day))], sets = mine.reduce((n, m) => n + m.i.protocol.sets, 0) * week, to = days.length * week < 1.5 ? freeDay(days, 2) : undefined;
     if (sets < PLENTY && to != null) return say(`Robisz to raz w cyklu. Dzień ${to + 1}: dodaj drugi raz, 2 serie`, insert(to, { ...mine[0].i, group: undefined, key: undefined, protocol: { ...mine[0].i.protocol, sets: 2 } }));
     const least = [...mine].sort((x, y) => x.i.protocol.sets - y.i.protocol.sets)[0];

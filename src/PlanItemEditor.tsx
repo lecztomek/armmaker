@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, ProtocolType, WarmupStep } from './types.ts';
-import { fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, progressionLabel, progressionName, protocolLabel, warmupOf } from './logic.ts';
+import { fmt, fmtDate, handsOf, hasWeight, isTimed, maxFor, pctOf, startKg, today, usualPct, protocolLabel, warmupOf } from './logic.ts';
 import { adds, gives, isGrowthSet, methodOf, methodsOf, ROLE_HINT, ROLES, roleOf, switchMethod } from './analysis.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useStore } from './store.ts';
@@ -36,8 +36,8 @@ function StartField({ item, ex, onChange }: { item: PlanItem; ex: Exercise; onCh
   );
 }
 
-export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days, link, onProgression }: {
-  item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; /** Opens the rule shared by all sessions of a plan. */ onProgression?: () => void; /** Superset with the next exercise. */ link?: { name: string; on: boolean; set: (on: boolean) => void }; days?: { value: number; names: string[]; onChange: (i: number) => void };
+export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, onRemove, days, link }: {
+  item: PlanItem; block?: Block; name: string; onChange: (p: PlanItem) => void; onClose: () => void; onMove?: (d: number) => void; onRemove?: () => void; /** Superset with the next exercise. */ link?: { name: string; on: boolean; set: (on: boolean) => void }; days?: { value: number; names: string[]; onChange: (i: number) => void };
 }) {
   const p = item.protocol;
   const ex = useStore().exercises.find((e) => e.id === item.exerciseId);
@@ -75,9 +75,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
           </div>
         </>
       )}
-      {!adds(role) ? <p className="muted">W rehabie bez dokładania. Żeby ustawić progresję, wybierz inną rolę.</p>
-        : onProgression ? <button type="button" className="editable" onClick={onProgression}><span className="grow"><b>Progresja</b><small>{progressionName({ ...item, role }, ex)}{progressionLabel({ ...item, role }, ex) && ` · ${progressionLabel({ ...item, role }, ex)}`}</small></span><span>✎</span></button>
-        : <><h2>Progresja</h2><ProgressionPicker item={{ ...item, role }} ex={ex} onChange={onChange} /></>}
+      {!block && adds(role) && <><h2>Progresja</h2><ProgressionPicker item={{ ...item, role }} ex={ex} onChange={onChange} /></>}
       <Check label="★ Priorytetowe w tej sesji" checked={!!item.key} onChange={(key) => onChange({ ...item, key, optional: key ? false : item.optional })} />
       <Check label="Opcjonalne" checked={item.optional} onChange={(optional) => onChange({ ...item, optional, key: optional ? false : item.key })} />
       <Field label="Uwagi"><textarea value={item.note} onChange={(e) => onChange({ ...item, note: e.target.value })} /></Field>
