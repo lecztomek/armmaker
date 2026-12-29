@@ -10,7 +10,7 @@ import { BACK, DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
 import { TYPES } from './PlanItemEditor.tsx';
-import { Check, Chips, Field, Header, Sheet, Sub } from './ui.tsx';
+import { Check, Chips, Field, Header, Sheet, Sub, useWide } from './ui.tsx';
 
 export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial<Exercise>; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [e, set] = useState<Exercise>({
@@ -103,7 +103,7 @@ function Mini({ all }: { all: Series[] }) {
 type Filter = 'all' | 'plan' | 'test' | 'hidden';
 export function Exercises() {
   const { exercises, workouts, blocks } = useStore();
-  const [edit, setEdit] = useState<Partial<Exercise> | null>(null);
+  const [edit, setEdit] = useState<Partial<Exercise> | null>(null), wide = useWide();
   const [q, setQ] = useState(''), [filter, setFilter] = useState<Filter>('all');
   const used = new Set(blocks.find((b) => b.status === 'active')?.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))));
   const pass = (e: Exercise, f: Filter) => (f === 'hidden' ? !!e.archived : !e.archived && (f === 'all' || (f === 'plan' ? used.has(e.id) : isTestable(e, workouts))));
@@ -116,7 +116,7 @@ export function Exercises() {
     <main className="broad">
       <Header title="Plan"><button type="button" className="primary" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button></Header>
       <Sub of="plan" at="cwiczenia" />
-      <div className="base"><aside className="card">
+      <div className={wide ? 'column' : 'base'}><aside className="card basebar">
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
       {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}>{d}<small>{shown.filter((e) => e.direction === d).length}</small></button>)}</div>}
@@ -132,14 +132,16 @@ export function Exercises() {
           ))}
         </section>
       )}
-      <Grouped list={list} row={(e) => (
+      {wide && list.length > 0 && <section className="card"><table className="data rows"><thead><tr><th>Ćwiczenie</th><th>Kierunek</th><th>Mięśnie główne</th><th>Użycie</th><th className="r">Ostatnio</th></tr></thead>
+        <tbody>{[...list].sort((a, b) => DIRECTIONS.indexOf(a.direction) - DIRECTIONS.indexOf(b.direction) || a.name.localeCompare(b.name, 'pl')).map((e) => <tr key={e.id} className="link" onClick={() => setEdit(e)}><td><span className="named"><Photo ex={e} /><button type="button" className="cell">{e.name}</button></span></td><td>{e.direction}</td><td>{musclesOf(e).main.join(', ')}</td><td className="muted">{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test maksa', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(', ') || '–'}</td><td className="r"><Mini all={series.filter((x) => x.exerciseId === e.id)} /></td></tr>)}</tbody></table></section>}
+      {!wide && <Grouped list={list} row={(e) => (
         <button type="button" key={e.id} className="row exrow" onClick={() => setEdit(e)}>
           <Photo ex={e} />
           <span className="grow"><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test rekordu', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
           <small className="exmuscles">{musclesOf(e).main.join(', ')}</small>
           <Mini all={series.filter((x) => x.exerciseId === e.id)} />
         </button>
-      )} />
+      )} />}
       {!list.length && <p className="empty">Nic nie pasuje.</p>}
       </div></div>
       {edit && <ExerciseEditor initial={edit} onClose={() => setEdit(null)} />}

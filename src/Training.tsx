@@ -1,4 +1,5 @@
-import { planTests } from './advice.ts';
+import { History } from './History.tsx';
+import { testAdvice, planTests } from './advice.ts';
 import { joinedNext, linkNext, nextInSuperset, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
@@ -124,10 +125,10 @@ export function StartScreen({ preset }: { preset?: string }) {
       <section className="card wizard">
         {step === 'what' ? (
           <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, note].filter(Boolean).join(' ')}>
-            {block && trainIdx >= 0 && <Tile title={WHAT.plan} hint={`Następny: ${trainIdx + 1}. ${block.days[trainIdx].name || 'Trening'}`} main onClick={() => setWhat('plan')} />}
+            <div className="whats">{block && trainIdx >= 0 && <Tile title={WHAT.plan} hint={`Następny: ${trainIdx + 1}. ${block.days[trainIdx].name || 'Trening'}`} main onClick={() => setWhat('plan')} />}
             <Tile title={WHAT.free} hint="Ćwiczenia wybierasz sam" onClick={() => setWhat('free')} />
             <Tile title={WHAT.test} hint="Próby na 1 powtórzenie" onClick={() => setWhat('test')} />
-            <Tile title={WHAT.sparring} hint="Notatki i dni regeneracji" onClick={() => setWhat('sparring')} />
+            <Tile title={WHAT.sparring} hint="Notatki i dni regeneracji" onClick={() => setWhat('sparring')} /></div>
           </Step>
         ) : <Answer label="Co" value={WHAT[what!]} onClick={() => { setWhat(null); setDay(null); }} />}
         {step === 'day' && block && (
@@ -199,14 +200,19 @@ export function ExercisePicker({ onPick, onClose, tests, near, find = '' }: { /*
   const { exercises, workouts } = useStore(), fit = exercises.some((e) => !e.archived && isTestable(e, workouts));
   const [every, setEvery] = useState(!tests || !fit);
   const [q, setQ] = useState(find);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(false), [dir, setDir] = useState(''), wide = useWide(), blocks = useStore().blocks;
   if (creating) return <ExerciseEditor initial={{ name: q }} onClose={() => setCreating(false)} onSaved={onPick} />;
-  const list = exercises.filter((e) => !e.archived && (every || !!q || isTestable(e, workouts)) && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()));
+  const open = exercises.filter((e) => !e.archived && (every || !!q || isTestable(e, workouts))), dirs = [...new Set(open.map((e) => e.direction))];
+  const due = tests && wide && !q && !dir ? testAdvice(workouts, blocks.find((b) => b.status === 'active'), exercises, today()).filter((a) => a.level !== 'later' && a.from <= today()).map((a) => a.exercise) : [];
+  const row = (e: Exercise) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Photo ex={e} /><span className="grow"><b>{e.name}</b><small>{muscleLine(e)}</small></span>{near && <span className={`pill ${near(e).level}`}>{near(e).text}</span>}</button>;
+  const list = open.filter((e) => (!wide || !dir || e.direction === dir) && `${e.name} ${e.direction}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
+      {wide && dirs.length > 1 && <Chips label="Kierunek siły" options={[['', 'Wszystkie'], ...dirs.map((d) => [d, d] as const)]} value={dir} onChange={setDir} />}
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Photo ex={e} /><span className="grow"><b>{e.name}</b><small>{muscleLine(e)}</small></span>{near && <span className={`pill ${near(e).level}`}>{near(e).text}</span>}</button>} />
+      {due.length > 0 && <div className="exgroup due"><b>Pora na test</b><div className="exlist">{due.map(row)}</div></div>}
+      <Grouped list={list} row={row} />
       {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );
@@ -223,9 +229,11 @@ export function dropWorkout(w: Workout): boolean {
   return true;
 }
 
-export function WorkoutScreen({ id }: { id: string }) {
-  const w = useStore().workouts.find((x) => x.id === id);
+/** On a computer a finished one is shown first as a record; `edit` opens the form. */
+export function WorkoutScreen({ id, edit }: { id: string; edit?: boolean }) {
+  const w = useStore().workouts.find((x) => x.id === id), wide = useWide();
   if (!w) return <main><Header title="Trening" back="" /><p className="empty">Nie ma takiego treningu.</p></main>;
+  if (wide && w.status === 'done' && !edit) return <History at={id} />;
   return w.kind === 'sparring' ? <Sparring w={w} /> : <Session w={w} />;
 }
 
@@ -351,9 +359,9 @@ function Session({ w }: { w: Workout }) {
 
   return (
     <main className={`session-page ${rest ? 'with-rest' : ''} ${focus ? 'focus' : ''}`}>
-      {wide && w.items.length > 0 && <SessionPlan w={w} open={open} onOpen={setOpen} />}
+      {wide && w.items.length > 0 && <SessionPlan w={w} open={open} onOpen={setOpen}>{running && !w.past && <div className="restslot">{rest ? <RestBar rest={rest} onChange={setRest} /> : <p><b>Przerwa</b>Zegar ruszy tu po odhaczeniu serii.</p>}</div>}</SessionPlan>}
       {wide && w.items.length > 0 && <SessionSide s={s} w={w} item={w.items.find((i) => i.id === open) ?? w.items[0]} />}
-      <Header title={w.title} back={running ? '' : 'historia'}>
+      <Header title={wide && !running ? `Popraw: ${w.title}` : w.title} back={running ? '' : wide ? `historia/${w.id}` : 'historia'}>
         <button type="button" className="tag" onClick={() => setDetails(!details)} aria-expanded={details}>{w.location} · {fmtDate(w.date).slice(0, 5)}</button>
       </Header>
       {details && (
@@ -379,8 +387,9 @@ function Session({ w }: { w: Workout }) {
       })()}
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
       {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
+      {wide && !running && <button type="button" className="primary wide" onClick={() => go(`historia/${w.id}`)}>Gotowe</button>}
       <button type="button" className="danger" onClick={drop}>{isTest(w) ? 'Usuń test' : 'Usuń trening'}</button>
-      {rest && <RestBar rest={rest} onChange={setRest} />}
+      {rest && !(wide && running && !w.past && w.items.length > 0) && <RestBar rest={rest} onChange={setRest} />}
       {picking && <ExercisePicker tests={isTest(w)} onPick={pick} onClose={() => setPicking(null)} />}
       {protocolItem && <PlanItemEditor item={protocolItem} name={protocolItem.name} onChange={changeProtocol}
         link={(() => { const next = w.items[w.items.indexOf(protocolItem) + 1]; return next && !isTest(w) ? { name: next.name, on: joinedNext(w.items, protocolItem.id), set: (on: boolean) => put({ items: linkNext(w.items, protocolItem.id, on, uid()) }) } : undefined; })()} onClose={() => setProtocol(null)} />}

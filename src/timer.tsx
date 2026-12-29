@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmt } from './logic.ts';
+import { useWide } from './ui.tsx';
 import type { Hand } from './types.ts';
 
 /** The app makes no sounds, so it never stops music from other apps; phones that can, vibrate. */
@@ -74,9 +75,11 @@ export function HoldTimer({ side, title, onDone, onClose }: { side: HoldSide; ti
   const now = useNow(100), t = (now - start) / 1000 - PREP;
   const phase = t < 0 ? 'prep' : t < side.secs ? 'hold' : 'end';
   useEffect(() => { if (phase === 'hold') navigator.vibrate?.(300); else if (phase === 'end') finishSignal(); }, [phase]);
+  // On a computer it can also run in a window, with the session still in sight.
+  const wide = useWide(), [small, setSmall] = useState(() => localStorage.getItem('armmaker-hold') === 'window'), size = (on: boolean) => { localStorage.setItem('armmaker-hold', on ? 'window' : 'full'); setSmall(on); };
   const who = side.hand === 'B' ? '' : `${side.name}: `;
   return (
-    <div className={`hold ${phase} hand-${side.hand}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">
+    <div className={`hold ${phase} hand-${side.hand} ${wide && small ? 'windowed' : ''}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">
       <p>{title}{side.kg ? ` · ${fmt(side.kg)} kg` : ''}</p>
       <h2>{who}{phase === 'prep' ? 'przygotuj się' : phase === 'hold' ? 'TRZYMAJ' : 'koniec'}</h2>
       {phase !== 'end' ? <><div className="count">{phase === 'prep' ? Math.ceil(-t) : Math.ceil(side.secs - t)}</div>{phase === 'hold' && <p>minęło {Math.floor(t)} s</p>}</> : (
@@ -85,6 +88,7 @@ export function HoldTimer({ side, title, onDone, onClose }: { side: HoldSide; ti
       <div className="actions">
         <button type="button" className="ghost" onClick={() => setStart(Date.now())}>Od nowa</button>
         <button type="button" className="ghost" onClick={onClose}>Zamknij</button>
+        {wide && <button type="button" className="ghost" onClick={() => size(!small)}>{small ? 'Na cały ekran' : 'W oknie'}</button>}
       </div>
     </div>
   );

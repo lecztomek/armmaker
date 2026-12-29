@@ -5,7 +5,7 @@ import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Ju
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
 import { useStore } from './store.ts';
-import { Field, go, NumInput, Sheet } from './ui.tsx';
+import { Field, go, NumInput, Sheet, useWide } from './ui.tsx';
 
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
 const half = (n: number) => fmt(Math.round(n * 2 + 1e-9) / 2);
@@ -62,7 +62,7 @@ function RealWhy({ v }: { v: View }) {
 
 /** All rules of adding weight in one place, with where they lead. */
 export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen: (ids: string[]) => void; /** Asks for the first weight. */ onStart: (ids: string[]) => void }) {
-  const { list, still, off } = useRules(block);
+  const { list, still, off } = useRules(block), wide = useWide();
   if (!list.length && !still.length && !off.length) return null;
   // Before the first max there is no weight to tell anything about.
   const known = list.some((v) => v.kg.length);
@@ -71,14 +71,15 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
       <div className="head"><h2>Progresja</h2><button type="button" onClick={() => go('metody/progresje')}>Schematy progresji ›</button></div>
       <p className="muted">Kiedy i o ile rośnie ciężar. Jedna zasada działa we wszystkich sesjach z tymi samymi seriami. Dotknij jej, żeby wybrać inną.</p>
       {list.length > 0 && <div className="ptable">
-        <div className="phead"><span>Ćwiczenie</span><span>Zasada</span><span>Najbliższy raz</span>{known && <><span>Za 8 tyg., gdy każda sesja się uda</span><span>Za 8 tyg. realnie</span></>}</div>
+        <div className="phead"><span>Ćwiczenie</span><span>Zasada</span>{wide && known && <span className="r">Maks teraz</span>}<span className="r">Najbliższy raz</span>{known && <><span className="r">Za 8 tyg., gdy każda sesja się uda</span><span className="r">Za 8 tyg. realnie</span></>}</div>
         {list.map((v) => (
           <div key={v.key}>
-            <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small>{maxNow(v) && <small className="maxnow">Maks teraz: <b>{maxNow(v)}</b>{v.max && v.ex.perLocation && v.max.place !== v.at && ` (${v.max.place})`}</small>}</span>
+            <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small>{!wide && maxNow(v) && <small className="maxnow">Maks teraz: <b>{maxNow(v)}</b>{v.max && v.ex.perLocation && v.max.place !== v.at && ` (${v.max.place})`}</small>}</span>
             <span><button type="button" className="rule" aria-label={`Progresja: ${v.ex.name}`} onClick={() => onOpen(v.ids)}>{progressionName(v.item, v.ex)} ✎<small>{progressionLabel(v.item, v.ex) ? ruleText(v.g, v.item.protocol) : 'brak celu powtórzeń'}</small></button></span>
-            {!v.kg.length ? <span><button type="button" className="rule" onClick={() => onStart(v.ids)}>Podaj ciężar</button></span> : <><span><i>Najbliższy raz</i>{`${v.kg.map(([h, n]) => `${tag(h)}${fmt(n)}`).join(' · ')} kg`}</span>
-            <span><i>Za 8 tyg., gdy każda sesja się uda</i><span>{v.judged ? (ideal(v, 8) ? `${ideal(v, 8)} kg` : 'zależy od zapasu') : '–'}{v.judged?.week && <small>mało realne, stanie po ok. {v.judged.week} tyg.</small>}</span></span>
-            <span><i>Za 8 tyg. realnie</i><b>{v.judged ? `ok. ${real(v, 8)} kg` : '–'}{v.judged && real(v, 8, 'hi') !== real(v, 8) && <small>najwyżej {real(v, 8, 'hi')} kg</small>}</b></span>{v.judged && <RealWhy v={v} />}</>}
+            {wide && known && <span className="r">{maxNow(v) || '–'}</span>}
+            {!v.kg.length ? <span className="r"><button type="button" className="rule" onClick={() => onStart(v.ids)}>Podaj ciężar</button></span> : <><span className="r"><i>Najbliższy raz</i>{`${v.kg.map(([h, n]) => `${tag(h)}${fmt(n)}`).join(' · ')} kg`}</span>
+            <span className="r"><i>Za 8 tyg., gdy każda sesja się uda</i><span>{v.judged ? (ideal(v, 8) ? `${ideal(v, 8)} kg` : 'zależy od zapasu') : '–'}{v.judged?.week && <small>mało realne, stanie po ok. {v.judged.week} tyg.</small>}</span></span>
+            <span className="r"><i>Za 8 tyg. realnie</i><b>{v.judged ? `ok. ${real(v, 8)} kg` : '–'}{v.judged && real(v, 8, 'hi') !== real(v, 8) && <small>najwyżej {real(v, 8, 'hi')} kg</small>}</b></span>{v.judged && <RealWhy v={v} />}</>}
           </div>
         ))}
       </div>}

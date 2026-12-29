@@ -4,7 +4,7 @@ import { bodyViews, PARTS, withMeasurement, type PartDef, type PartView } from '
 import { ProgressChart } from './Chart.tsx';
 import { fmt, fmtDate, today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { Field, go, Header, NumInput, Sheet, Sub } from './ui.tsx';
+import { Field, go, Header, NumInput, Sheet, Sub, useWide } from './ui.tsx';
 
 const handsOfPart = (p: PartDef): Hand[] => (p.pair ? ['P', 'L'] : ['B']);
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
@@ -16,7 +16,7 @@ function Now({ v }: { v: PartView }) {
   })} {v.part.unit}</>;
 }
 export function BodyScreen() {
-  const s = useStore(), list = s.settings.body ?? [], views = bodyViews(list), [editing, setEditing] = useState<string | null>(null), now = today();
+  const s = useStore(), list = s.settings.body ?? [], views = bodyViews(list), [editing, setEditing] = useState<string | null>(null), now = today(), wide = useWide(), used = PARTS.filter((p) => list.some((m) => m.v[p.id]));
   return (
     <main className="broad">
       <Header title="Postęp"><button type="button" className="primary" onClick={() => setEditing(now)}>+ Dodaj pomiar</button></Header>
@@ -29,7 +29,9 @@ export function BodyScreen() {
           {v.series.points.length > 1 && <ProgressChart compact height={190} series={v.series} plan={[]} goals={{}} now={v.last.date} forecasts={[]} />}
         </section>
       ))}</div>
-      {list.length > 0 && <section className="card"><h2>Wszystkie wpisy</h2>{[...list].reverse().map((m) => (
+      {list.length > 0 && wide && <section className="card"><h2>Wszystkie wpisy</h2><table className="data rows"><thead><tr><th>Data</th>{used.map((p) => <th key={p.id} className="r">{p.name}{p.pair ? ' P / L' : ''} ({p.unit})</th>)}<th /></tr></thead>
+        <tbody>{[...list].reverse().map((m) => <tr key={m.date} className="link" onClick={() => setEditing(m.date)}><td><b>{fmtDate(m.date)}</b></td>{used.map((p) => <td key={p.id} className="r">{m.v[p.id] ? handsOfPart(p).map((h) => fmt(m.v[p.id][h]) || '–').join(' / ') : '–'}</td>)}<td className="r"><button type="button" className="cell" aria-label={`Zmień pomiar z ${fmtDate(m.date)}`}>Zmień</button></td></tr>)}</tbody></table></section>}
+      {list.length > 0 && !wide && <section className="card"><h2>Wszystkie wpisy</h2>{[...list].reverse().map((m) => (
         <button type="button" key={m.date} className="item-head" aria-label={`Zmień pomiar z ${fmtDate(m.date)}`} onClick={() => setEditing(m.date)}><span><b>{fmtDate(m.date)}</b><small>{PARTS.filter((p) => m.v[p.id]).map((p) => `${p.name} ${handsOfPart(p).filter((h) => m.v[p.id][h]).map((h) => `${tag(h)}${fmt(m.v[p.id][h])}`).join(' / ')}`).join(' · ')}</small></span><span className="state">›</span></button>
       ))}</section>}
       {editing && <BodyForm key={editing} start={editing} onClose={() => setEditing(null)} />}

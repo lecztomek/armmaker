@@ -6,7 +6,7 @@ import { drift, lifts, planResults, weekly, type Measure, type PlanResult, type 
 import { addDays, daysBetween, fmt, fmtDate, plural, today } from './logic.ts';
 import { VERDICT } from './status.ts';
 import { useStore } from './store.ts';
-import { Fold, go, useWidth } from './ui.tsx';
+import { Fold, go, useWide, useWidth } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
@@ -21,8 +21,8 @@ export function useInsight() {
   return { s, now, plan, all, series, results: planResults(s.workouts, s.blocks, s.exercises, plan, all, series, now) };
 }
 
-const StyleLegend = () => <span className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]}</span>)}</span>;
-function SplitBar({ split }: { split: Split }) {
+export const StyleLegend = () => <span className="legend">{STYLES.map((k) => <span key={k}><i className={k} />{STYLE_NAME[k]}</span>)}</span>;
+export function SplitBar({ split }: { split: Split }) {
   const sum = total(split);
   return <div className="split" role="img" aria-label={STYLES.map((k) => `${STYLE_NAME[k]} ${Math.round((split[k] / sum) * 100)}%`).join(', ')}>{STYLES.map((k) => split[k] > 0 && <i key={k} className={k} style={{ flexGrow: split[k] }} />)}</div>;
 }
@@ -68,8 +68,10 @@ export function WeekChart() {
 }
 
 /** How much time training takes: the sums, week by week, and how long each training usually is. */
+/** On a computer the long list waits behind a click, so that both charts stand level. */
+const Usual = ({ wide, children }: { wide: boolean; children: ReactNode }) => wide ? <details><summary>Ile zwykle trwa każda sesja</summary>{children}</details> : <>{children}</>;
 export function TimeCard() {
-  const { s, now } = useInsight(), t = timeSpent(s.workouts, now), [pick, setPick] = useState<number | null>(null), [box, W] = useWidth(340);
+  const { s, now } = useInsight(), t = timeSpent(s.workouts, now), wide = useWide(), [pick, setPick] = useState<number | null>(null), [box, W] = useWidth(340);
   if (!t) return null;
   const H = W > 600 ? 220 : 170, T = 12, B = 22, n = Math.max(t.weeks.length, 6), step = (W - L - R) / n, bw = Math.min(48, step - 4), most = Math.max(60, ...t.weeks.map((w) => w.min)) * 1.05, grid = [30, 60, 120, 240].find((g) => most / g <= 4.5) ?? 480;
   const y = (v: number) => T + (1 - v / most) * (H - T - B), x = (i: number) => L + i * step, at = pick ?? t.weeks.length - 1, w = t.weeks[at];
@@ -90,10 +92,10 @@ export function TimeCard() {
           ))}
         </svg>
       </figure>
-      <h3>Ile zwykle trwa</h3>
+      <Usual wide={wide}><h3>Ile zwykle trwa</h3>
       <div className="lines">{t.days.map((d) => <div key={d.title}><span>{d.title}<small>{plural(d.count, 'raz', 'razy', 'razy')}</small></span><b>{hours(d.min)}</b></div>)}
         {t.perSet > 0 && <div><span>Jedna seria<small>razem z przerwą i rozgrzewką</small></span><b>{fmt(Math.round(t.perSet * 10) / 10)} min</b></div>}</div>
-      {t.unknown > 0 && <p className="muted">Bez czasu: {plural(t.unknown, 'trening', 'treningi', 'treningów')} (dopisane później, krótsze niż 5 min albo dłuższe niż 4 h).</p>}
+      {t.unknown > 0 && <p className="muted">Bez czasu: {plural(t.unknown, 'trening', 'treningi', 'treningów')} (dopisane później, krótsze niż 5 min albo dłuższe niż 4 h).</p>}</Usual>
     </section>
   );
 }
@@ -101,7 +103,7 @@ export function TimeCard() {
 /** One small line per result on a common time axis, so growth can be read against the plans above. */
 /** Working weights only; the maxes have their own chart. */
 export function Growth({ onPick, picked }: { onPick?: (key: string) => void; picked?: string }) {
-  const { now, plan, series } = useInsight();
+  const { now, plan, series } = useInsight(), wide = useWide();
   const rows = series.filter((x) => x.kind === 'work' && x.points.length > 1);
   if (!rows.length) return <p className="empty">Wykresy przyrostów pojawią się po drugim wyniku tego samego ćwiczenia.</p>;
   const from = rows.map((x) => x.points[0].date).sort()[0], span = Math.max(14, daysBetween(from, now)), x = (d: string) => (daysBetween(from, d) / span) * (W - 12) + 6, past = plan.filter((p) => p.to >= from);
@@ -115,7 +117,7 @@ export function Growth({ onPick, picked }: { onPick?: (key: string) => void; pic
     return (
       <button type="button" className="spark" aria-pressed={picked === r.key} onClick={() => onPick?.(r.key)}>
         <span><b>{r.name}</b><small>{r.detail}</small></span><b className={dir(d)}>{signed(d)}</b>
-        <svg viewBox={`0 0 ${W} 48`} className="chart" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} 48`} className="chart" aria-hidden="true" preserveAspectRatio={wide ? 'none' : undefined}>
           {past.map((p) => { const a = Math.max(0, x(p.from)), z = Math.min(W, x([p.to, now].sort()[0])); return <g key={p.id}><rect x={a} y="0" width={Math.max(0, z - a)} height="48" className={`phase ${p.focus(r.direction) === 'progress' ? 'focus' : ''}`} /><line x1={a} x2={a} y1="0" y2="48" className="grid" /></g>; })}
           {r.hands.map((h) => { const pts = r.points.filter((p) => p.kg[h]), q = pts.at(-1); return <g key={h}><path className={`line ${h}`} d={pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.kg[h]!).toFixed(1)}`).join('')} />{q && <circle cx={x(q.date)} cy={y(q.kg[h]!)} r="4" className={`dot ${h}`} />}</g>; })}
         </svg>
@@ -126,7 +128,7 @@ export function Growth({ onPick, picked }: { onPick?: (key: string) => void; pic
   return (
     <section className="card growth">
       <h2>Jak rosły wyniki</h2>
-      <PlanAxis plan={past} from={from} now={now} x={x} />
+      {!wide && <PlanAxis plan={past} from={from} now={now} x={x} />}
       {group('work', 'Ciężary robocze')}
       <span className="legend"><span><i className="key P" />prawa</span><span><i className="key L" />lewa</span><span>tło: plan rozwijał ten kierunek</span></span>
     </section>
@@ -187,6 +189,10 @@ export const Sure = ({ r }: { r: PlanResult }) => r.sure > 0 && <p className="su
 export function Measures({ list }: { list: Measure[] }) {
   return list.length > 0 && <div className="lines">{list.map((m) => <div key={m.exerciseId}><span>{m.name}<small>{m.hands.length ? `${m.hands.map((h) => `${h.hand === 'B' ? '' : `${h.hand} `}${m.pct == null ? one(h.is) : `${one(h.was)} → ${one(h.is)}`}`).join(' · ')} kg` : 'jeszcze bez maksa'}{m.pct != null && (m.tested ? ' · potwierdzone testem' : ' · szacunek z treningów')}{m.pct == null && m.hands.length > 0 && ' · czeka na treningi albo test'}</small></span><b className={m.pct == null ? 'muted' : dir(m.pct)}>{m.pct == null ? '–' : signed(m.pct)}</b></div>)}</div>;
 }
+/** Change of strength, direction by direction. */
+export function Gains({ r, top = Math.max(5, ...r.gains.map((g) => Math.abs(g.pct))) }: { r: PlanResult; top?: number }) {
+  return r.gains.length > 0 && <div className="gaps">{r.measures.length > 0 && <h3>Kierunki, z serii i maksów</h3>}{r.gains.map((g) => <div key={g.direction}><span>{g.direction}{g.focus && ' ★'}</span><div className="track mid"><i className={dir(g.pct)} style={{ width: `${(Math.abs(g.pct) / top) * 50}%`, [g.pct < 0 ? 'right' : 'left']: '50%' }} /></div><b>{signed(g.pct)}</b></div>)}</div>;
+}
 export function PlanCards({ results }: { results: PlanResult[] }) {
   if (!results.length) return <p className="empty">Efekty planu pojawią się po pierwszych treningach.</p>;
   const top = Math.max(5, ...results.flatMap((r) => r.gains.map((g) => Math.abs(g.pct))));
@@ -196,7 +202,7 @@ export function PlanCards({ results }: { results: PlanResult[] }) {
       <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${r.early ? 'Wstępnie: ' : ''}${signed(r.gain)} ${r.measures.length ? 'w ćwiczeniach testujących' : 'w priorytetach'}`}</b><small>{r.text}</small></span></div>
       <Sure r={r} />
       <Measures list={r.measures} />
-      {r.gains.length > 0 && <div className="gaps">{r.measures.length > 0 && <h3>Kierunki, z serii i maksów</h3>}{r.gains.map((g) => <div key={g.direction}><span>{g.direction}{g.focus && ' ★'}</span><div className="track mid"><i className={dir(g.pct)} style={{ width: `${(Math.abs(g.pct) / top) * 50}%`, [g.pct < 0 ? 'right' : 'left']: '50%' }} /></div><b>{signed(g.pct)}</b></div>)}</div>}
+      <Gains r={r} top={top} />
       <p className="muted">{Math.round(r.weeks)} tyg. · {plural(r.real.trainings.done, 'trening', 'treningi', 'treningów')} z {r.real.trainings.planned} · {Math.round(total(r.split) / r.weeks)} serii na tydzień</p>
       {total(r.split) > 0 && <><SplitBar split={r.split} /><StyleLegend /></>}
       <button type="button" className="ghost" onClick={() => go(`raport/${r.block.id}`)}>Pełny raport</button>

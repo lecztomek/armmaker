@@ -2,17 +2,16 @@ import { LengthLog, PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import type { Block } from './types.ts';
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, maxHistory, plural, runText, today } from './logic.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
 import { planChanges } from './changes.ts';
 import { ChangesCard } from './ChangesCard.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
-import { planSpan } from './length.ts';
-import type { PlanResult } from './insight.ts';
 import { Growth, Measures, Sure, PlanCards, RealityCard, RealityDetails, TimeCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { WeekCards } from './Week.tsx';
+import { Activity, Summary } from './DeskProgress.tsx';
 import { Fold, Header, Part, Sub, useWide } from './ui.tsx';
 
 const TABS = ['wyniki', 'aktywnosc'];
@@ -23,27 +22,13 @@ export function Records({ tab = '' }: { tab?: string }) {
     <main className="broad">
       <Header title="Postęp" />
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
-      {at === '' && wide && <Kpis results={results} />}
-      {at === '' && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
+      {at === '' && wide && <Summary />}
+      {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
       {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><div className="results"><Trends key={pick} pick={pick} kind="work" />{series.some((x) => x.kind === 'work') && <Fold title="Jak rosły wyniki"><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></Fold>}</div></>}
-      {at === 'aktywnosc' && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
+      {at === 'aktywnosc' && wide && <Activity />}
+      {at === 'aktywnosc' && !wide && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>
   );
-}
-
-/** The numbers to start from, side by side. */
-function Kpis({ results }: { results: PlanResult[] }) {
-  const { s, series } = useInsight(), r = results.find((x) => x.block.status === 'active') ?? results[0];
-  if (!r) return null;
-  const span = r.block.status === 'active' ? planSpan(s.workouts, r.block, today()) : null, maxes = maxHistory(s.workouts, s.exercises).length;
-  const list: [string, string, string][] = [
-    [r.measures.length ? 'Ćwiczenia testujące' : 'Priorytety planu', r.gain == null ? '–' : `${r.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(r.gain * 10) / 10))}%`, r.gain == null ? 'za mało danych' : 'od początku planu'],
-    ['Treningi', `${r.real.trainings.done} z ${r.real.trainings.planned}`, 'plan do dziś'],
-    ['Serie', `${r.real.sets.done} z ${r.real.sets.planned}`, 'w zrobionych treningach'],
-    span ? ['Tydzień planu', `${Math.min(span.week, span.weeks)} z ${span.weeks}`, `do ${fmtDate(span.end)}`] : ['Długość planu', plural(Math.round(r.weeks), 'tydzień', 'tygodnie', 'tygodni'), r.block.name],
-    ['Śledzone', String(series.filter((x) => x.kind === 'work').length), `serii ciężarów, maksy: ${maxes}`],
-  ];
-  return <section className="card kpis">{list.map(([name, value, note]) => <div key={name}><small>{name}</small><b>{value}</b><small>{note}</small></div>)}</section>;
 }
 
 /** What came of a plan: the last part of the plan itself. */
@@ -55,6 +40,12 @@ export function BlockReport({ b }: { b: Block }) {
   const time = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
   const r = blockReport(s.workouts, b, s.exercises);
   const changed = planChanges(s.workouts, s.blocks, s.exercises).filter((c) => c.blockId === b.id).length;
+  const wide = useWide();
+  const maxes = <Fold always={!wide || !r.tests.length} title="Maksy: przed → po" note={tally(r.tests)}><section className="card changes"><h2>Maksy: przed → po</h2>
+    {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="muted">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}</section></Fold>;
+  const weights = <Fold always={!wide} title="Ciężary robocze: początek → teraz" note={tally(r.training)}><section className="card changes"><h2>Ciężary robocze: początek → teraz</h2>
+    {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="muted">Brak treningów w tym planie.</p>}</section></Fold>;
+  const log = <Fold always title="Zmiany w planie" note={changed ? plural(changed, 'zmiana', 'zmiany', 'zmian') : 'brak zmian'}><ChangesCard blockId={b.id} /></Fold>;
   return (
       <>
       <div className="halfs"><div className="column">
@@ -73,16 +64,8 @@ export function BlockReport({ b }: { b: Block }) {
         {a.rest != null && <div><span>Średni odstęp między seriami<small>przerwa w planie {time(a.plannedRest!)}</small></span><b>{time(a.rest)}</b></div>}
       </div></RealityCard>}
       </div></div>
-      <h2 className="section">Szczegóły</h2>
-      <div className="halfs"><div className="column">
-      <Fold always title="Maksy: przed → po" note={tally(r.tests)}><section className="card"><h2>Maksy: przed → po</h2>
-      {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="muted">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}</section></Fold>
-      <Fold always title="Ciężary robocze: początek → teraz" note={tally(r.training)}><section className="card"><h2>Ciężary robocze: początek → teraz</h2>
-      {r.training.length ? <Changes list={r.training} noun={['sesja', 'sesje', 'sesji']} /> : <p className="muted">Brak treningów w tym planie.</p>}</section></Fold>
-      </div><div className="column">
-      {own && <RealityDetails r={own.real} />}
-      <Fold always title="Zmiany w planie" note={changed ? plural(changed, 'zmiana', 'zmiany', 'zmian') : 'brak zmian'}><ChangesCard blockId={b.id} /></Fold>
-      </div></div>
+      {wide ? <><h2 className="section">Ciężary i maksy</h2>{weights}{maxes}<h2 className="section">Objętość</h2>{own && <RealityDetails r={own.real} />}<h2 className="section">Zmiany</h2>{log}</>
+        : <><h2 className="section">Szczegóły</h2><div className="halfs"><div className="column">{maxes}{weights}</div><div className="column">{own && <RealityDetails r={own.real} />}{log}</div></div></>}
       </>
   );
 }

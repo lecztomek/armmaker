@@ -48,7 +48,7 @@ export function SettingsScreen() {
   return (
     <main className="broad">
       <Header title="Ustawienia" back={wide ? undefined : settingsBack()} />
-      <div className="halfs">
+      <div className={wide ? 'column settings' : 'halfs'}>
       <div className="column">
       <section className="card">
         <h2>Konto</h2>

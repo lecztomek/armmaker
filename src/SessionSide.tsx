@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Workout, WorkoutItem } from './types.ts';
 import { Did } from './Did.tsx';
 import { ProgressChart } from './Chart.tsx';
@@ -6,7 +7,7 @@ import { fmt, fmtDate, handsOf, maxFor, newestFirst, progressionLabel, protocolL
 import type { State } from './store.ts';
 
 /** On a computer, left of the form: the whole session, a click opens an exercise. */
-export function SessionPlan({ w, open, onOpen }: { w: Workout; open: string | null; onOpen: (id: string) => void }) {
+export function SessionPlan({ w, open, onOpen, children }: { children?: ReactNode; w: Workout; open: string | null; onOpen: (id: string) => void }) {
   const sets = w.items.flatMap((i) => (i.skipped ? [] : i.sets));
   return (
     <nav className="splan card" aria-label="Plan sesji">
@@ -14,6 +15,7 @@ export function SessionPlan({ w, open, onOpen }: { w: Workout; open: string | nu
       {w.items.map((i, n) => { const done = i.sets.filter((x) => x.done).length; return (
         <button type="button" key={i.id} aria-current={i.id === open ? 'step' : undefined} onClick={() => onOpen(i.id)}><i>{i.skipped ? '–' : done === i.sets.length ? '✓' : n + 1}</i><span>{i.key && '★ '}{i.name}<small>{protocolLabel(i.protocol)}{!i.skipped && ` · ${done}/${i.sets.length}`}</small></span></button>
       ); })}
+      {children}
     </nav>
   );
 }

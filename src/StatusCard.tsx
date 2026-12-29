@@ -5,7 +5,7 @@ import { useStore } from './store.ts';
 import { go, More } from './ui.tsx';
 
 const ICON: Record<Trend, string> = { up: '▲', flat: '■', down: '▼', wait: '…' };
-const word = (l: LiftStatus) => ({ up: 'rośnie', flat: l.role === 'maintain' ? 'trzyma się' : 'stoi', down: 'spada', wait: 'za mało sesji' })[l.trend];
+export const word = (l: LiftStatus) => ({ up: 'rośnie', flat: l.role === 'maintain' ? 'trzyma się' : 'stoi', down: 'spada', wait: 'za mało sesji' })[l.trend];
 const useStatus = () => { const s = useStore(); return status(s.workouts, s.blocks.find((b) => b.status === 'active'), s.exercises, today()); };
 
 /** One line on the start screen. */
@@ -31,11 +31,12 @@ export function StatusCard() {
         {group('Hipertrofia', judged.filter((l) => l.role === 'size'))}
         {group('Utrzymanie', judged.filter((l) => l.role === 'maintain'))}
         {wait.length > 0 && <p className="muted">Jeszcze bez oceny: {[...new Set(wait.map((l) => l.name))].join(', ')}.</p>}
-        <More title="Jak to liczę"><small className="muted">Ostatnie 8 tygodni: najlepszy wynik z ostatnich sesji wobec wcześniejszych. Liczy się ciężar i powtórzenia. Dwa testy tej samej siły różnią się zwykle o ok. 4%, więc mniejszą zmianę maksa potwierdź kolejnym testem.</small><Why list={PROGRESS} /></More>
+        <HowStatus />
       </section>
     </div>
   );
 }
+export const HowStatus = () => <More title="Jak to liczę"><small className="muted">Ostatnie 8 tygodni: najlepszy wynik z ostatnich sesji wobec wcześniejszych. Liczy się ciężar i powtórzenia. Dwa testy tej samej siły różnią się zwykle o ok. 4%, więc mniejszą zmianę maksa potwierdź kolejnym testem.</small><Why list={PROGRESS} /></More>;
 
 function Lift({ l }: { l: LiftStatus }) {
   const ok = l.role === 'maintain' && l.trend === 'flat';

@@ -29,18 +29,7 @@ export function Dashboard() {
   const begun = block && (blockWorkouts(s.workouts, block).at(-1)?.date ?? block.startedAt);
   const v = volume(day?.items ?? [], s.exercises), st = status(s.workouts, block, s.exercises, now), span = block && planSpan(s.workouts, block, now), gain = results.find((x) => x.block.id === block?.id)?.gain;
   const maxes = series.filter((x) => x.kind === 'max'), perWeek = block ? Math.max(1, Math.round((block.days.filter((d) => !d.rest).length * 7) / Math.max(1, block.days.length))) : 0;
-  return (
-    <main className="dash broad">
-      <Header title={LONG[weekday][0].toUpperCase() + LONG[weekday].slice(1)} />
-      {s.workouts.filter((w) => w.status === 'active').sort(newestFirst).map((w) => (
-        <section key={w.id} className="card resume">
-          <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)}{w.location && ` · ${w.location}`}</small></span>
-          <span className="actions"><button type="button" className="danger" onClick={() => dropWorkout(w)}>Usuń</button><button type="button" className="primary" onClick={() => go(`trening/${w.id}`)}>Wróć ›</button></span>
-        </section>
-      ))}
-      {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
-
-      <div className="half">
+  const todayCard = (
       <section className={`card today ${wide ? '' : 'tone1'}`}>
         <Head title="Dzisiaj" note={fmtDate(now)} />
         {day ? (
@@ -54,33 +43,43 @@ export function Dashboard() {
               <button type="button" className="ghost" onClick={() => go('start')}>Coś innego</button>{wide && <button type="button" className="ghost" onClick={() => setPast(true)}>Dopisz wstecz</button>}</div></>
         )}
       </section>
-      {goals.length > 0 && <button type="button" className="card aimtile" onClick={() => go('cele')}><b className="tiletitle">Cele</b>{goals.slice(0, wide ? 4 : 2).map((g) => (
+  );
+  const aims = goals.length > 0 && <button type="button" className="card aimtile" onClick={() => go('cele')}>{wide ? <span className="head"><b className="tiletitle">Cele</b><span className="jump">Więcej ›</span></span> : <b className="tiletitle">Cele</b>}{goals.slice(0, wide ? 4 : 2).map((g) => (
         <span key={g.exercise.id} className="aimrow"><span className="blockline"><b>{g.exercise.name}</b><small>{g.by ? `do ${fmtDate(g.by)}` : ''}</small></span>
           {g.hands.map((h) => <span key={h.hand} className="aimhand"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><span className="track"><i className={h.hand} style={{ width: `${Math.min(100, Math.max(4, (h.today != null ? h.todayPart : h.part) * 100))}%` }} /></span><b>{h.today != null && 'ok. '}{h.last == null ? '–' : fmt(h.today ?? h.last)} / {fmt(h.goal)}</b></span>)}</span>
-      ))}</button>}
-      </div>
-
-      <div className="half">
-      <div className="duo">
-        <button type="button" className="card bento" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
+      ))}</button>;
+  const weekTile = <button type="button" className="card bento" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
           <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
           {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
-          <small>{week?.target ? `${sets} z ${Math.round(week.target)} serii` : plural(sets, 'seria', 'serie', 'serii')}</small></button>
-        {block && <button type="button" className="card bento planbox" onClick={() => go(`raport/${block.id}`)}><small>{block.name}</small>
+          <small>{week?.target ? `${sets} z ${Math.round(week.target)} serii` : plural(sets, 'seria', 'serie', 'serii')}</small></button>;
+  const planTile = block && <button type="button" className="card bento planbox" onClick={() => go(`raport/${block.id}`)}><small>{wide ? 'Efekty planu' : block.name}</small>
           <b className={gain == null && !span ? 'midnum' : 'bignum'}>{gain != null ? `${gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(gain * 10) / 10))}%` : span ? <>{Math.min(span.week, span.weeks)}<em> z {span.weeks} tyg.</em></> : 'Przed startem'}</b>
+          {wide && gain != null && <small>siła w tym, co plan rozwija, od jego początku</small>}
           {span && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, ((span.week - 0.5) / span.weeks) * 100)}%` }} /></span>}
-          <small>{[st.verdict !== 'wait' && VERDICT[st.verdict][1], gain != null && span ? `${span.week}. tydzień z ${span.weeks}` : begun ? `od ${fmtDate(begun)}` : ''].filter(Boolean).join(', ')}</small>{st.verdict !== 'wait' && wide && <small>{counts(st)}</small>}</button>}
-      </div>
-      {block && <PlanEnd block={block} only />}
-      <div className="duo"><WeakTile /><BodyTile /></div>
-
-      {wide && maxes.length > 0 && (
+          <small>{[st.verdict !== 'wait' && VERDICT[st.verdict][1], gain != null && span ? `${span.week}. tydzień z ${span.weeks}` : begun ? `od ${fmtDate(begun)}` : ''].filter(Boolean).join(', ')}</small>{st.verdict !== 'wait' && wide && <small>{counts(st)}</small>}</button>;
+  const maxesCard = maxes.length > 0 && (
         <section className="card">
           <Head title="Maksy" to="maksy" />
           <MaxesChart list={maxes} height={240} brief />
         </section>
-      )}
-      </div>
+      );
+  return (
+    <main className="dash broad">
+      <Header title={LONG[weekday][0].toUpperCase() + LONG[weekday].slice(1)} />
+      {s.workouts.filter((w) => w.status === 'active').sort(newestFirst).map((w) => (
+        <section key={w.id} className="card resume">
+          <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)}{w.location && ` · ${w.location}`}</small></span>
+          <span className="actions"><button type="button" className="danger" onClick={() => dropWorkout(w)}>Usuń</button><button type="button" className="primary" onClick={() => go(`trening/${w.id}`)}>Wróć ›</button></span>
+        </section>
+      ))}
+      {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
+
+      {wide ? <>
+        <div className="dashtop">{todayCard}<div className="dashtiles">{weekTile}{planTile}<WeakTile /><BodyTile /></div></div>
+        {block && <PlanEnd block={block} only />}
+        {(aims || maxesCard) && <div className={aims && maxesCard ? 'halfs even' : ''}>{aims}{maxesCard}</div>}
+      </> : <><div className="half">{todayCard}{aims}</div>
+      <div className="half"><div className="duo">{weekTile}{planTile}</div>{block && <PlanEnd block={block} only />}<div className="duo"><WeakTile /><BodyTile /></div></div></>}
 
       {past && <PastSheet onClose={() => setPast(false)} />}
     </main>

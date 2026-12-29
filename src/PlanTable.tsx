@@ -2,9 +2,9 @@ import { joinedNext, linkNext, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { Block, Day, Exercise, PlanItem, Role } from './types.ts';
 import { analyse, character, contribution, effective, gives, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, total, volume, weights, switchMethod, type Level, type Split, type Style } from './analysis.ts';
-import { fmt, hasWeight, startLabel, usualPct, uid } from './logic.ts';
+import { fmt, hasWeight, protocolLabel, startLabel, usualPct, uid } from './logic.ts';
 import { KgLine } from './KgLine.tsx';
-import { NumInput } from './ui.tsx';
+import { go, NumInput } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const LEVEL: Record<Level, string> = { none: 'brak', low: 'mało', ok: 'ok', high: 'dużo' };
@@ -101,11 +101,11 @@ export interface TableActions {
 export function PlanTable({ block, exercises, act, side, addDay }: { block: Block; exercises: Exercise[]; act: TableActions; side?: ReactNode; addDay: (rest: boolean) => void }) {
   const next = block.days[block.pos];
   const [picked, set] = useState<string>(() => lastDay.get(block.id) ?? (next && !next.rest ? next : block.days.find((d) => !d.rest))?.id ?? ''), pick = (id: string) => { lastDay.set(block.id, id); set(id); };
-  const [used, setUsed] = useState<string | null>(null), [active, setActive] = useState<string | null>(null), count = useRef(block.days.length);
+  const [active, setActive] = useState<string | null>(null), count = useRef(block.days.length);
   // A day just added or copied is the one to work on.
   useEffect(() => { if (block.days.length === count.current + 1 && picked !== ALL && !block.days.at(-1)!.rest) pick(block.days.at(-1)!.id); count.current = block.days.length; }, [block.days, picked]);
   const all = picked === ALL, one = block.days.find((d) => d.id === picked) ?? block.days[0];
-  const day = all ? block.days.find((d) => d.id === used && !d.rest) ?? block.days.find((d) => !d.rest) : one?.rest ? undefined : one, n = block.days.findIndex((d) => d.id === day?.id);
+  const day = all || one?.rest ? undefined : one, n = block.days.findIndex((d) => d.id === day?.id);
   return (
     <div className="planwork">
       <nav className="daylist" aria-label="Dni cyklu">
@@ -116,10 +116,11 @@ export function PlanTable({ block, exercises, act, side, addDay }: { block: Bloc
         <button type="button" className="new" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="new" onClick={() => addDay(true)}>+ Dzień wolny</button>
       </nav>
-      <div className="plan">{block.days.map((d, i) => (all || d.id === one?.id) && <Session key={d.id} block={block} d={d} i={i} last={i === block.days.length - 1} exercises={exercises} act={act} used={all && d.id === day?.id} onUse={(item) => { setUsed(d.id); setActive(item); }} />)}
-        <small className="muted">⠿ przeciągnij, żeby zmienić kolejność albo przenieść na inny dzień z listy</small></div>
+      <div className="plan">{all ? <CycleBoard block={block} exercises={exercises} act={act} onOpen={pick} /> : one && <Session key={one.id} block={block} d={one} i={block.days.indexOf(one)} last={one === block.days.at(-1)} exercises={exercises} act={act} onUse={setActive} />}
+        <small className="muted">⠿ przeciągnij, żeby zmienić kolejność albo przenieść na inny dzień{!all && ' z listy'}</small></div>
       <aside className="planside">{side}
         {day && <section className="card"><h2>{n + 1}. {day.name || 'Trening'}</h2><SessionBars block={block} day={day} exercises={exercises} active={active} /></section>}
+        {all && <Analysis block={block} exercises={exercises} />}
       </aside>
     </div>
   );
@@ -127,20 +128,45 @@ export function PlanTable({ block, exercises, act, side, addDay }: { block: Bloc
 const ALL = 'all';
 /** The day last worked on, by plan, so that a look at another part does not lose it. */
 const lastDay = new Map<string, string>();
+/** Opens the editor at a day. */
+export const openDay = (block: Block, day: string) => { lastDay.set(block.id, day); go(`plan/${block.id}`); };
 
-function Session({ block, d, i, last, exercises, act, used, onUse }: { block: Block; d: Day; i: number; last: boolean; exercises: Exercise[]; act: TableActions; /** The side panel tells about this one. */ used: boolean; onUse: (item: string | null) => void }) {
+/** The order of the days in one line; days off take only as much place as they need. */
+export function CycleStrip({ block, exercises }: { block: Block; exercises: Exercise[] }) {
+  return <ol className="cyclestrip" aria-label="Kolejność dni">{block.days.map((d, i) => { const v = volume(d.rest ? [] : d.items, exercises); return (
+    <li key={d.id} className={d.rest ? 'off' : ''}><button type="button" onClick={() => openDay(block, d.id)}><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b>{!d.rest && <small>{v.sets ? `${v.sets} serii · ${v.minutes} min` : 'pusty'}</small>}{block.status === 'active' && i === block.pos && <em>teraz</em>}</button></li>); })}</ol>;
+}
+/** The trainings of the cycle side by side, to compare; a click opens one. With `act` exercises can be moved between them. */
+export function CycleBoard({ block, exercises, act, onOpen }: { block: Block; exercises: Exercise[]; act?: TableActions; onOpen: (day: string) => void }) {
+  return <div className="cycleview">{block.days.map((d, i) => !d.rest && (
+    <section key={d.id} className="card" {...act?.drop(d.id)}>
+      <button type="button" className="dayhead" onClick={() => onOpen(d.id)}><b>{i + 1}. {d.name || 'Trening'}</b><span>Edytuj ›</span></button>
+      <ul className="boardlist">{d.items.map((p) => { const ex = exercises.find((e) => e.id === p.exerciseId), role = roleOf(p, ex, block); return (
+        <li key={p.id} className={supersetOf(d.items, p.id).length ? 'super' : ''} {...act?.drop(d.id, p.id)}>
+          {act && <span className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(d.id, p.id)}>⠿</span>}
+          {act ? <button type="button" className="exname" onClick={() => act.edit(d.id, p.id)}>{p.key && '★ '}{ex?.name ?? '(usunięte)'}</button> : <b className="exname">{p.key && '★ '}{ex?.name ?? '(usunięte)'}</b>}
+          <b>{protocolLabel(p.protocol)}</b>
+          <small>{ROLES.find(([r]) => r === role)?.[1]}{p.optional && ', opcjonalne'}{ex && <KgLine p={p} ex={ex} block={block} />}</small>
+        </li>); })}</ul>
+      <SessionSummary block={block} day={d} exercises={exercises} brief />
+    </section>
+  ))}</div>;
+}
+
+function Session({ block, d, i, last, exercises, act, onUse }: { block: Block; d: Day; i: number; last: boolean; exercises: Exercise[]; act: TableActions; onUse: (item: string | null) => void }) {
   const v = volume(d.rest ? [] : d.items, exercises);
   return (
-    <section {...act.drop(d.id)} className={`session ${d.rest ? 'restday' : ''} ${used ? 'used' : ''}`} onMouseEnter={() => onUse(null)} onFocus={() => onUse(null)}>
+    <section {...act.drop(d.id)} className={`session ${d.rest ? 'restday' : ''}`} onMouseEnter={() => onUse(null)} onFocus={() => onUse(null)}>
       <header>
         <b>{i + 1}.</b>
         {d.rest ? <span className="grow">Wolne</span> : <input className="grow" aria-label={`Nazwa dnia ${i + 1}`} value={d.name} placeholder="Nazwa sesji" onChange={(e) => { const name = e.target.value; act.setDay(d.id, (x) => ({ ...x, name })); }} />}
         {v.sets > 0 && <small>{character(v.split)} · {v.sets} serii · {v.minutes} min</small>}
-        <label><input type="checkbox" checked={d.rest} onChange={(e) => { const rest = e.target.checked; act.setDay(d.id, (x) => ({ ...x, rest })); }} /> wolne</label>
-        <button type="button" aria-label={`Dzień ${i + 1} wyżej`} disabled={!i} onClick={() => act.moveDay(i, -1)}>↑</button>
-        <button type="button" aria-label={`Dzień ${i + 1} niżej`} disabled={last} onClick={() => act.moveDay(i, 1)}>↓</button>
-        <button type="button" onClick={() => act.copyDay(d)}>Kopiuj</button>
-        <button type="button" aria-label={`Usuń dzień ${i + 1}`} onClick={() => act.removeDay(d)}>✕</button>
+        <details className="menu" onClick={(e) => { if ((e.target as HTMLElement).closest('div')) e.currentTarget.open = false; }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}><summary aria-label={`Dzień ${i + 1}: więcej`} title="Więcej">⋯</summary><div>
+        <button type="button" onClick={() => act.setDay(d.id, (x) => ({ ...x, rest: !d.rest }))}>{d.rest ? 'Zrób dzień treningowy' : 'Zrób dzień wolny'}</button>
+        <button type="button" aria-label={`Dzień ${i + 1} wyżej`} disabled={!i} onClick={() => act.moveDay(i, -1)}>↑ Wcześniej w cyklu</button>
+        <button type="button" aria-label={`Dzień ${i + 1} niżej`} disabled={last} onClick={() => act.moveDay(i, 1)}>↓ Później w cyklu</button>
+        <button type="button" onClick={() => act.copyDay(d)}>Kopiuj dzień</button>
+        <button type="button" aria-label={`Usuń dzień ${i + 1}`} className="down" onClick={() => act.removeDay(d)}>Usuń dzień</button></div></details>
       </header>
       {!d.rest && (
         <div className="body">
@@ -164,11 +190,11 @@ function ItemRow({ items, next, onHover, block, p, ex, day, act }: { items: Plan
       <td className="name"><div>
         <button type="button" className="star" aria-label={`${name}: priorytetowe`} title="Priorytetowe" aria-pressed={!!p.key} onClick={() => set((x) => ({ ...x, key: !x.key, optional: x.key ? x.optional : false }))}>{p.key ? '★' : '☆'}</button>
         <button type="button" onClick={() => act.edit(day, p.id)} title="Rozgrzewka, powtórzenia, uwagi">{name}</button>
-      </div><div className="extra"><span className="style">{gives(p) === 'lekkie' ? <i className="easy" /> : <>{/siła/.test(gives(p)) && <i className="strength" />}{/hip/.test(gives(p)) && <i className="mass" />}</>}{gives(p)}</span><button type="button" className="opt" aria-label={`${name}: opcjonalne`} title="Opcjonalne: liczy się za pół" aria-pressed={p.optional} onClick={() => set((x) => ({ ...x, optional: !x.optional, key: x.optional ? x.key : false }))}>opc.</button>{next && <button type="button" className="link" aria-pressed={joined} aria-label={`${name}: superseria z następnym`} title={joined ? `Superseria z: ${next}. Dotknij, żeby rozłączyć` : `Połącz w superserię z: ${next}`} onClick={link}>{joined ? '↓ superseria' : '+ superseria'}</button>}</div></td>
+      </div><div className="extra">{ex && <KgLine p={p} ex={ex} block={block} />}<span className="style">{gives(p) === 'lekkie' ? <i className="easy" /> : <>{/siła/.test(gives(p)) && <i className="strength" />}{/hip/.test(gives(p)) && <i className="mass" />}</>}{gives(p)}</span><button type="button" className="opt" aria-label={`${name}: opcjonalne`} title="Opcjonalne: liczy się za pół" aria-pressed={p.optional} onClick={() => set((x) => ({ ...x, optional: !x.optional, key: x.optional ? x.key : false }))}>opc.</button>{next && <button type="button" className="link" aria-pressed={joined} aria-label={`${name}: superseria z następnym`} title={joined ? `Superseria z: ${next}. Dotknij, żeby rozłączyć` : `Połącz w superserię z: ${next}`} onClick={link}>{joined ? '↓ superseria' : '+ superseria'}</button>}</div></td>
       <td className="setscell"><NumInput label={`${name}: liczba serii`} value={p.protocol.sets} onChange={(n) => n && set((x) => ({ ...x, protocol: { ...x.protocol, sets: Math.min(30, Math.max(1, Math.round(n))) } }))} /><small>×</small>
         <select aria-label={`${name}: typ`} value={methodOf(p.protocol)} onChange={(e) => { const m = e.target.value; if (m === OTHER) act.edit(day, p.id); else set((x) => switchMethod(x, m)); }}>{methodsOf(ex, p.protocol).map((m) => <option key={m}>{m}</option>)}<option value={OTHER}>Inny…</option></select></td>
       <td className="startcell">{hasWeight(p.protocol, ex) && (p.start?.kg ? <button type="button" title="Ciężar na start" onClick={() => act.start(p.id)}>{startLabel(p, ex) || 'start: kg'}</button>
-        : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}{ex && <KgLine p={p} ex={ex} block={block} />}</td>
+        : <><NumInput label={`${name}: start, % maksa`} value={p.start?.pct} placeholder={String(usualPct(p.protocol))} onChange={(n) => set((x) => ({ ...x, start: n ? { ...x.start, pct: Math.min(200, n) } : null }))} /><small title="Ciężar na start: % maksa. Szara liczba działa sama, gdy ćwiczenia jeszcze nie robiłeś">% maks</small></>)}</td>
       <td className="rest">{joined ? <small>bez przerwy</small> : <><NumInput label={`${name}: przerwa w sekundach`} value={p.restSec} onChange={(n) => set((x) => ({ ...x, restSec: Math.round(n ?? 0) }))} /><small>s</small></>}</td>
       <td><select className={`role ${role}`} aria-label={`${name}: rola`} value={role} onChange={(e) => { const next = e.target.value as Role; set((x) => ({ ...x, role: next })); }}>{ROLES.map(([r, l]) => <option key={r} value={r}>{l}</option>)}</select></td>
     </tr>

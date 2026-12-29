@@ -10,7 +10,7 @@ import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
 import { TestsCard } from './TestsCard.tsx';
 import { FocusCard } from './FocusCard.tsx';
-import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
+import { Analysis, CycleBoard, CycleStrip, openDay, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { ProgressCard, ProgressSheet, StartSheet } from './ProgressCard.tsx';
 import { methodFor } from './methods.ts';
@@ -18,7 +18,7 @@ import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { MuscleMap } from './MuscleMap.tsx';
 import { PlanBrief, PlanFacts } from './PlanBrief.tsx';
 import { BlockReport } from './Progress.tsx';
-import { RatingCard, ScoreLine } from './RatingCard.tsx';
+import { RatingCard, RatingDesk, ScoreLine } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
 function move<T>(list: T[], i: number, d: number): T[] {
@@ -79,19 +79,18 @@ export function Plan() {
             {b.status === 'active' && <em className="live">Aktywny</em>}<span className="state">›</span>
           </button>
           <PlanFacts block={b} exercises={s.exercises} />
+          {wide && <nav className="planparts" aria-label="Części planu">{VIEWS.slice(1).map(([v, text]) => <button type="button" key={v} onClick={() => go(`plan/${b.id}/${v}`)}>{text} ›</button>)}</nav>}
           <div className="actions">
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
               <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
             </button>
-            {wide ? VIEWS.map(([v, text]) => <button type="button" key={v} className={v === 'sesje' ? 'primary small' : 'ghost small'} onClick={() => go(`plan/${b.id}/${v}`)}>{v === 'sesje' ? 'Edytuj sesje' : text}</button>) : <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>}
+            {wide ? <button type="button" className="primary small" onClick={() => go(`plan/${b.id}/sesje`)}>Edytuj sesje</button> : <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>}
             {blocks.length > 1 && <><button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
             <button type="button" className="ghost small" aria-label="Niżej" disabled={i === blocks.length - 1} onClick={() => swap(i, 1)}>↓</button></>}
           </div>
         </section>
       ))}
-      {wide && shown && shown.days.some((d) => !d.rest) && <><h2 className="section">Sesje w cyklu</h2><div className="cycleview">{shown.days.map((d, i) => (
-        <section key={d.id} className={`card ${d.rest ? 'off' : ''}`}><h3>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</h3>{!d.rest && <><ItemList block={shown} items={d.items} exercises={s.exercises} /><SessionSummary block={shown} day={d} exercises={s.exercises} brief /></>}</section>
-      ))}</div></>}
+      {wide && shown && shown.days.some((d) => !d.rest) && <><h2 className="section">Cykl: {plural(shown.days.length, 'dzień', 'dni', 'dni')}</h2><CycleStrip block={shown} exercises={s.exercises} /><CycleBoard block={shown} exercises={s.exercises} onOpen={(d) => openDay(shown, d)} /></>}
     </main>
   );
 }
@@ -176,8 +175,10 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
       {msg && <p role="status">{msg}</p>}
       <Strip className="chips tabs3 sub-edit" label="Części planu">{VIEWS.map(([v, text]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{text}</button>)}</Strip>
       {view === 'raport' && <BlockReport b={b} />}
-      {view === 'jakosc' && <><RatingCard block={b} /><Fold title="Plan w liczbach"><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} /></section></Fold><Fold title="Mięśnie dzień po dniu"><MuscleMap block={b} exercises={s.exercises} /></Fold></>}
-      {view === 'zalozenia' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
+      {view === 'jakosc' && wide && <><RatingDesk block={b} /><MuscleMap block={b} exercises={s.exercises} /><div className="halfs"><Analysis block={b} exercises={s.exercises} /><section className="card stacked"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} /></section></div></>}
+      {view === 'jakosc' && !wide && <><RatingCard block={b} /><Fold title="Plan w liczbach"><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} /></section></Fold><Fold title="Mięśnie dzień po dniu"><MuscleMap block={b} exercises={s.exercises} /></Fold></>}
+      {view === 'zalozenia' && wide && <div className="halfs"><div className="column"><h2 className="section">Co ma dać ten plan</h2><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><RatioPlanCard block={b} /></div><div className="column"><h2 className="section">Jak długo i jak to sprawdzę</h2><LengthCard block={b} /><TestsCard block={b} /></div></div>}
+      {view === 'zalozenia' && !wide && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
       {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
       {view === 'sesje' && <>
       {!wide && <ScoreLine block={b} onOpen={() => setView('jakosc')} />}
@@ -219,7 +220,7 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
       </div>}
       {!wide && <div className="actions">{actions}</div>}
       </>}
-      {view === 'jakosc' && <Fold title="Mięśnie w tygodniu"><Analysis block={b} exercises={s.exercises} /></Fold>}
+      {view === 'jakosc' && !wide && <Fold title="Mięśnie w tygodniu"><Analysis block={b} exercises={s.exercises} /></Fold>}
       {adding && (
         <ExercisePicker near={(ex) => around(b, adding, musclesOf(ex).main, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);

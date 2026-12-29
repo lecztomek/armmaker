@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import type { Method, PlanItem, Preset, Progression, ProtocolType } from './types.ts';
 import { current, DEFAULT_METHODS, DEFAULT_PRESETS, methodName, methods, presets } from './methods.ts';
-import { fmt, hasWeight, kindsOf, progressionName, progressionOf, uid } from './logic.ts';
+import { fmt, hasWeight, kindsOf, plural, progressionName, progressionOf, uid } from './logic.ts';
+import { roleOf } from './analysis.ts';
 import { ruleText } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { ProgressionFields } from './ProgressionFields.tsx';
 import { TYPE_HINT, TYPES } from './PlanItemEditor.tsx';
 import { save, useStore } from './store.ts';
-import { Chips, Field, Header, NumInput, Part, Sheet, Sub } from './ui.tsx';
+import { Chips, Field, Header, NumInput, Part, Sheet, Sub, useWide } from './ui.tsx';
 
 const LONG = (m: Method) => (m.type === 'reps' ? `${methodName(m)} powtórzeń` : m.type === 'max' ? 'MAX: do upadku' : m.type === 'iso' ? `Iso${m.secs ?? '?'}: trzymanie ${m.secs ?? '?'} s` : m.type === 'over' ? `Ch${m.secs ?? '?'}: overcoming ${m.secs ?? '?'} s` : 'Same serie');
 /** The kind of sets as if it stood in a plan, so that the same rules apply. */
@@ -16,7 +17,7 @@ const ruleOf = (m: Method) => { const i = asItem(m), g = progressionOf(i); retur
 
 /** Kinds of sets with their rest, starting weight and progression: the general rules every plan takes. */
 export function MethodsMenu() {
-  const s = useStore(), [edit, setEdit] = useState<Method | null>(null), list = methods();
+  const s = useStore(), [edit, setEdit] = useState<Method | null>(null), wide = useWide(), list = methods();
   const put = (next: Method[]) => save('settings', { ...s.settings, methods: next });
   const inPlans = (m: Method) => s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days).flatMap((d) => (d.rest ? [] : d.items)).filter((i) => methodName(i.protocol) === methodName(m));
   return (
@@ -28,11 +29,11 @@ export function MethodsMenu() {
         {list.map((m) => { const used = inPlans(m), own = used.filter((i) => i.progression).length; return (
           <button type="button" key={m.id} onClick={() => setEdit(m)}>
             <span><b>{LONG(m)}</b><small>{used.length ? `w planach: ${used.length}${own ? `, własna zasada: ${own}` : ''}` : 'nieużywany'}</small></span>
-            <span><i>Przerwa</i>{m.restSec} s</span><span><i>Start</i>{hasWeight(asItem(m).protocol) && m.pct ? `${fmt(m.pct)}% maksa` : '–'}</span><span className="rule"><i>Progresja</i>{ruleOf(m)}</span><em aria-hidden="true">✎</em>
+            <span><i>Przerwa</i>{m.restSec} s</span><span><i>Start</i>{hasWeight(asItem(m).protocol) && m.pct ? `${fmt(m.pct)}% maksa` : '–'}</span><span className="rule"><i>Progresja</i>{ruleOf(m)}</span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em>
           </button>
         ); })}
       </div>
-      <div className="actions"><button type="button" className="ghost" onClick={() => setEdit({ id: uid(), type: 'reps', reps: 6, repsMax: null, secs: null, restSec: 120, pct: 75 })}>+ Nowy rodzaj</button>
+      <div className="actions"><button type="button" className={wide ? 'primary' : 'ghost'} onClick={() => setEdit({ id: uid(), type: 'reps', reps: 6, repsMax: null, secs: null, restSec: 120, pct: 75 })}>+ Nowy rodzaj</button>
         {s.settings.methods && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić listę początkową? Twoje rodzaje i zasady ogólne znikną, plany zostaną.')) put(DEFAULT_METHODS); }}>Przywróć początkowe</button>}</div>
       {edit && <MethodSheet m={edit} taken={(x) => list.some((o) => o.id !== x.id && methodName(o) === methodName(x))} onClose={() => setEdit(null)}
         onSave={(m) => { put(list.some((x) => x.id === m.id) ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]); setEdit(null); }}
@@ -66,8 +67,9 @@ function MethodSheet({ m: first, taken, onSave, onRemove, onClose }: { m: Method
 
 /** The list of progressions to pick from: set once here, only picked elsewhere. */
 export function PresetsMenu() {
-  const s = useStore(), [edit, setEdit] = useState<Preset | null>(null), list = presets();
+  const s = useStore(), [edit, setEdit] = useState<Preset | null>(null), wide = useWide(), list = presets();
   const put = (next: Preset[]) => save('settings', { ...s.settings, progressions: next, offered: DEFAULT_PRESETS.map((p) => p.id) });
+  const uses = (id: string) => new Set(s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days.flatMap((d) => (d.rest ? [] : d.items.filter((i) => { const ex = s.exercises.find((e) => e.id === i.exerciseId), g = progressionOf({ ...i, role: roleOf(i, ex, b) }, ex); return g.on && g.preset === id; }).map((i) => i.exerciseId))))).size;
   /** Whatever uses it keeps the rule as it is now, only without the link to the list. */
   const drop = (id: string) => {
     const keep = <T extends { progression?: Progression | null }>(x: T): T => (x.progression?.preset === id ? { ...x, progression: { ...current(x.progression), preset: undefined } } : x);
@@ -79,9 +81,9 @@ export function PresetsMenu() {
       <h2>Schematy progresji</h2>
       <p className="muted">Z tej listy wybierasz progresję przy ćwiczeniu i przy rodzaju treningu. Zmiana tutaj działa wszędzie, gdzie jest wybrana.</p>
       <div className="mtable two">
-        {list.map((p) => <button type="button" key={p.id} onClick={() => setEdit(p)}><span><b>{p.name}</b></span><span className="rule">{ruleText(p.rule, { type: 'reps', repsMax: null, sets: 3 }).replace('do ? powt.', 'do górnej liczby powt.')}</span><em aria-hidden="true">✎</em></button>)}
+        {list.map((p) => <button type="button" key={p.id} onClick={() => setEdit(p)}><span><b>{p.name}</b>{wide && <small>{uses(p.id) ? `w planach: ${plural(uses(p.id), 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}` : 'nieużywana w planach'}</small>}</span><span className="rule">{ruleText(p.rule, { type: 'reps', repsMax: null, sets: 3 }).replace('do ? powt.', 'do górnej liczby powt.')}</span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em></button>)}
       </div>
-      <div className="actions"><button type="button" className="ghost" onClick={() => setEdit({ id: uid(), name: '', rule: { ...DEFAULT_PRESETS[0].rule } })}>+ Nowa progresja</button>
+      <div className="actions"><button type="button" className={wide ? 'primary' : 'ghost'} onClick={() => setEdit({ id: uid(), name: '', rule: { ...DEFAULT_PRESETS[0].rule } })}>+ Nowa progresja</button>
         {s.settings.progressions && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić listę początkową? Twoje zmiany na liście znikną.')) put(DEFAULT_PRESETS); }}>Przywróć początkowe</button>}</div>
       {edit && <PresetSheet p={edit} onClose={() => setEdit(null)}
         onSave={(p) => { put(list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]); setEdit(null); }}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ProgressChart } from './Chart.tsx';
 import { AHEAD, allSeries, at, phases, stagnation } from './forecast.ts';
 import { Builders, maxOutlook } from './Builders.tsx';
@@ -11,6 +11,7 @@ import { More, go, useWide } from './ui.tsx';
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 
+const inRow = (wide: boolean, list: ReactNode) => (wide ? <div className="ahead3">{list}</div> : list);
 export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) {
   const s = useStore(), now = today(), wide = useWide();
   const [key, setKey] = useState(pick ?? '');
@@ -47,7 +48,7 @@ export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) 
         {forecasts.length > 0 && (
           <div className="facts">
             <h3>Prognoza</h3>
-            {[4, 8, 12].map((n) => { const d = addDays(now, n * 7); return <div key={n}><span>Za {n} {n === 4 ? 'tygodnie' : 'tygodni'}<small>{fmtDate(d)}</small></span><b>{forecasts.map((f) => { const v = at(f, d); return v ? `${tag(f.hand)}${one(v.mid)}` : ''; }).filter(Boolean).join(' · ')} kg</b></div>; })}
+            {inRow(wide, [4, 8, 12].map((n) => { const d = addDays(now, n * 7); return <div key={n}><span>Za {n} {n === 4 ? 'tygodnie' : 'tygodni'}<small>{fmtDate(d)}</small></span><b>{forecasts.map((f) => { const v = at(f, d); return v ? `${tag(f.hand)}${one(v.mid)}` : ''; }).filter(Boolean).join(' · ')} kg</b></div>; }))}
             {series.kind === 'max' && forecasts.some((f) => f.gains.length > 0) && (
               <>
                 <h3>Dotychczasowe przyrosty</h3>

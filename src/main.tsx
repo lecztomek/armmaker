@@ -20,6 +20,7 @@ import { applyTheme, getTheme, paintBar, SettingsScreen } from './Settings.tsx';
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import './tiles.css';
+import './desk.css';
 
 const TABS = [['', 'Dziś', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7']] as const;
 const TAB_OF: Record<string, string> = { trening: '', start: '', import: 'plan', raport: 'plan', metody: 'plan', pomiary: 'postep', maksy: 'postep', cele: 'postep', proporcje: 'postep', cwiczenia: 'plan' };
@@ -43,7 +44,7 @@ function Login() {
 
 function Screen({ route: [a, b, c] }: { route: string[] }) {
   switch (a) {
-    case 'trening': return <WorkoutScreen key={b} id={b} />;
+    case 'trening': return <WorkoutScreen key={b} id={b} edit={c === 'popraw'} />;
     case 'plan': return b ? <BlockEditor key={b} id={b} at={c} /> : <Plan />;
     case 'import': return <ImportPlan key={b} code={b ?? ''} />;
     case 'cwiczenia': return <Exercises />;

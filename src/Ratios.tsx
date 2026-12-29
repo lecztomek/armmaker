@@ -8,7 +8,7 @@ import { ratioFixes, weakLinks, withFixes, type Fix } from './weak.ts';
 import { CLOSE, isClose, ratioViews, type HandRatio } from './ratios.ts';
 import { getState, save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { go, NumInput, Sheet, Header, Sub } from './ui.tsx';
+import { go, NumInput, Sheet, Header, Sub, useWide } from './ui.tsx';
 
 const HAND = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' }, whole = (n: number) => `${Math.round(n)}%`;
 const about = (h: HandRatio) => (h.estimated ? 'ok. ' : '');
@@ -88,7 +88,32 @@ function RatioForm({ start, onClose }: { start?: { base: string; items: { id: st
   );
 }
 export function RatiosScreen() {
-  return <main className="broad"><Header title="Postęp" /><Sub of="postep" at="proporcje" /><RatiosCard /></main>;
+  const wide = useWide(), { ratios } = useRatios();
+  return <main className="broad"><Header title="Postęp" /><Sub of="postep" at="proporcje" />{wide && ratios ? <RatiosDesk /> : <RatiosCard />}</main>;
+}
+/** On a computer: the weakest link first, the comparison, and what to do about it. */
+function RatiosDesk() {
+  const { ratios, s, series } = useRatios(), { weak, from, make } = useWeak(), [editing, setEditing] = useState(false);
+  if (!ratios) return null;
+  const bare = [...(ratios.hasMax ? [] : [ratios.base]), ...ratios.list.filter((v) => !v.hands.length && ratios.hasMax).map((v) => v.exercise)], known = ratios.list.some((v) => v.target != null && v.hands.length);
+  return (
+    <div className="ratiodesk">
+      <section className="card"><div className="head"><h2>Siła względem: {ratios.base.name}</h2><button type="button" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button></div>
+        <p className="muted">{ratios.hasMax && `100% to maks ${perHand(lastOf(maxSeries(series, ratios.base)))} kg. `}Kreska na pasku to cel.</p>
+        {ratios.list.map((v) => <div key={v.exercise.id} className="ratios"><span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><span>{isClose(v) && '✓ '}{v.target != null ? `cel ${whole(v.target)}` : 'bez celu'}</span></span>
+          {v.hands.length ? v.hands.map((h) => <HandRow key={h.hand} h={h} target={v.target} />) : <small className="muted">Potrzebny maks w obu ćwiczeniach.</small>}</div>)}
+        {ratios.list.some((v) => v.hands.some((h) => h.estimated)) && <small className="muted">„~” to szacunek z treningów. Dokładną proporcję pokaże test maksów.</small>}
+      </section>
+      <div className="column">
+        {weak[0] ? <section className="card weakest"><small>Najsłabsze ogniwo</small><b className="bignum">{weak[0].exercise.name}</b><p>{about1(weak[0])}</p></section> : known && <section className="card"><p className="okline">✓ Nic nie odstaje od Twoich proporcji.</p></section>}
+        {weak.length > 1 && <section className="card weak"><h2>Kolejność do poprawy</h2><ol>{weak.map((w) => <li key={w.exercise.id}><b>{w.exercise.name}</b><small>{about1(w)}</small></li>)}</ol></section>}
+        {(bare.length > 0 || (weak.length > 0 && from?.days.some((d) => !d.rest))) && <section className="card"><h2>Co zrobić</h2>
+          {weak.length > 0 && from?.days.some((d) => !d.rest) && <><p>Kopia planu „{from.name}” z większym naciskiem na słabe ogniwa. Obecny plan zostanie bez zmian.</p><button type="button" className="primary" onClick={make}>Ułóż plan pod proporcje</button></>}
+          {bare.length > 0 && <button type="button" className="ghost" onClick={() => beginTest(bare)}>Test: {bare.map((e) => e.name).join(', ')}</button>}</section>}
+      </div>
+      {editing && <RatioForm start={s.settings.ratios} onClose={() => setEditing(false)} />}
+    </div>
+  );
 }
 /** What holds the rest back, in one glance. */
 export function WeakTile() {
@@ -97,9 +122,8 @@ export function WeakTile() {
   return <button type="button" className="card bento weakbox" onClick={() => go('proporcje')}><small>Słabe ogniwo</small><b className="midnum">{worst.exercise.name}</b><small>Proporcje ›</small></button>;
 }
 /** What is behind, and a plan that goes after it. */
-function WeakLinks() {
+function useWeak() {
   const { ratios, s } = useRatios(), { weak } = weakLinks(ratios), from = s.blocks.find((b) => b.status === 'active') ?? [...s.blocks].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0];
-  if (!weak.length) return ratios?.list.some((v) => v.target != null && v.hands.length) ? <p>✓ Nic nie odstaje od Twoich proporcji.</p> : null;
   const make = () => {
     const dirs = [...new Set(weak.map((w) => w.exercise.direction))].slice(0, 3);
     const copy: Block = { ...from!, id: uid(), name: `Pod proporcje: ${weak[0].exercise.name}`, priorities: dirs.join(', '), status: 'planned', pos: 0, startedAt: null, finishedAt: null, lengths: [], why: {}, order: Math.max(...s.blocks.map((b) => b.order)) + 1,
@@ -107,10 +131,16 @@ function WeakLinks() {
     save('blocks', withFixes(copy, s.exercises, s.workouts, ratios));
     go(`plan/${copy.id}`);
   };
+  return { ratios, weak, from, make };
+}
+const about1 = (w: { missing: number | null; improving: boolean }) => [w.missing ? `słabszej ręce brakuje ${fmt(w.missing)} kg` : 'reszta wyprzedza to ćwiczenie', w.improving && 'już się zbliża'].filter(Boolean).join(', ');
+function WeakLinks() {
+  const { ratios, weak, from, make } = useWeak();
+  if (!weak.length) return ratios?.list.some((v) => v.target != null && v.hands.length) ? <p>✓ Nic nie odstaje od Twoich proporcji.</p> : null;
   return (
     <div className="weak">
       <h3>Słabe ogniwa</h3>
-      <ol>{weak.map((w) => <li key={w.exercise.id}><b>{w.exercise.name}</b><small>{[w.missing ? `słabszej ręce brakuje ${fmt(w.missing)} kg` : 'reszta wyprzedza to ćwiczenie', w.improving && 'już się zbliża'].filter(Boolean).join(', ')}</small></li>)}</ol>
+      <ol>{weak.map((w) => <li key={w.exercise.id}><b>{w.exercise.name}</b><small>{about1(w)}</small></li>)}</ol>
       {from?.days.some((d) => !d.rest) && <><button type="button" className="primary wide" onClick={make}>Ułóż plan pod proporcje</button><small className="muted">Zrobię kopię planu „{from.name}” z większym naciskiem na słabe ogniwa. Obecny plan zostanie bez zmian.</small></>}
     </div>
   );
