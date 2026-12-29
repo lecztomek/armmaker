@@ -4,7 +4,7 @@ import { bodyViews, PARTS, withMeasurement, type PartDef, type PartView } from '
 import { ProgressChart } from './Chart.tsx';
 import { fmt, fmtDate, today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { Field, NumInput, Sheet } from './ui.tsx';
+import { Field, Header, NumInput, Sheet } from './ui.tsx';
 
 const handsOfPart = (p: PartDef): Hand[] => (p.pair ? ['P', 'L'] : ['B']);
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
@@ -18,8 +18,8 @@ function Now({ v }: { v: PartView }) {
 export function BodyScreen() {
   const s = useStore(), list = s.settings.body ?? [], views = bodyViews(list), [editing, setEditing] = useState<string | null>(null), now = today();
   return (
-    <>
-      <button type="button" className="primary wide" onClick={() => setEditing(now)}>+ Dodaj pomiar</button>
+    <main className="broad">
+      <Header title="Pomiary"><button type="button" className="primary" onClick={() => setEditing(now)}>+ Dodaj pomiar</button></Header>
       {!views.length && <p className="empty">Wpisz wagę i obwody bicepsa oraz przedramienia. Wystarczy raz na 2–4 tygodnie, zawsze o tej samej porze i przed treningiem.</p>}
       <div className="bodygrid">{views.map((v) => (
         <section key={v.part.id} className="card">
@@ -28,11 +28,11 @@ export function BodyScreen() {
           {v.series.points.length > 1 && <ProgressChart compact height={190} series={v.series} plan={[]} goals={{}} now={v.last.date} forecasts={[]} />}
         </section>
       ))}</div>
-      {list.length > 0 && <section className="card"><h2>Pomiary</h2>{[...list].reverse().map((m) => (
+      {list.length > 0 && <section className="card"><h2>Wszystkie wpisy</h2>{[...list].reverse().map((m) => (
         <button type="button" key={m.date} className="item-head" aria-label={`Zmień pomiar z ${fmtDate(m.date)}`} onClick={() => setEditing(m.date)}><span><b>{fmtDate(m.date)}</b><small>{PARTS.filter((p) => m.v[p.id]).map((p) => `${p.name} ${handsOfPart(p).filter((h) => m.v[p.id][h]).map((h) => `${tag(h)}${fmt(m.v[p.id][h])}`).join(' / ')}`).join(' · ')}</small></span><span className="state">›</span></button>
       ))}</section>}
       {editing && <BodyForm key={editing} start={editing} onClose={() => setEditing(null)} />}
-    </>
+    </main>
   );
 }
 function BodyForm({ start, onClose }: { start: string; onClose: () => void }) {

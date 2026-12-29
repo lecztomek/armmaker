@@ -11,7 +11,7 @@ import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Field, Header, NumInput, Ring, Sheet } from './ui.tsx';
+import { Field, Header, NumInput, Sheet } from './ui.tsx';
 
 const LABEL: Record<GoalState, [cls: string, icon: string, text: string]> = {
   reached: ['good', '✓', 'Osiągnięty'], onTrack: ['good', '▲', 'Na dobrej drodze'], late: ['stuck', '◆', 'Za wolno na ten termin'], open: ['wait', '●', 'W trakcie'], noMax: ['wait', '…', 'Brak maksa'],
@@ -43,7 +43,7 @@ export const EstimateWhy = ({ e }: { e: Estimate & { hand?: string } }) => (
 );
 /** Results so far, twelve weeks of forecast and the goal. */
 export const MaxChart = ({ ex, m, f, plan, now, height = 190 }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number }) =>
-  <ProgressChart compact height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
+  <ProgressChart compact far height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
 
 export function GoalsScreen() {
   const { s, now, plan, look, views } = useGoals();
@@ -69,8 +69,7 @@ export function GoalsScreen() {
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
             <div className={`goalrings n${v.hands.length}`}>{v.hands.map((h) => (
               <div key={h.hand}>
-                <Ring parts={[{ part: h.part, soft: h.todayPart, cls: h.hand }]} label={`${Math.round(h.part * 100)}% drogi do celu według testu${h.today != null ? `, ${Math.round(h.todayPart * 100)}% według treningów` : ''}`}><b>{h.today != null && '~'}{Math.round((h.today != null ? h.todayPart : h.part) * 100)}%</b></Ring>
-                <span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span>{h.today != null ? <><b>ok. {fmt(h.today)} / {fmt(h.goal)} kg</b><small>ostatni test: {fmt(h.last)} kg</small></> : <b>{fmt(h.last)} / {fmt(h.goal)} kg</b>}
+                <span className="blockline"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><span>{h.today != null && '~'}{Math.round((h.today != null ? h.todayPart : h.part) * 100)}% drogi</span></span>{h.today != null ? <><b>ok. {fmt(h.today)} / {fmt(h.goal)} kg</b><small>ostatni test: {fmt(h.last)} kg</small></> : <b>{fmt(h.last)} / {fmt(h.goal)} kg</b>}
                 <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `${h.today != null && h.today >= h.goal ? 'cel w zasięgu: zrób test' : `brakuje ${h.today != null ? 'ok. ' : ''}${one(h.goal - (h.today ?? h.last))} kg`}${h.start != null ? `, start ${fmt(h.start)}` : ''}`}</small>
                 {!h.reached && h.last != null && <small>{h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && `, szansa ok. ${Math.round(h.chance * 100)}%`}</small>}
               </div>

@@ -4,7 +4,7 @@ import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import { STYLE_NAME, total, type Style } from './analysis.ts';
 import { testAdvice } from './advice.ts';
-import { useGoals } from './Goals.tsx';
+import { MaxChart, useGoals } from './Goals.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
 import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural, runText } from './logic.ts';
@@ -23,7 +23,7 @@ const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 const TREND = { up: '▲', flat: '=', down: '▼' };
 /** The first screen: what to do today and how things stand, each part leading to its own screen. */
 export function Dashboard() {
-  const { s, now, plan, series } = useInsight(), goals = useGoals().views.filter((g) => g.state !== 'reached');
+  const { s, now, plan, series } = useInsight(), { views, look } = useGoals(), goals = views.filter((g) => g.state !== 'reached');
   const [past, setPast] = useState(false), wide = useWide();
   const { block, trainIdx, note } = nextUp(s, now), day = block?.days[trainIdx];
   const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst), last = done.find((w) => w.kind === 'training' || w.kind === 'free');
@@ -103,15 +103,15 @@ export function Dashboard() {
 
       <section className="card">
         <Head title="Cele" to="cele" />
-        {goals.length > 0 ? <div className="rings">{goals.slice(0, 4).map((g) => (
-          <div key={g.exercise.id}><Ring parts={g.hands.map((h) => ({ part: h.part, soft: h.todayPart, cls: h.hand }))} label={g.hands.map((h) => `${tag(h.hand)}${Math.round(h.part * 100)}%`).join(', ')}><b>{g.hands.some((h) => h.today != null) && '~'}{Math.round((g.hands.reduce((n, h) => n + (h.today != null ? h.todayPart : h.part), 0) / g.hands.length) * 100)}%</b></Ring>
-            <b>{g.exercise.name}</b>{g.hands.map((h) => <small key={h.hand}>{tag(h.hand)}{h.today != null && 'ok. '}{fmt(h.today ?? h.last)} z {fmt(h.goal)} kg</small>)}{g.state === 'late' && <small>za wolno</small>}</div>
-        ))}</div> : <p className="muted">Ustaw, jaki maks i do kiedy. Zobaczysz, czy zdążysz.</p>}
+        {goals.length > 0 ? <div className="goalcharts">{goals.slice(0, 4).map((g) => { const { m, f } = look(g.exercise); return (
+          <div key={g.exercise.id}><b>{g.exercise.name}</b><small className="muted">{g.hands.map((h) => (h.last == null ? `${tag(h.hand)}cel ${fmt(h.goal)} kg` : `${tag(h.hand)}${h.today != null ? 'ok. ' : ''}${fmt(h.today ?? h.last)} z ${fmt(h.goal)} kg`)).join(' · ')}{g.by && `, do ${fmtDate(g.by)}`}{g.state === 'late' && ' · za wolno'}</small>
+            {m ? <MaxChart ex={g.exercise} m={m} f={f} plan={[]} now={now} height={150} /> : <small className="muted">Wykres pojawi się po pierwszym teście maksa.</small>}</div>
+        ); })}</div> : <p className="muted">Ustaw, jaki maks i do kiedy. Zobaczysz, czy zdążysz.</p>}
       </section>
 
       <RatiosBrief head={<Head title="Proporcje" to="cele" />} />
 
-      <BodyBrief head={<Head title="Ciało" to="postep/cialo" />} />
+      <BodyBrief head={<Head title="Pomiary" to="pomiary" />} />
 
       <section className="card">
         <Head title="Maksy" to="maksy" />

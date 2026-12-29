@@ -224,7 +224,7 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .items li { align-items: center; } .items li > span:nth-child(2) { flex: 1; min-width: 0; }
 .item .item-head > span:nth-child(2) { flex: 1; min-width: 0; }
 
-@media (max-width: 480px) { .tabs button { font-size: 11px; min-width: 0; } }
+@media (max-width: 480px) { .tabs button { font-size: 10px; letter-spacing: -.1px; min-width: 0; flex: 1 1 auto; } }
 .halves { display: grid; gap: 8px; } .halves .ghost { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
 .ofmax { float: right; font-style: normal; color: var(--dir, var(--accent)); font-weight: 700; } .maxref { font-size: 14px; }
 .inlink { min-height: 0; padding: 0; color: var(--accent); text-decoration: underline; font-weight: 600; }
@@ -360,5 +360,6 @@ main > .card.item.super { box-shadow: inset 4px 0 0 var(--accent); } .item.joine
 .ratiogrid { display: grid; gap: 12px 32px; } .ratios { align-content: start; } @media (min-width: 900px) { .ratiogrid { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); } }
 .rlift { display: grid; gap: 6px; } .ratiotile .blockline small { color: var(--muted); white-space: nowrap; } .ratiotile .ratio { grid-template-columns: 58px 1fr 68px; } .ratiotile .ratio > span:first-child { color: var(--muted); font-size: 14px; }
 .weak { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); } .weak ol { margin: 0; padding-left: 22px; } .weak li small { display: block; color: var(--muted); }
-.tabs4 { grid-template-columns: 1fr 1fr 1.5fr 1fr; } .bodygrid { display: grid; gap: 12px; } @media (min-width: 900px) { .bodygrid { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; } }
+.bodygrid { display: grid; gap: 12px; } @media (min-width: 900px) { .bodygrid { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; } }
 .delta { font-style: normal; font-weight: 400; font-size: 14px; color: var(--muted); }
+.goalcharts { display: grid; gap: 14px; } .goalcharts > div { display: grid; gap: 2px; min-width: 0; } .goalcharts > div + div { padding-top: 12px; border-top: 1px solid var(--line); }
