@@ -6,7 +6,7 @@ import { planChanges } from './changes.ts';
 import { lifts } from './insight.ts';
 import { addDays, fmt, fmtDate, today } from './logic.ts';
 import { useStore } from './store.ts';
-import { go, useWide } from './ui.tsx';
+import { More, go, useWide } from './ui.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
@@ -55,7 +55,7 @@ export function Trends({ pick }: { pick?: string }) {
                   <div key={to}><span>{fmtDate(g[0].from)} – {fmtDate(to)}<small>{one(g[0].weeks)} tyg.</small></span><b>{g.map((x) => `${tag(x.hand)}${x.kg > 0 ? '+' : x.kg < 0 ? '−' : ''}${one(Math.abs(x.kg))}`).join(' · ')} kg</b></div>); })}
               </>
             )}
-            <p className="muted">Krzywa logarytmiczna: na początku rośnie szybko, potem coraz wolniej. W kolorowym zakresie powinny się zmieścić mniej więcej 2 wyniki z 3. {basis === 'lifts' ? 'Tempo biorę ze wzrostu ćwiczeń, które budują ten maks. Test tylko potwierdza albo poprawia poziom.' : basis === 'own' ? `Tempo z Twoich ${series.kind === 'max' ? 'maksów' : 'sesji'}${pace != null ? ', trochę wyrównane tempem innych ćwiczeń' : ''}; nowsze wyniki liczą się bardziej.` : basis === 'others' ? 'Tu jest jeszcze za mało wyników, więc tempo biorę z przyrostów w Twoich innych ćwiczeniach.' : 'Nie ma jeszcze przyrostów do policzenia, więc przyjmuję typowe ok. 5% na 8 tygodni.'}{basis === 'lifts' ? '' : role === 'size' ? ' Obecny plan buduje tu mięsień, nie maksa, więc linię rysuję płasko.' : role && role !== 'progress' && ' Obecny plan nie rozwija tego kierunku, więc linia jest płaska.'}</p>
+            <More title="Jak to liczę"><p className="muted">Krzywa logarytmiczna: na początku rośnie szybko, potem coraz wolniej. W kolorowym zakresie powinny się zmieścić mniej więcej 2 wyniki z 3. {basis === 'lifts' ? 'Tempo biorę ze wzrostu ćwiczeń, które budują ten maks. Test tylko potwierdza albo poprawia poziom.' : basis === 'own' ? `Tempo z Twoich ${series.kind === 'max' ? 'maksów' : 'sesji'}${pace != null ? ', trochę wyrównane tempem innych ćwiczeń' : ''}; nowsze wyniki liczą się bardziej.` : basis === 'others' ? 'Tu jest jeszcze za mało wyników, więc tempo biorę z przyrostów w Twoich innych ćwiczeniach.' : 'Nie ma jeszcze przyrostów do policzenia, więc przyjmuję typowe ok. 5% na 8 tygodni.'}{basis === 'lifts' ? '' : role === 'size' ? ' Obecny plan buduje tu mięsień, nie maksa, więc linię rysuję płasko.' : role && role !== 'progress' && ' Obecny plan nie rozwija tego kierunku, więc linia jest płaska.'}</p></More>
           </div>
         )}
         {gap != null && Math.abs(gap) >= 0.1 && <p>Różnica rąk: <b>{gap > 0 ? 'prawa' : 'lewa'} mocniejsza o {fmt(Math.abs(gap))} kg</b> ({one((Math.abs(gap) / Math.max(last.P!, last.L!)) * 100)}%)</p>}

@@ -4,7 +4,7 @@ import { at, type Forecast, type Phase, type Series } from './forecast.ts';
 import { addDays, daysBetween, fmt, fmtDate } from './logic.ts';
 import { useWidth } from './ui.tsx';
 
-const L = 32, R = 40, T = 26, B = 24;
+const L = 36, R = 54, T = 28, B = 24;
 const NAME: Record<Hand, string> = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' };
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
@@ -48,8 +48,8 @@ export function ProgressChart({ series, forecasts, plan, goals, now, height = 25
     const f = forecasts.find((q) => q.hand === h)?.points.at(-1), p = series.points.filter((q) => q.kg[h] != null).at(-1);
     return f ? [{ h, v: f.mid, d: f.date }] : p ? [{ h, v: p.kg[h]!, d: p.date }] : [];
   });
-  const clash = ends.length === 2 && Math.abs(y(ends[0].v) - y(ends[1].v)) < 13;
-  const labelY = (i: number) => (clash ? (y(ends[0].v) + y(ends[1].v)) / 2 + ((ends[i].v > ends[1 - i].v || (ends[i].v === ends[1 - i].v && !i)) ? -7 : 7) : y(ends[i].v));
+  const clash = ends.length === 2 && Math.abs(y(ends[0].v) - y(ends[1].v)) < 16;
+  const labelY = (i: number) => (clash ? (y(ends[0].v) + y(ends[1].v)) / 2 + ((ends[i].v > ends[1 - i].v || (ends[i].v === ends[1 - i].v && !i)) ? -8 : 8) : y(ends[i].v));
 
   return (
     <figure className="chart" ref={box}>

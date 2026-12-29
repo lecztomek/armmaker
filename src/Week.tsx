@@ -44,13 +44,13 @@ export function WeekCards() {
         <section className="card lastone">
           <Head title="Ostatni trening" note={fmtDate(last.date)} to={`trening/${last.id}`} />
           <p className="lead">{last.title}<small>{[how.planned ? `${how.done} z ${how.planned} serii` : plural(how.done, 'seria', 'serie', 'serii'), how.minutes && `${how.minutes} min`].filter(Boolean).join(' · ')}</small></p>
-          <p className="lastword"><i aria-hidden="true">{TREND[how.grade]}</i>{how.word}</p>
+          <p className={`lastword ${how.grade}`}><i aria-hidden="true">{TREND[how.grade]}</i>{how.word}</p>
           <table className="lasttable"><thead><tr><th>Ćwiczenie</th><th>Prawa</th><th>Lewa</th><th><span className="sr">Zmiana</span></th></tr></thead><tbody>{how.rows.map((r) => {
             const i = last.items.find((x) => x.id === r.id), hits = r.sets.filter((x) => x === 'hit').length, one = !i || r.did === 'pominięte' || i.twoHanded || i.protocol.type === 'free';
             return (
               <tr key={r.id}><td><b>{r.name}</b>{r.pain && <small>ból</small>}{r.sets.length > 0 && hits < r.sets.length && r.did !== 'pominięte' && <small>cel w {hits} z {r.sets.length} serii</small>}</td>
                 {one ? <td colSpan={2}>{!i || r.did === 'pominięte' || i.protocol.type === 'free' ? r.did : <Did i={i} h="B" />}</td> : <><td><Did i={i} h="P" /></td><td><Did i={i} h="L" /></td></>}
-                <td aria-label={r.trend === 'up' ? 'lepiej niż ostatnio' : r.trend === 'down' ? 'słabiej niż ostatnio' : 'bez zmian'}>{r.trend === 'up' ? '▲' : r.trend === 'down' ? '▼' : ''}</td></tr>
+                <td className={r.trend ?? ''} aria-label={r.trend === 'up' ? 'lepiej niż ostatnio' : r.trend === 'down' ? 'słabiej niż ostatnio' : 'bez zmian'}>{r.trend === 'up' ? '▲' : r.trend === 'down' ? '▼' : ''}</td></tr>
             );
           })}</tbody></table>
           {how.rows.some((r) => r.trend && r.trend !== 'flat') && <small className="muted">▲ lepiej, ▼ słabiej niż poprzednio</small>}

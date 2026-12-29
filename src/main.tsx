@@ -72,6 +72,7 @@ function App() {
       {s.user && s.ready ? <Safe key={route.join('/')}><Screen route={route} /></Safe> : <main className="loading">Wczytuję…</main>}
       {/* A session takes the whole screen. */}
       {a !== 'trening' && <nav className="tabs" aria-label="Główne menu">
+        {wide && <span className="brand"><img src="./icon.svg" alt="" width="36" height="36" /><b>ArmMaker</b></span>}
         {TABS.map(([id, label, d]) => (
           <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}

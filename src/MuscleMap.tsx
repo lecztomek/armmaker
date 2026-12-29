@@ -33,7 +33,7 @@ export function MuscleMap({ block, exercises }: { block: Block; exercises: Exerc
           {wide && <tr className="kindrow"><th />{block.days.map((d) => (d.rest ? <th key={d.id} /> : [<th key={d.id} className="first"><b className="kind strength">siła</b></th>, <th key={`${d.id}m`}><b className="kind mass">hipertr.</b></th>]))}</tr>}</thead>
         <tbody>{rows.map((r) => <tr key={r.name}><th>{r.name}</th>{block.days.map((_, i) => (cols(i) === 2 ? [cell(r, i, 'strength'), cell(r, i, 'mass')] : cell(r, i, wide ? 'all' : pick)))}</tr>)}</tbody>
       </table></div>
-      <small className="muted">Liczby to serie skuteczne: jedna seria może budować i siłę, i mięsień, więc liczy się w obu kolumnach. Przykład: 3×5 daje 3 na siłę i 2,5 na hipertrofię, 3×10 daje 1,5 i 3, a 3×Iso10 daje 3 i tylko 1. Mięsień poboczny liczy się za pół. Pasek pod liczbą mówi o nakładaniu. Prawie czarny: w obu dniach ciężkie ćwiczenie główne od 3 serii. Średni odcień: w obu dniach co najmniej 2 serie.</small>
+      <small className="muted">Liczby to serie skuteczne: jedna seria może budować i siłę, i mięsień, więc liczy się w obu kolumnach. Przykład: 3×5 daje 3 na siłę i 2,5 na hipertrofię, 3×10 daje 1,5 i 3, a 3×Iso10 daje 3 i tylko 1. Mięsień poboczny liczy się za pół. Pasek pod liczbą mówi o nakładaniu. Czerwony: w obu dniach ciężkie ćwiczenie główne od 3 serii. Żółty: w obu dniach co najmniej 2 serie.</small>
       <Why list={OVERLAP} />
     </section>
   );

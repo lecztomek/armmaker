@@ -13,7 +13,7 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const signed = (n: number) => `${n > 0.05 ? '+' : n < -0.05 ? '−' : ''}${one(Math.abs(n))}%`;
 const dir = (n: number) => (n >= 1 ? 'up' : n <= -2 ? 'down' : 'muted');
-const W = 360 /* sparklines */, L = 28, R = 6;
+const W = 360 /* sparklines */, L = 34, R = 6;
 
 /** Everything the charts share, computed once per screen. */
 export function useInsight() {
@@ -128,7 +128,7 @@ export function Growth({ onPick, picked }: { onPick?: (key: string) => void; pic
       <PlanAxis plan={past} from={from} now={now} x={x} />
       {group('max', 'Maksy')}
       {group('work', 'Ciężary robocze')}
-      <span className="legend"><span><i className="key P" />prawa</span><span><i className="key L" />lewa</span><span>ciemniejsze tło: plan rozwijał ten kierunek</span></span>
+      <span className="legend"><span><i className="key P" />prawa</span><span><i className="key L" />lewa</span><span>tło: plan rozwijał ten kierunek</span></span>
     </section>
   );
 }
@@ -137,7 +137,8 @@ function PlanAxis({ plan, from, now, x }: { plan: Phase[]; from: string; now: st
     <div className="axis">
       <span className="blockline"><small>{fmtDate(from)}</small><small>dziś</small></span>
       <svg viewBox={`0 0 ${W} 22`} className="chart" role="img" aria-label={`Plany: ${plan.map((p) => `${p.name} od ${fmtDate(p.from)}`).join(', ')}`}>
-        {plan.map((p) => { const a = Math.max(0, x(p.from)), z = Math.min(W, x([p.to, now].sort()[0])); return <svg key={p.id} x={a} y="0" width={Math.max(3, z - a - 2)} height="22"><rect width="100%" height="22" rx="4" className="band" /><text x="6" y="15" className="phase-name">{p.name}</text></svg>; })}
+        {plan.map((p) => { const a = Math.max(0, x(p.from)), z = Math.min(W, x([p.to, now].sort()[0])); return <svg key={p.id} x={a} y="0" width={Math.max(3, z - a - 2)} height="22"><rect width="100%" height="22" rx="4" className="band" />{z - a > p.name.length * 7 && <text x="6" y="15" className="phase-name">{p.name}</text>}</svg>; })}
+        {(() => { const p = plan.at(-1), a = p && Math.max(0, x(p.from)); return p && W - a! <= p.name.length * 7 && <text x={a! - 6} y="15" textAnchor="end" className="phase-name">{p.name}</text>; })()}
       </svg>
     </div>
   );

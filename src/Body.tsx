@@ -57,7 +57,7 @@ export function BodyTile() {
   const [first, ...rest] = bodyViews(useStore().settings.body ?? []);
   if (!first) return null;
   return (
-    <button type="button" className="card bento bodybox tone3" onClick={() => go('pomiary')}><small>{first.part.name}</small>
+    <button type="button" className="card bento bodybox" onClick={() => go('pomiary')}><small>{first.part.name}</small>
       <b className="bignum">{handsOfPart(first.part).filter((h) => first.last.v[h]).map((h) => fmt(first.last.v[h])).join(' / ')} <em>{first.part.unit}</em></b>
       <span className="parts">{rest.slice(0, 3).map((v) => <span key={v.part.id}>{v.part.name}<b>{handsOfPart(v.part).filter((h) => v.last.v[h]).map((h) => fmt(v.last.v[h])).join(' / ')}</b></span>)}{!rest.length && 'Pomiary ›'}</span></button>
   );

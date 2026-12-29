@@ -61,8 +61,8 @@ export function PlanFacts({ block, exercises }: { block: Block; exercises: Exerc
         <span><b>{Math.round(v.reduce((n, x) => n + x.sets, 0) * week)}</b><small>serii na tydzień</small></span>
         <span><b>{minutes} min</b><small>średni trening</small></span>
       </div>
-      {focus.length > 0 && <p><small>Rozwija</small><b>{focus.join(', ')}</b></p>}
-      {span && <div className="planweek"><p><small>Tydzień</small><b>{Math.min(span.week, span.weeks)} z {span.weeks}, do {fmtDate(span.end)}</b></p><span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, ((span.week - 0.5) / span.weeks) * 100)}%` }} /></span></div>}
+      <div className="planaim">{focus.length > 0 && <p><small>Rozwija</small><b>{focus.join(', ')}</b></p>}
+      {span && <div className="planweek"><p><small>Tydzień</small><b>{Math.min(span.week, span.weeks)} z {span.weeks}, do {fmtDate(span.end)}</b></p><span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, ((span.week - 0.5) / span.weeks) * 100)}%` }} /></span></div>}</div>
     </div>
   );
 }

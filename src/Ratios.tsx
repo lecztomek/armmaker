@@ -88,13 +88,13 @@ function RatioForm({ start, onClose }: { start?: { base: string; items: { id: st
   );
 }
 export function RatiosScreen() {
-  return <main className="broad"><Header title="Proporcje" /><Sub of="postep" at="proporcje" /><RatiosCard /></main>;
+  return <main className="broad"><Header title="Postęp" /><Sub of="postep" at="proporcje" /><RatiosCard /></main>;
 }
 /** What holds the rest back, in one glance. */
 export function WeakTile() {
   const { ratios } = useRatios(), worst = weakLinks(ratios).weak[0];
   if (!worst) return null;
-  return <button type="button" className="card bento weakbox tone2" onClick={() => go('proporcje')}><small>Słabe ogniwo</small><b className="midnum">{worst.exercise.name}</b><small>Proporcje ›</small></button>;
+  return <button type="button" className="card bento weakbox" onClick={() => go('proporcje')}><small>Słabe ogniwo</small><b className="midnum">{worst.exercise.name}</b><small>Proporcje ›</small></button>;
 }
 /** What is behind, and a plan that goes after it. */
 function WeakLinks() {

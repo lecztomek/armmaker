@@ -57,7 +57,7 @@ export function GoalsScreen() {
   };
   return (
     <main className="broad">
-      <Header title="Cele"><button type="button" className="primary" onClick={() => setPicking(true)}>+ Nowy cel</button></Header>
+      <Header title="Postęp"><button type="button" className="primary" onClick={() => setPicking(true)}>+ Nowy cel</button></Header>
       <Sub of="postep" at="cele" />
       {!views.length && <p className="empty">Ustaw cel: jaki maks i do kiedy. Zobaczysz, ile już zrobione i czy zdążysz.</p>}
       <div className="aimgrid">{views.map((v) => {

@@ -72,8 +72,8 @@ export function Plan() {
       {blocks.map((b, i) => (
         <section key={b.id} className={`card block ${b.status}`}>
           <button type="button" className="item-head" onClick={() => go(`plan/${b.id}`)}>
-            <span><b>{b.name}</b><small>{[`${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
-            <span className="state">›</span>
+            <span><b>{b.name}</b><small>{[`${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'active' && blockWorkouts(s.workouts, b).length > 0 && plural(blockWorkouts(s.workouts, b).length, 'zrobiony trening', 'zrobione treningi', 'zrobionych treningów'), b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
+            {b.status === 'active' && <em className="live">Aktywny</em>}<span className="state">›</span>
           </button>
           <PlanFacts block={b} exercises={s.exercises} />
           <div className="actions">
@@ -174,9 +174,8 @@ export function BlockEditor({ id }: { id: string }) {
       {view === 'cel' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
       {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
       {view === 'sesje' && <>
-      <ScoreLine block={b} onOpen={() => setView('ocena')} />
-      {wide && <p className="muted">⠿ przeciągnij, żeby zmienić kolejność lub dzień</p>}
-      {wide && <PlanTable block={b} exercises={s.exercises} act={act} />}
+      {!wide && <ScoreLine block={b} onOpen={() => setView('ocena')} />}
+      {wide && <PlanTable block={b} exercises={s.exercises} act={act} side={<ScoreLine block={b} onOpen={() => setView('ocena')} />} />}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
         <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>

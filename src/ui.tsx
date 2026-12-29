@@ -138,4 +138,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 
 /** What the next session of an exercise will offer. */
-export const NextTime = ({ lines }: { lines: NextLine[] }) => <p className="next"><span>Następnym razem</span>{lines.map((x) => <em key={x.text} className={x.up ? 'up' : ''}>{x.up && '▲ '}{x.text}</em>)}</p>;
+export const NextTime = ({ lines }: { lines: NextLine[] }) => <p className="next"><span>Następnym razem</span>{lines.map((x, i) => {
+  // A reason shared by both hands is said once.
+  const cut = (t?: string) => /^(.*?)(?: \((.*)\))?$/.exec(t ?? '')!, [, what, why] = cut(x.text);
+  return <em key={x.text} className={x.up ? 'up' : ''}>{x.up && '▲ '}{what}{why && cut(lines[i + 1]?.text)[2] !== why && <small>{why}</small>}</em>;
+})}</p>;
