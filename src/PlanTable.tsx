@@ -4,7 +4,7 @@ import type { Block, Day, Exercise, PlanItem, Role } from './types.ts';
 import { analyse, character, contribution, effective, gives, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, total, volume, weights, switchMethod, type Level, type Split, type Style } from './analysis.ts';
 import { fmt, hasWeight, protocolLabel, startLabel, usualPct, uid } from './logic.ts';
 import { KgLine } from './KgLine.tsx';
-import { go, NumInput } from './ui.tsx';
+import { NumInput } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const LEVEL: Record<Level, string> = { none: 'brak', low: 'mało', ok: 'ok', high: 'dużo' };
@@ -100,7 +100,7 @@ export interface TableActions {
 /** Computer view: the days of the cycle, the session being edited and what it does, side by side. */
 export function PlanTable({ block, exercises, act, side, addDay }: { block: Block; exercises: Exercise[]; act: TableActions; side?: ReactNode; addDay: (rest: boolean) => void }) {
   const next = block.days[block.pos];
-  const [picked, set] = useState<string>(() => lastDay.get(block.id) ?? (next && !next.rest ? next : block.days.find((d) => !d.rest))?.id ?? ''), pick = (id: string) => { lastDay.set(block.id, id); set(id); };
+  const [picked, set] = useState<string>(() => lastDay.get(block.id) ?? (block.days.some((d) => !d.rest && d.items.length) ? ALL : undefined) ?? (next && !next.rest ? next : block.days.find((d) => !d.rest))?.id ?? ''), pick = (id: string) => { lastDay.set(block.id, id); set(id); };
   const [active, setActive] = useState<string | null>(null), count = useRef(block.days.length);
   // A day just added or copied is the one to work on.
   useEffect(() => { if (block.days.length === count.current + 1 && picked !== ALL && !block.days.at(-1)!.rest) pick(block.days.at(-1)!.id); count.current = block.days.length; }, [block.days, picked]);
@@ -128,23 +128,15 @@ export function PlanTable({ block, exercises, act, side, addDay }: { block: Bloc
 const ALL = 'all';
 /** The day last worked on, by plan, so that a look at another part does not lose it. */
 const lastDay = new Map<string, string>();
-/** Opens the editor at a day. */
-export const openDay = (block: Block, day: string) => { lastDay.set(block.id, day); go(`plan/${block.id}`); };
-
-/** The order of the days in one line; days off take only as much place as they need. */
-export function CycleStrip({ block, exercises }: { block: Block; exercises: Exercise[] }) {
-  return <ol className="cyclestrip" aria-label="Kolejność dni">{block.days.map((d, i) => { const v = volume(d.rest ? [] : d.items, exercises); return (
-    <li key={d.id} className={d.rest ? 'off' : ''}><button type="button" onClick={() => openDay(block, d.id)}><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b>{!d.rest && <small>{v.sets ? `${v.sets} serii · ${v.minutes} min` : 'pusty'}</small>}{block.status === 'active' && i === block.pos && <em>teraz</em>}</button></li>); })}</ol>;
-}
-/** The trainings of the cycle side by side, to compare; a click opens one. With `act` exercises can be moved between them. */
-export function CycleBoard({ block, exercises, act, onOpen }: { block: Block; exercises: Exercise[]; act?: TableActions; onOpen: (day: string) => void }) {
+/** The trainings of the cycle side by side, to compare; a click opens one and exercises can be moved between them. */
+export function CycleBoard({ block, exercises, act, onOpen }: { block: Block; exercises: Exercise[]; act: TableActions; onOpen: (day: string) => void }) {
   return <div className="cycleview">{block.days.map((d, i) => !d.rest && (
-    <section key={d.id} className="card" {...act?.drop(d.id)}>
+    <section key={d.id} className="card" {...act.drop(d.id)}>
       <button type="button" className="dayhead" onClick={() => onOpen(d.id)}><b>{i + 1}. {d.name || 'Trening'}</b><span>Edytuj ›</span></button>
       <ul className="boardlist">{d.items.map((p) => { const ex = exercises.find((e) => e.id === p.exerciseId), role = roleOf(p, ex, block); return (
-        <li key={p.id} className={supersetOf(d.items, p.id).length ? 'super' : ''} {...act?.drop(d.id, p.id)}>
-          {act && <span className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(d.id, p.id)}>⠿</span>}
-          {act ? <button type="button" className="exname" onClick={() => act.edit(d.id, p.id)}>{p.key && '★ '}{ex?.name ?? '(usunięte)'}</button> : <b className="exname">{p.key && '★ '}{ex?.name ?? '(usunięte)'}</b>}
+        <li key={p.id} className={supersetOf(d.items, p.id).length ? 'super' : ''} {...act.drop(d.id, p.id)}>
+          <span className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(d.id, p.id)}>⠿</span>
+          <button type="button" className="exname" onClick={() => act.edit(d.id, p.id)}>{p.key && '★ '}{ex?.name ?? '(usunięte)'}</button>
           <b>{protocolLabel(p.protocol)}</b>
           <small>{ROLES.find(([r]) => r === role)?.[1]}{p.optional && ', opcjonalne'}{ex && <KgLine p={p} ex={ex} block={block} />}</small>
         </li>); })}</ul>

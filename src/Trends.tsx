@@ -4,7 +4,9 @@ import { AHEAD, allSeries, at, phases, stagnation } from './forecast.ts';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { planChanges } from './changes.ts';
 import { lifts } from './insight.ts';
-import { addDays, fmt, fmtDate, today } from './logic.ts';
+import { grown, signed } from './Insight.tsx';
+import { LiftHead, LiftList } from './LiftList.tsx';
+import { addDays, fmt, fmtDate, plural, today } from './logic.ts';
 import { useStore } from './store.ts';
 import { More, go, useWide } from './ui.tsx';
 
@@ -34,13 +36,13 @@ export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) 
   const basis = forecasts[0]?.basis, role = current?.focus(series.direction);
   const options = list.map((x) => <option key={x.key} value={x.key}>{x.name}{x.kind === 'work' && ` · ${x.detail}`}{focus(x.direction) && ' ★'}</option>);
 
-  return (
-    <div className="column">
-      <section className="card">
-        <h2>{kind === 'max' ? 'Prognoza maksa' : 'Wykres i prognoza'}</h2>
+  const kgs = (x: typeof series, first = false) => x.hands.flatMap((h) => { const v = x.points.filter((p) => p.kg[h]).at(first ? 0 : -1)?.kg[h]; return v ? [`${tag(h)}${fmt(v)}`] : []; }).join(' · ');
+  const body = (
+      <section className={`card ${wide ? 'liftcard' : ''}`}>
+        {wide ? <LiftHead name={series.name} note={`${series.detail} · ${plural(series.points.length, 'sesja', 'sesje', 'sesji')} od ${fmtDate(series.points[0].date)}`}>{focus(series.direction) && <span>★ plan to rozwija</span>}</LiftHead> : <><h2>{kind === 'max' ? 'Prognoza maksa' : 'Wykres i prognoza'}</h2>
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
           {options}
-        </select>
+        </select></>}
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} marks={marks} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
@@ -75,6 +77,8 @@ export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) 
             <tbody>{[...series.points].reverse().map((p) => <tr key={p.date}><td>{fmtDate(p.date)}</td>{series.hands.map((h) => <td key={h}>{fmt(p.kg[h])}</td>)}</tr>)}</tbody></table>
         </details>
       </section>
-    </div>
   );
+  if (!wide) return <div className="column">{body}</div>;
+  const rows = list.map((x) => { const d = grown(x); return { key: x.key, name: x.name, now: `${x.detail} · ${kgs(x)} kg`, direction: x.direction, up: Math.abs(d) < 0.05 ? 0 : d, change: x.points.length < 2 ? 'pierwszy wynik' : Math.abs(d) < 0.05 ? 'bez zmian' : signed(d), hands: x.hands, points: x.points }; }).sort((a, b) => b.up - a.up);
+  return <div className="master"><LiftList label="Ćwiczenia" rows={rows} chosen={series.key} onPick={setKey} note="zmiana od pierwszego do ostatniego wyniku" /><div className="mdetail">{body}</div></div>;
 }

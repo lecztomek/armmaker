@@ -24,7 +24,7 @@ export function Records({ tab = '' }: { tab?: string }) {
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
       {at === '' && wide && <Summary />}
       {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
-      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><div className="results"><Trends key={pick} pick={pick} kind="work" />{series.some((x) => x.kind === 'work') && <Fold title="Jak rosły wyniki"><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></Fold>}</div></>}
+      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" />{wide ? <Trends kind="work" /> : <div className="results"><Trends key={pick} pick={pick} kind="work" />{series.some((x) => x.kind === 'work') && <Fold title="Jak rosły wyniki"><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></Fold>}</div>}</>}
       {at === 'aktywnosc' && wide && <Activity />}
       {at === 'aktywnosc' && !wide && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>

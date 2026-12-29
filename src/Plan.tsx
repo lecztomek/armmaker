@@ -10,7 +10,7 @@ import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
 import { TestsCard } from './TestsCard.tsx';
 import { FocusCard } from './FocusCard.tsx';
-import { Analysis, CycleBoard, CycleStrip, openDay, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
+import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTable.tsx';
 import { encodePlan } from './share.ts';
 import { ProgressCard, ProgressSheet, StartSheet } from './ProgressCard.tsx';
 import { methodFor } from './methods.ts';
@@ -84,13 +84,12 @@ export function Plan() {
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
               <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
             </button>
-            {wide ? <button type="button" className="primary small" onClick={() => go(`plan/${b.id}/sesje`)}>Edytuj sesje</button> : <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>}
+            {wide ? <button type="button" className="primary small" onClick={() => go(`plan/${b.id}/sesje`)}>Otwórz plan</button> : <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>}
             {blocks.length > 1 && <><button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
             <button type="button" className="ghost small" aria-label="Niżej" disabled={i === blocks.length - 1} onClick={() => swap(i, 1)}>↓</button></>}
           </div>
         </section>
       ))}
-      {wide && shown && shown.days.some((d) => !d.rest) && <><h2 className="section">Cykl: {plural(shown.days.length, 'dzień', 'dni', 'dni')}</h2><CycleStrip block={shown} exercises={s.exercises} /><CycleBoard block={shown} exercises={s.exercises} onOpen={(d) => openDay(shown, d)} /></>}
     </main>
   );
 }

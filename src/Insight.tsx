@@ -11,7 +11,7 @@ import { Fold, go, useWide, useWidth } from './ui.tsx';
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
-const signed = (n: number) => `${n > 0.05 ? '+' : n < -0.05 ? '−' : ''}${one(Math.abs(n))}%`;
+export const signed = (n: number) => `${n > 0.05 ? '+' : n < -0.05 ? '−' : ''}${one(Math.abs(n))}%`;
 const dir = (n: number) => (n >= 1 ? 'up' : n <= -2 ? 'down' : 'muted');
 const W = 360 /* sparklines */, L = 34, R = 6;
 
@@ -102,14 +102,15 @@ export function TimeCard() {
 
 /** One small line per result on a common time axis, so growth can be read against the plans above. */
 /** Working weights only; the maxes have their own chart. */
+/** Average change of both hands from the first result to the last, in percent. */
+export const grown = (r: Series) => { const v = r.hands.flatMap((h) => { const p = r.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; }); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); };
 export function Growth({ onPick, picked }: { onPick?: (key: string) => void; picked?: string }) {
   const { now, plan, series } = useInsight(), wide = useWide();
   const rows = series.filter((x) => x.kind === 'work' && x.points.length > 1);
   if (!rows.length) return <p className="empty">Wykresy przyrostów pojawią się po drugim wyniku tego samego ćwiczenia.</p>;
   const from = rows.map((x) => x.points[0].date).sort()[0], span = Math.max(14, daysBetween(from, now)), x = (d: string) => (daysBetween(from, d) / span) * (W - 12) + 6, past = plan.filter((p) => p.to >= from);
-  const change = (r: Series) => { const v = r.hands.flatMap((h) => { const p = r.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; }); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); };
   const group = (kind: Series['kind'], title: string) => {
-    const list = rows.filter((r) => r.kind === kind).map((r) => ({ r, d: change(r) })).sort((a, b) => b.d - a.d);
+    const list = rows.filter((r) => r.kind === kind).map((r) => ({ r, d: grown(r) })).sort((a, b) => b.d - a.d);
     return list.length > 0 && <><h3>{title}</h3>{list.map(({ r, d }) => <Row key={r.key} r={r} d={d} />)}</>;
   };
   const Row = ({ r, d }: { r: Series; d: number }) => {
