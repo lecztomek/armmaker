@@ -6,10 +6,11 @@ import { ROLES, roleOf } from './analysis.ts';
 import { AIMS } from './effect.ts';
 import { addDays, blockWorkouts, effortText, handsOf, newestFirst, progressionLabel, protocolLabel } from './logic.ts';
 import { planSpan } from './length.ts';
+import type { ratioViews } from './ratios.ts';
 import { minutesOf } from './review.ts';
 
 export const REPORT_DAYS = 30, REPORT_TOP = 15;
-export interface ReportInput { exercises: Exercise[]; blocks: Block[]; workouts: Workout[]; goals: GoalView[]; series: Series[]; results: PlanResult[]; now: string }
+export interface ReportInput { exercises: Exercise[]; blocks: Block[]; workouts: Workout[]; goals: GoalView[]; series: Series[]; results: PlanResult[]; ratios?: ReturnType<typeof ratioViews>; now: string }
 
 const KEY: Record<Hand, string> = { P: 'prawa', L: 'lewa', B: 'oburacz' };
 const KIND: Record<Workout['kind'], string> = { training: 'z planu', free: 'wolny', sparring: 'sparing', test: 'test maksa' };
@@ -30,7 +31,7 @@ function setsOf(i: WorkoutItem, hand: Hand): string {
 const itemOf = (i: WorkoutItem) => slim({ cwiczenie: i.name, cel: protocolLabel(i.protocol), ...(i.skipped ? { pominiete: true } : Object.fromEntries(handsOf(i.twoHanded).map((h) => [KEY[h], setsOf(i, h)]))), odczucie: i.skipped ? '' : effortText(i), notatka: i.log });
 
 /** A short summary to read or to hand over: the running plan, the last month, latest goals and maxes. No name, e-mail or ids. */
-export function report({ exercises, blocks, workouts, goals, series, results, now }: ReportInput) {
+export function report({ exercises, blocks, workouts, goals, series, results, ratios, now }: ReportInput) {
   const block = blocks.find((b) => b.status === 'active'), from = addDays(now, -REPORT_DAYS), named = (id: string) => exercises.find((e) => e.id === id);
   const span = block && planSpan(workouts, block, now), res = block && results.find((r) => r.block.id === block.id);
   return {
@@ -53,6 +54,7 @@ export function report({ exercises, blocks, workouts, goals, series, results, no
       const of = (k: 'goal' | 'start' | 'last' | 'today') => perHand(Object.fromEntries(g.hands.map((h) => [h.hand, h[k]])));
       return slim({ cwiczenie: g.exercise.name, cel: of('goal'), ustawiony: g.exercise.goalInfo?.since, termin: g.by, start: of('start'), ostatniMaks: of('last'), szacunekDzis: of('today'), osiagniety: g.state === 'reached' });
     }),
+    ...(ratios?.list.length && { proporcje: { wzgledem: ratios.base.name, opis: 'Maks jako % maksa ćwiczenia wzgledem.', lista: ratios.list.map((v) => slim({ cwiczenie: v.exercise.name, celProc: v.target, terazProc: perHand(Object.fromEntries(v.hands.map((h) => [h.hand, h.pct]))), wczesniej: v.hands[0]?.was && slim({ data: v.hands[0].was.date, ...perHand(Object.fromEntries(v.hands.map((h) => [h.hand, h.was?.pct]))) }) })) } }),
     maksy: series.filter((s) => s.kind === 'max' && s.points.length).sort((a, b) => b.points.at(-1)!.date.localeCompare(a.points.at(-1)!.date)).slice(0, REPORT_TOP).map((s) => {
       const last = s.points.at(-1)!, was = s.points.at(-2);
       return slim({ cwiczenie: s.name, wariant: s.detail, data: last.date, ...perHand(last.kg), poprzednio: was && { data: was.date, ...perHand(was.kg) } });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useGoals } from './Goals.tsx';
+import { useRatios } from './Ratios.tsx';
 import { useInsight } from './Insight.tsx';
 import { plural } from './logic.ts';
 import { report, REPORT_DAYS, REPORT_TOP } from './report.ts';
@@ -14,8 +14,8 @@ export function saveFile(text: string, name: string) {
 }
 /** A short JSON to hand over, unlike the backup, which holds everything. */
 export function ReportCard() {
-  const { s, now, series, results } = useInsight(), { views } = useGoals(), wide = useWide(), [msg, setMsg] = useState('');
-  const data = report({ ...s, goals: views, series, results, now }), text = JSON.stringify(data, null, 1), name = `armmaker-raport-${now}.json`;
+  const { s, now, series, results } = useInsight(), { views, ratios } = useRatios(), wide = useWide(), [msg, setMsg] = useState('');
+  const data = report({ ...s, goals: views, ratios, series, results, now }), text = JSON.stringify(data, null, 1), name = `armmaker-raport-${now}.json`;
   const copy = () => navigator.clipboard.writeText(text).then(() => setMsg('Skopiowane. Możesz wkleić.'), () => setMsg('Nie udało się skopiować. Użyj pliku.'));
   const send = () => {
     const file = new File([text], name, { type: 'application/json' });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
+import { RatiosCard } from './Ratios.tsx';
 import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
@@ -82,6 +83,7 @@ export function GoalsScreen() {
           </section>
         );
       })}</div>
+      <RatiosCard />
       {done.length > 0 && <section className="card facts"><h2>Osiągnięte cele</h2>{done.map((d, i) => <div key={i}><span>{d.name}<small>{fmtDate(d.date)}</small></span><b>{perHand(d.kg)} kg</b></div>)}</section>}
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setEditing(ex.id); }} />}
       {edited && <GoalForm ex={edited} m={look(edited).m} f={look(edited).f} now={now} onClose={() => setEditing(null)} />}
