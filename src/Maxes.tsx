@@ -28,7 +28,7 @@ export function Maxes() {
   return (
     <main className="broad">
       <Header title="Postęp">{wide && <button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button>}<button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
-      <Sub of="postep" at="postep/wyniki" /><Part of="sila" at="maksy" />
+      <Sub of="postep" at="postep/wyniki" part="maksy" /><Part of="sila" at="maksy" />
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
       <div className="maxpage"><div className="column">{list.length > 0 && <><div className="secthead"><h2 className="section">Rekordy</h2><button type="button" className="jump" onClick={() => go('historia/testy')}>Historia testów ›</button></div><section className="card"><div className="maxtable"><div className="maxhead"><span>Ćwiczenie</span><span>Prawa</span><span>Lewa</span></div>{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));

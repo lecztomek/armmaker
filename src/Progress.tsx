@@ -2,30 +2,48 @@ import { LengthLog, PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import type { Block } from './types.ts';
 import type { Change } from './logic.ts';
-import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
+import { adherence, blockReport, blockWorkouts, fmt, fmtDate, maxHistory, plural, runText, today } from './logic.ts';
 import { planChanges } from './changes.ts';
 import { ChangesCard } from './ChangesCard.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
+import { planSpan } from './length.ts';
+import type { PlanResult } from './insight.ts';
 import { Growth, Measures, Sure, PlanCards, RealityCard, RealityDetails, TimeCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { WeekCards } from './Week.tsx';
-import { Fold, Header, Part, Sub } from './ui.tsx';
+import { Fold, Header, Part, Sub, useWide } from './ui.tsx';
 
 const TABS = ['wyniki', 'aktywnosc'];
 export function Records({ tab = '' }: { tab?: string }) {
-  const { results, series } = useInsight(), [pick, setPick] = useState('');
+  const { results, series } = useInsight(), [pick, setPick] = useState(''), wide = useWide();
   const at = tab === 'serie' ? 'aktywnosc' : TABS.includes(tab) ? tab : '';
   return (
     <main className="broad">
       <Header title="Postęp" />
-      <Sub of="postep" at={at ? `postep/${at}` : 'postep'} />
+      <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
+      {at === '' && wide && <Kpis results={results} />}
       {at === '' && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
       {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><div className="results"><Trends key={pick} pick={pick} kind="work" />{series.some((x) => x.kind === 'work') && <Fold title="Jak rosły wyniki"><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></Fold>}</div></>}
-      {at === 'aktywnosc' && <><WeekCards /><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></>}
+      {at === 'aktywnosc' && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>
   );
+}
+
+/** The numbers to start from, side by side. */
+function Kpis({ results }: { results: PlanResult[] }) {
+  const { s, series } = useInsight(), r = results.find((x) => x.block.status === 'active') ?? results[0];
+  if (!r) return null;
+  const span = r.block.status === 'active' ? planSpan(s.workouts, r.block, today()) : null, maxes = maxHistory(s.workouts, s.exercises).length;
+  const list: [string, string, string][] = [
+    [r.measures.length ? 'Ćwiczenia testujące' : 'Priorytety planu', r.gain == null ? '–' : `${r.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(r.gain * 10) / 10))}%`, r.gain == null ? 'za mało danych' : 'od początku planu'],
+    ['Treningi', `${r.real.trainings.done} z ${r.real.trainings.planned}`, 'plan do dziś'],
+    ['Serie', `${r.real.sets.done} z ${r.real.sets.planned}`, 'w zrobionych treningach'],
+    span ? ['Tydzień planu', `${Math.min(span.week, span.weeks)} z ${span.weeks}`, `do ${fmtDate(span.end)}`] : ['Długość planu', plural(Math.round(r.weeks), 'tydzień', 'tygodnie', 'tygodni'), r.block.name],
+    ['Śledzone', String(series.filter((x) => x.kind === 'work').length), `serii ciężarów, maksy: ${maxes}`],
+  ];
+  return <section className="card kpis">{list.map(([name, value, note]) => <div key={name}><small>{name}</small><b>{value}</b><small>{note}</small></div>)}</section>;
 }
 
 /** What came of a plan: the last part of the plan itself. */

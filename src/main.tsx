@@ -64,7 +64,8 @@ function Screen({ route: [a, b, c] }: { route: string[] }) {
 
 function App() {
   const s = useStore();
-  const route = useRoute(), wide = useWide();
+  const route = useRoute(), wide = useWide(), [slim, setSlim] = useState(() => localStorage.getItem('armmaker-menu') === 'slim');
+  useLayoutEffect(() => { document.documentElement.dataset.menu = slim ? 'slim' : ''; localStorage.setItem('armmaker-menu', slim ? 'slim' : 'full'); }, [slim]);
   const a = route[0] ?? '', old = a === 'trening' && s.workouts.find((w) => w.id === route[1])?.status === 'done';
   // A finished training is a record, so it belongs to the history.
   const tab = old ? 'historia' : a === 'ustawienia' && route[1] ? 'plan' : TAB_OF[a] ?? a;
@@ -76,7 +77,7 @@ function App() {
       {s.error && <div className="error toast" role="alert"><span>{s.error}</span><button type="button" aria-label="Zamknij" onClick={dismissError}>✕</button></div>}
       {s.user && s.ready ? <Safe key={route.join('/')}><Screen route={route} /></Safe> : <main className="loading">Wczytuję…</main>}
       {/* A session takes the whole screen. */}
-      {a !== 'trening' && <nav className="tabs" aria-label="Główne menu">
+      {(a !== 'trening' || wide) && <nav className="tabs" aria-label="Główne menu">
         {wide && <span className="brand"><img src="./icon.svg" alt="" width="36" height="36" /><b>ArmMaker</b></span>}
         {TABS.map(([id, label, d]) => (
           <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
@@ -86,6 +87,7 @@ function App() {
         {wide && <button type="button" className="me" aria-label="Ustawienia" title={`Zalogowano: ${s.user?.name ?? ''}`} aria-current={tab === 'ustawienia' ? 'page' : undefined} onClick={() => go('ustawienia')}>
           <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>Ustawienia
         </button>}
+        {wide && <button type="button" className="slim" aria-label={slim ? 'Rozwiń menu' : 'Zwiń menu'} title={slim ? 'Rozwiń menu' : 'Zwiń menu'} onClick={() => setSlim(!slim)}><span aria-hidden="true">{slim ? '»' : '«'}</span>{!slim && 'Zwiń menu'}</button>}
       </nav>}
     </>
   );

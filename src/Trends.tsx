@@ -68,7 +68,7 @@ export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) 
             })}
           </>
         )}
-        <details>
+        <details open={wide}>
           <summary>Tabela wyników</summary>
           <table className="data"><thead><tr><th>Data</th>{series.hands.map((h) => <th key={h}>{h === 'B' ? 'kg' : `${h} (kg)`}</th>)}</tr></thead>
             <tbody>{[...series.points].reverse().map((p) => <tr key={p.date}><td>{fmtDate(p.date)}</td>{series.hands.map((h) => <td key={h}>{fmt(p.kg[h])}</td>)}</tr>)}</tbody></table>

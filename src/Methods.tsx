@@ -105,5 +105,5 @@ function PresetSheet({ p: first, onSave, onRemove, onClose }: { p: Preset; onSav
 /** How to train, apart from any plan: the kinds of sets and the ways of adding weight that plans choose from. */
 export function MethodsScreen({ tab }: { tab?: string }) {
   const rules = tab === 'progresje';
-  return <main className="broad"><Header title="Plan" /><Sub of="plan" at="metody" /><Part of="metody" at={rules ? 'metody/progresje' : 'metody'} />{rules ? <PresetsMenu /> : <MethodsMenu />}</main>;
+  return <main className="broad"><Header title="Plan" /><Sub of="plan" at="metody" part={rules ? 'metody/progresje' : 'metody'} /><Part of="metody" at={rules ? 'metody/progresje' : 'metody'} />{rules ? <PresetsMenu /> : <MethodsMenu />}</main>;
 }

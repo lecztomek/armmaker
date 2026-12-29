@@ -146,11 +146,22 @@ export function Strip({ className, label, children }: { className: string; label
     <button type="button" className="to l" aria-label="Poprzednie zakładki" onClick={() => slide(-1)}>‹</button>{children}<button type="button" className="to r" aria-label="Następne zakładki" onClick={() => slide(1)}>›</button>
   </div>;
 }
-/** The screens that share one place in the main menu. */
-export function Sub({ of, at }: { of: keyof typeof SUBS; at: string }) {
+/** The switches that belong to a tab: shown under it in the column of a computer. */
+const UNDER: Record<string, keyof typeof PARTS> = { 'postep/wyniki': 'sila', metody: 'metody' };
+/** The screens that share one place in the main menu: a row of tabs on a phone, a column beside the menu on a computer.
+    There the third level sits under its tab, so nothing is stacked above the content; `items` is a list under the first tab. */
+export function Sub({ of, at, part, items }: { of: keyof typeof SUBS; at: string; part?: string; items?: ReactNode }) {
+  const wide = useWide();
+  if (wide) return <nav className={`subnav sub-${of}`} aria-label="Widok">{SUBS[of].map(([to, text], n) => {
+    const own = UNDER[to];
+    return <div key={to}><button type="button" aria-pressed={at === to} className={own || (items && at === to && !n) ? 'parent' : ''} onClick={() => go(to)}>{text}</button>
+      {own && <div className="under">{PARTS[own].map(([id, name]) => <button type="button" key={id} aria-pressed={part === id} onClick={() => go(id)}>{name}</button>)}</div>}
+      {!n && items && <div className="under">{items}</div>}</div>;
+  })}</nav>;
   return <Strip className={`chips tabs3 sub-${of}`} label="Widok">{SUBS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</Strip>;
 }
 export function Part({ of, at }: { of: keyof typeof PARTS; at: string }) {
+  if (useWide()) return null;
   return <div className="chips part" role="group" aria-label="Część">{PARTS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</div>;
 }
 /** A long card: closed under its title on a phone, open on a computer (or closed there too, with `always`). The note says what is inside. */

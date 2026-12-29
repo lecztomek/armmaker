@@ -10,7 +10,8 @@ import {
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
-import { Chips, Field, go, Header, Sheet, Stepper, NextTime } from './ui.tsx';
+import { Chips, Field, go, Header, Sheet, Stepper, NextTime, useWide } from './ui.tsx';
+import { SessionPlan, SessionSide } from './SessionSide.tsx';
 import { HoldTimer, type HoldSide, RestBar, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
@@ -109,7 +110,7 @@ export function StartScreen({ preset }: { preset?: string }) {
     start({ kind, blockId: b?.id ?? null, blockName: b?.name ?? '', dayIndex: null, title, items: [], ...(kind === 'sparring' && { recoveryDays: 3, log: '' }) });
   };
 
-  const chosen = what === 'plan' && day != null ? block?.days[day] : undefined;
+  const wide = useWide(), chosen = what === 'plan' && day != null ? block?.days[day] : undefined;
   const step = !what || (what === 'plan' && !block) ? 'what' : what === 'plan' && !chosen ? 'day' : where == null ? 'where' : 'go';
   const setLocation = (l: string) => { save('settings', { ...s.settings, lastLocation: l, locations: [...new Set([...locations, l])] }); setPlace(l); };
   const addPlace = () => { const name = prompt('Nazwa nowego miejsca')?.trim(); if (name) setLocation(name); };
@@ -117,8 +118,9 @@ export function StartScreen({ preset }: { preset?: string }) {
   const names = (items: PlanItem[]) => items.map((p) => s.exercises.find((e) => e.id === p.exerciseId)?.name).filter(Boolean).join(', ');
 
   return (
-    <main>
+    <main className="starting">
       <Header title="Nowy trening" back="" />
+      {wide && block && <aside className="card startside"><h2>{chosen ? `${day! + 1}. ${chosen.name || 'Trening'}` : 'Następny z planu'}</h2>{(() => { const d = chosen ?? block.days[trainIdx]; return d ? <><p className="muted">{!chosen && `${trainIdx + 1}. ${d.name || 'Trening'}`}</p><ItemList block={block} place={String(location ?? '')} items={d.items} exercises={s.exercises} /></> : null; })()}</aside>}
       <section className="card wizard">
         {step === 'what' ? (
           <Step title="Co dziś robisz?" hint={[last && `Ostatni trening ${ago(last.date, now)}.`, note].filter(Boolean).join(' ')}>
@@ -343,12 +345,14 @@ function Session({ w }: { w: Workout }) {
   const holdItem = w.items.find((i) => i.id === hold?.id);
 
   // While training the current exercise is always on top, what is left below it and what is done at the end.
-  const focus = running && !w.past && open != null, top = useRef(open);
+  const wide = useWide(), focus = running && !w.past && open != null, top = useRef(open);
   const mates = open ? supersetOf(w.items, open).map((x) => x.id) : [], place = (i: WorkoutItem) => (!focus || i.id === open || mates.includes(i.id) ? 1 : finishedItem(i) ? 3 : 2);
   useEffect(() => { if (top.current !== open && focus && !mates.length) scrollTo({ top: 0, behavior: 'smooth' }); top.current = open; });
 
   return (
-    <main className={`session-page ${rest ? 'with-rest' : ''}`}>
+    <main className={`session-page ${rest ? 'with-rest' : ''} ${focus ? 'focus' : ''}`}>
+      {wide && w.items.length > 0 && <SessionPlan w={w} open={open} onOpen={setOpen} />}
+      {wide && w.items.length > 0 && <SessionSide s={s} w={w} item={w.items.find((i) => i.id === open) ?? w.items[0]} />}
       <Header title={w.title} back={running ? '' : 'historia'}>
         <button type="button" className="tag" onClick={() => setDetails(!details)} aria-expanded={details}>{w.location} · {fmtDate(w.date).slice(0, 5)}</button>
       </Header>
@@ -419,7 +423,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
     );
   };
   return (
-    <section ref={card} style={{ order }} className={`card item ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
+    <section ref={card} style={{ order }} className={`card item at${order} ${isRated(item) || item.skipped || test ? 'rated' : ''} ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
         <Thumb ex={ex} />
         <span>

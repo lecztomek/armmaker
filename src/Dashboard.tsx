@@ -41,7 +41,7 @@ export function Dashboard() {
       {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
 
       <div className="half">
-      <section className="card today tone1">
+      <section className={`card today ${wide ? '' : 'tone1'}`}>
         <Head title="Dzisiaj" note={fmtDate(now)} />
         {day ? (
           <><p className="lead">{day.name || 'Trening'}<small>dzień {trainIdx + 1} z {block!.days.length}{note && ` · ${note}`}</small></p>

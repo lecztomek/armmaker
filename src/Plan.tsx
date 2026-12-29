@@ -43,8 +43,9 @@ const copyOf = (b: Block, all: Block[]): Block => ({
   days: b.days.map((d) => ({ ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) })),
 });
 
+let lastPlan = '';
 export function Plan() {
-  const s = useStore();
+  const s = useStore(), wide = useWide(), [picked, pick] = useState(lastPlan);
   const blocks = [...s.blocks].sort((a, b) => a.order - b.order);
   const nextOrder = Math.max(0, ...blocks.map((b) => b.order)) + 1;
   const add = () => { const b = newBlock(nextOrder); save('blocks', b); go(`plan/${b.id}`); };
@@ -58,10 +59,12 @@ export function Plan() {
     save('blocks', { ...a, order: b.order });
     save('blocks', { ...b, order: a.order });
   };
+  // On a computer the plans are a list beside the chosen one.
+  const shown = blocks.find((b) => b.id === picked) ?? blocks.find((b) => b.status === 'active') ?? blocks[0];
   return (
     <main className="broad">
       <Header title="Plan"><button type="button" className="primary" onClick={add}>+ Nowy plan</button></Header>
-      <Sub of="plan" at="plan" />
+      <Sub of="plan" at="plan" items={blocks.map((b) => <button type="button" key={b.id} aria-pressed={b.id === shown?.id} aria-label={`Pokaż plan: ${b.name}`} className={`planpick ${b.status}`} onClick={() => { lastPlan = b.id; pick(b.id); }}><i aria-hidden="true" /><span>{b.name}<small>{{ active: 'aktywny', planned: 'w kolejce', done: b.finishedAt ? `do ${fmtDate(b.finishedAt)}` : 'zakończony' }[b.status]}</small></span></button>)} />
       {!blocks.length && (
         <section className="card">
           <h2>Ułóż swój plan</h2>
@@ -69,7 +72,7 @@ export function Plan() {
           <button type="button" className="primary wide" onClick={starter}>Wczytaj mój cykl 6-dniowy</button>
         </section>
       )}
-      {blocks.map((b, i) => (
+      {blocks.map((b, i) => (!wide || b === shown) && (
         <section key={b.id} className={`card block ${b.status}`}>
           <button type="button" className="item-head" onClick={() => go(`plan/${b.id}`)}>
             <span><b>{b.name}</b><small>{[`${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'active' && blockWorkouts(s.workouts, b).length > 0 && plural(blockWorkouts(s.workouts, b).length, 'zrobiony trening', 'zrobione treningi', 'zrobionych treningów'), b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
@@ -80,12 +83,15 @@ export function Plan() {
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
               <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
             </button>
-            <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>
+            {wide ? VIEWS.map(([v, text]) => <button type="button" key={v} className={v === 'sesje' ? 'primary small' : 'ghost small'} onClick={() => go(`plan/${b.id}/${v}`)}>{v === 'sesje' ? 'Edytuj sesje' : text}</button>) : <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>}
             {blocks.length > 1 && <><button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
             <button type="button" className="ghost small" aria-label="Niżej" disabled={i === blocks.length - 1} onClick={() => swap(i, 1)}>↓</button></>}
           </div>
         </section>
       ))}
+      {wide && shown && shown.days.some((d) => !d.rest) && <><h2 className="section">Sesje w cyklu</h2><div className="cycleview">{shown.days.map((d, i) => (
+        <section key={d.id} className={`card ${d.rest ? 'off' : ''}`}><h3>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</h3>{!d.rest && <><ItemList block={shown} items={d.items} exercises={s.exercises} /><SessionSummary block={shown} day={d} exercises={s.exercises} brief /></>}</section>
+      ))}</div></>}
     </main>
   );
 }
@@ -175,7 +181,7 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
       {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
       {view === 'sesje' && <>
       {!wide && <ScoreLine block={b} onOpen={() => setView('jakosc')} />}
-      {wide && <PlanTable block={b} exercises={s.exercises} act={act} side={<ScoreLine block={b} onOpen={() => setView('jakosc')} />} />}
+      {wide && <PlanTable block={b} exercises={s.exercises} act={act} side={<ScoreLine block={b} onOpen={() => setView('jakosc')} />} addDay={addDay} />}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
         <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
@@ -207,10 +213,10 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
         </section>
       ); })}
       </div>}
-      <div className="actions two">
+      {!wide && <div className="actions two">
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
-      </div>
+      </div>}
       {!wide && <div className="actions">{actions}</div>}
       </>}
       {view === 'jakosc' && <Fold title="Mięśnie w tygodniu"><Analysis block={b} exercises={s.exercises} /></Fold>}

@@ -1,5 +1,5 @@
 import { joinedNext, linkNext, supersetOf } from './superset.ts';
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { Block, Day, Exercise, PlanItem, Role } from './types.ts';
 import { analyse, character, contribution, effective, gives, methodOf, methodsOf, around, freshOf, muscleDays, MUSCLES, ROLES, roleOf, STYLE_NAME, total, volume, weights, switchMethod, type Level, type Split, type Style } from './analysis.ts';
 import { fmt, hasWeight, startLabel, usualPct, uid } from './logic.ts';
@@ -97,20 +97,36 @@ export interface TableActions {
   start: (item: string) => void;
 }
 
-/** Computer view: sessions top to bottom on the left, one panel on the right that tells about the session in use. */
-export function PlanTable({ block, exercises, act, side }: { block: Block; exercises: Exercise[]; act: TableActions; side?: ReactNode }) {
-  const [used, setUsed] = useState<string | null>(null), [active, setActive] = useState<string | null>(null);
-  const day = block.days.find((d) => d.id === used && !d.rest) ?? block.days.find((d) => !d.rest), n = block.days.findIndex((d) => d.id === day?.id);
+/** Computer view: the days of the cycle, the session being edited and what it does, side by side. */
+export function PlanTable({ block, exercises, act, side, addDay }: { block: Block; exercises: Exercise[]; act: TableActions; side?: ReactNode; addDay: (rest: boolean) => void }) {
+  const next = block.days[block.pos];
+  const [picked, set] = useState<string>(() => lastDay.get(block.id) ?? (next && !next.rest ? next : block.days.find((d) => !d.rest))?.id ?? ''), pick = (id: string) => { lastDay.set(block.id, id); set(id); };
+  const [used, setUsed] = useState<string | null>(null), [active, setActive] = useState<string | null>(null), count = useRef(block.days.length);
+  // A day just added or copied is the one to work on.
+  useEffect(() => { if (block.days.length === count.current + 1 && picked !== ALL && !block.days.at(-1)!.rest) pick(block.days.at(-1)!.id); count.current = block.days.length; }, [block.days, picked]);
+  const all = picked === ALL, one = block.days.find((d) => d.id === picked) ?? block.days[0];
+  const day = all ? block.days.find((d) => d.id === used && !d.rest) ?? block.days.find((d) => !d.rest) : one?.rest ? undefined : one, n = block.days.findIndex((d) => d.id === day?.id);
   return (
     <div className="planwork">
-      <div className="plan">{block.days.map((d, i) => <Session key={d.id} block={block} d={d} i={i} last={i === block.days.length - 1} exercises={exercises} act={act} used={d.id === day?.id} onUse={(item) => { setUsed(d.id); setActive(item); }} />)}
-        <small className="muted">⠿ przeciągnij, żeby zmienić kolejność lub dzień</small></div>
+      <nav className="daylist" aria-label="Dni cyklu">
+        <button type="button" aria-pressed={all} onClick={() => pick(ALL)}><b>Cały cykl</b></button>
+        {block.days.map((d, i) => { const v = volume(d.rest ? [] : d.items, exercises); return (
+          <button type="button" key={d.id} {...act.drop(d.id)} className={d.rest ? 'off' : ''} aria-pressed={!all && d.id === one?.id} onClick={() => pick(d.id)}><i>{i + 1}</i><span>{d.rest ? 'Wolne' : d.name || 'Trening'}{!d.rest && <small>{v.sets ? `${v.sets} serii · ${v.minutes} min` : 'pusty'}</small>}</span></button>
+        ); })}
+        <button type="button" className="new" onClick={() => addDay(false)}>+ Dzień treningowy</button>
+        <button type="button" className="new" onClick={() => addDay(true)}>+ Dzień wolny</button>
+      </nav>
+      <div className="plan">{block.days.map((d, i) => (all || d.id === one?.id) && <Session key={d.id} block={block} d={d} i={i} last={i === block.days.length - 1} exercises={exercises} act={act} used={all && d.id === day?.id} onUse={(item) => { setUsed(d.id); setActive(item); }} />)}
+        <small className="muted">⠿ przeciągnij, żeby zmienić kolejność albo przenieść na inny dzień z listy</small></div>
       <aside className="planside">{side}
         {day && <section className="card"><h2>{n + 1}. {day.name || 'Trening'}</h2><SessionBars block={block} day={day} exercises={exercises} active={active} /></section>}
       </aside>
     </div>
   );
 }
+const ALL = 'all';
+/** The day last worked on, by plan, so that a look at another part does not lose it. */
+const lastDay = new Map<string, string>();
 
 function Session({ block, d, i, last, exercises, act, used, onUse }: { block: Block; d: Day; i: number; last: boolean; exercises: Exercise[]; act: TableActions; /** The side panel tells about this one. */ used: boolean; onUse: (item: string | null) => void }) {
   const v = volume(d.rest ? [] : d.items, exercises);
