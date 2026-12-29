@@ -1,5 +1,4 @@
 import { LengthLog, PlanEnd } from './PlanEnd.tsx';
-import { useState } from 'react';
 import type { Block } from './types.ts';
 import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
@@ -7,7 +6,7 @@ import { planChanges } from './changes.ts';
 import { ChangesCard } from './ChangesCard.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
-import { Growth, Measures, Sure, PlanCards, RealityCard, RealityDetails, TimeCard, useInsight, WeekChart } from './Insight.tsx';
+import { Measures, Sure, PlanCards, RealityCard, RealityDetails, TimeCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { WeekCards } from './Week.tsx';
@@ -16,7 +15,7 @@ import { Fold, Header, Part, Sub, useWide } from './ui.tsx';
 
 const TABS = ['wyniki', 'aktywnosc'];
 export function Records({ tab = '' }: { tab?: string }) {
-  const { results, series } = useInsight(), [pick, setPick] = useState(''), wide = useWide();
+  const { results } = useInsight(), wide = useWide();
   const at = tab === 'serie' ? 'aktywnosc' : TABS.includes(tab) ? tab : '';
   return (
     <main className="broad">
@@ -24,7 +23,7 @@ export function Records({ tab = '' }: { tab?: string }) {
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
       {at === '' && wide && <Summary />}
       {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
-      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" />{wide ? <Trends kind="work" /> : <div className="results"><Trends key={pick} pick={pick} kind="work" />{series.some((x) => x.kind === 'work') && <Fold title="Jak rosły wyniki"><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></Fold>}</div>}</>}
+      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends kind="work" /></>}
       {at === 'aktywnosc' && wide && <Activity />}
       {at === 'aktywnosc' && !wide && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>

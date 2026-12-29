@@ -1,9 +1,9 @@
 import { hours, timeSpent } from './review.ts';
 import { useState, type ReactNode } from 'react';
 import { STYLE_NAME, total, type Split, type Style } from './analysis.ts';
-import { allSeries, phases, type Phase, type Series } from './forecast.ts';
+import { allSeries, phases, type Series } from './forecast.ts';
 import { drift, lifts, planResults, weekly, type Measure, type PlanResult, type Reality } from './insight.ts';
-import { addDays, daysBetween, fmt, fmtDate, plural, today } from './logic.ts';
+import { addDays, fmt, fmtDate, plural, today } from './logic.ts';
 import { VERDICT } from './status.ts';
 import { useStore } from './store.ts';
 import { Fold, go, useWide, useWidth } from './ui.tsx';
@@ -13,7 +13,7 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 export const signed = (n: number) => `${n > 0.05 ? '+' : n < -0.05 ? '−' : ''}${one(Math.abs(n))}%`;
 const dir = (n: number) => (n >= 1 ? 'up' : n <= -2 ? 'down' : 'muted');
-const W = 360 /* sparklines */, L = 34, R = 6;
+const L = 34, R = 6;
 
 /** Everything the charts share, computed once per screen. */
 export function useInsight() {
@@ -100,52 +100,8 @@ export function TimeCard() {
   );
 }
 
-/** One small line per result on a common time axis, so growth can be read against the plans above. */
-/** Working weights only; the maxes have their own chart. */
 /** Average change of both hands from the first result to the last, in percent. */
 export const grown = (r: Series) => { const v = r.hands.flatMap((h) => { const p = r.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; }); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); };
-export function Growth({ onPick, picked }: { onPick?: (key: string) => void; picked?: string }) {
-  const { now, plan, series } = useInsight(), wide = useWide();
-  const rows = series.filter((x) => x.kind === 'work' && x.points.length > 1);
-  if (!rows.length) return <p className="empty">Wykresy przyrostów pojawią się po drugim wyniku tego samego ćwiczenia.</p>;
-  const from = rows.map((x) => x.points[0].date).sort()[0], span = Math.max(14, daysBetween(from, now)), x = (d: string) => (daysBetween(from, d) / span) * (W - 12) + 6, past = plan.filter((p) => p.to >= from);
-  const group = (kind: Series['kind'], title: string) => {
-    const list = rows.filter((r) => r.kind === kind).map((r) => ({ r, d: grown(r) })).sort((a, b) => b.d - a.d);
-    return list.length > 0 && <><h3>{title}</h3>{list.map(({ r, d }) => <Row key={r.key} r={r} d={d} />)}</>;
-  };
-  const Row = ({ r, d }: { r: Series; d: number }) => {
-    const v = r.points.flatMap((p) => Object.values(p.kg)), lo = Math.min(...v), hi = Math.max(...v), y = (n: number) => 40 - ((n - lo) / (hi - lo || 1)) * 32;
-    return (
-      <button type="button" className="spark" aria-pressed={picked === r.key} onClick={() => onPick?.(r.key)}>
-        <span><b>{r.name}</b><small>{r.detail}</small></span><b className={dir(d)}>{signed(d)}</b>
-        <svg viewBox={`0 0 ${W} 48`} className="chart" aria-hidden="true" preserveAspectRatio={wide ? 'none' : undefined}>
-          {past.map((p) => { const a = Math.max(0, x(p.from)), z = Math.min(W, x([p.to, now].sort()[0])); return <g key={p.id}><rect x={a} y="0" width={Math.max(0, z - a)} height="48" className={`phase ${p.focus(r.direction) === 'progress' ? 'focus' : ''}`} /><line x1={a} x2={a} y1="0" y2="48" className="grid" /></g>; })}
-          {r.hands.map((h) => { const pts = r.points.filter((p) => p.kg[h]), q = pts.at(-1); return <g key={h}><path className={`line ${h}`} d={pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.kg[h]!).toFixed(1)}`).join('')} />{q && <circle cx={x(q.date)} cy={y(q.kg[h]!)} r="4" className={`dot ${h}`} />}</g>; })}
-        </svg>
-        <small>{r.hands.map((h) => { const p = r.points.filter((q) => q.kg[h]); return p.length ? `${h === 'B' ? '' : `${h} `}${fmt(p[0].kg[h])} → ${fmt(p.at(-1)!.kg[h])}` : ''; }).filter(Boolean).join(' · ')} kg</small>
-      </button>
-    );
-  };
-  return (
-    <section className="card growth">
-      <h2>Jak rosły wyniki</h2>
-      {!wide && <PlanAxis plan={past} from={from} now={now} x={x} />}
-      {group('work', 'Ciężary robocze')}
-      <span className="legend"><span><i className="key P" />prawa</span><span><i className="key L" />lewa</span><span>tło: plan rozwijał ten kierunek</span></span>
-    </section>
-  );
-}
-function PlanAxis({ plan, from, now, x }: { plan: Phase[]; from: string; now: string; x: (d: string) => number }) {
-  return (
-    <div className="axis">
-      <span className="blockline"><small>{fmtDate(from)}</small><small>dziś</small></span>
-      <svg viewBox={`0 0 ${W} 22`} className="chart" role="img" aria-label={`Plany: ${plan.map((p) => `${p.name} od ${fmtDate(p.from)}`).join(', ')}`}>
-        {plan.map((p) => { const a = Math.max(0, x(p.from)), z = Math.min(W, x([p.to, now].sort()[0])); return <svg key={p.id} x={a} y="0" width={Math.max(3, z - a - 2)} height="22"><rect width="100%" height="22" rx="4" className="band" />{z - a > p.name.length * 7 && <text x="6" y="15" className="phase-name">{p.name}</text>}</svg>; })}
-        {(() => { const p = plan.at(-1), a = p && Math.max(0, x(p.from)); return p && W - a! <= p.name.length * 7 && <text x={a! - 6} y="15" textAnchor="end" className="phase-name">{p.name}</text>; })()}
-      </svg>
-    </div>
-  );
-}
 
 /** How far the training is from the plan's definition. */
 const share = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
