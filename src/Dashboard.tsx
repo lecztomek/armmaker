@@ -4,7 +4,8 @@ import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import { total, volume } from './analysis.ts';
 import { testAdvice } from './advice.ts';
-import { useGoals } from './Goals.tsx';
+import { goalColumns, useGoals } from './Goals.tsx';
+import { Columns, ColumnsKey } from './Columns.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
 import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural } from './logic.ts';
@@ -44,10 +45,11 @@ export function Dashboard() {
         )}
       </section>
   );
-  const aims = goals.length > 0 && <button type="button" className="card aimtile" onClick={() => go('cele')}>{wide ? <span className="head"><b className="tiletitle">Cele</b><span className="jump">Więcej ›</span></span> : <b className="tiletitle">Cele</b>}{goals.slice(0, wide ? 4 : 2).map((g) => (
+  const aims = goals.length > 0 && (wide ? <section className="card"><Head title="Cele" to="cele" /><ColumnsKey rough={goals.slice(0, 4).some((g) => g.hands.some((h) => h.today != null))} /><Columns small groups={goals.slice(0, 4).map((g) => ({ key: g.exercise.id, name: g.exercise.name, note: g.by ? `do ${fmtDate(g.by)}` : '', hands: goalColumns(g) }))} /></section>
+    : <button type="button" className="card aimtile" onClick={() => go('cele')}><b className="tiletitle">Cele</b>{goals.slice(0, 2).map((g) => (
         <span key={g.exercise.id} className="aimrow"><span className="blockline"><b>{g.exercise.name}</b><small>{g.by ? `do ${fmtDate(g.by)}` : ''}</small></span>
           {g.hands.map((h) => <span key={h.hand} className="aimhand"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><span className="track"><i className={h.hand} style={{ width: `${Math.min(100, Math.max(4, (h.today != null ? h.todayPart : h.part) * 100))}%` }} /></span><b>{h.today != null && 'ok. '}{h.last == null ? '–' : fmt(h.today ?? h.last)} / {fmt(h.goal)}</b></span>)}</span>
-      ))}</button>;
+      ))}</button>);
   const weekTile = <button type="button" className="card bento" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
           <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
           {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
@@ -75,7 +77,7 @@ export function Dashboard() {
       {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
 
       {wide ? <>
-        <div className="dashtop">{todayCard}<div className="dashtiles">{weekTile}{planTile}<WeakTile /><BodyTile /></div></div>
+        <div className="dashtop">{todayCard}<div className="dashtiles">{weekTile}{planTile}<BodyTile /></div></div>
         {block && <PlanEnd block={block} only />}
         {(aims || maxesCard) && <div className={aims && maxesCard ? 'halfs even' : ''}>{aims}{maxesCard}</div>}
       </> : <><div className="half">{todayCard}{aims}</div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Block, Exercise, PerHand } from './types.ts';
+import { Columns, ColumnsKey } from './Columns.tsx';
 import { Thumb } from './Dir.tsx';
 import { useGoals } from './Goals.tsx';
 import { fmt, fmtDate, handsOf, isTestable, uid } from './logic.ts';
@@ -91,24 +92,14 @@ export function RatiosScreen() {
   const wide = useWide(), { ratios } = useRatios();
   return <main className="broad"><Header title="Postęp" /><Sub of="postep" at="proporcje" />{wide && ratios ? <RatiosDesk /> : <RatiosCard />}</main>;
 }
-/** Today's kilograms next to the kilograms aimed at, as columns: what is missing is seen at once. */
 function RatioColumns() {
   const { ratios, series } = useRatios();
   if (!ratios) return null;
   const every = ratios.list.flatMap((v) => v.hands), last = lastOf(maxSeries(series, ratios.base));
-  const own = handsOf(ratios.base.twoHanded).flatMap((hand) => { const kg = every.find((h) => h.hand === hand)?.baseKg ?? last[hand]; return kg ? [{ hand, kg, goal: null as number | null, about: every.some((h) => h.hand === hand && h.estimated) }] : []; });
-  const groups = [{ ex: ratios.base, base: true, hands: own }, ...ratios.list.map((v) => ({ ex: v.exercise, base: false, hands: v.hands.map((h) => ({ hand: h.hand, kg: h.kg, goal: v.target == null ? null : Math.round(h.baseKg * v.target / 10) / 10, about: h.estimated })) }))];
-  const top = Math.max(1, ...groups.flatMap((g) => g.hands.flatMap((h) => [h.kg, h.goal ?? 0])));
-  return (
-    <div className="columns">{groups.map((g) => (
-      <div key={g.ex.id} className={g.base ? 'basis' : ''}>
-        <div className="pairs">{g.hands.length ? g.hands.map((h) => { const left = h.goal == null ? 0 : Math.round((h.goal - h.kg) * 10) / 10; return (
-          <div key={h.hand} role="img" aria-label={`${g.ex.name}, ${HAND[h.hand]}: teraz ${fmt(h.kg)} kg${h.goal != null ? `, cel ${fmt(h.goal)} kg` : ''}`}>
-            <div className="cols"><span style={{ height: `${(h.kg / top) * 100}%` }} className={`now ${h.hand}`}><b>{fmt(h.kg)}</b></span>{h.goal != null && <span style={{ height: `${(h.goal / top) * 100}%` }} className="goal"><b>{fmt(h.goal)}</b></span>}</div>
-            <small>{HAND[h.hand]}</small><em className={left > 0 ? 'short' : 'done'}>{h.goal == null ? '' : left > 0 ? `brakuje ${fmt(left)} kg` : '✓ jest'}</em></div>); }) : <button type="button" className="ghost" onClick={() => beginTest([g.ex])}>Zrób test</button>}</div>
-        <b>{g.ex.name}</b>{g.base && <small>do tego porównuję</small>}
-      </div>))}</div>
-  );
+  const test = (ex: Exercise) => <button type="button" className="ghost" onClick={() => beginTest([ex])}>Zrób test</button>;
+  const own = handsOf(ratios.base.twoHanded).flatMap((hand) => { const kg = every.find((h) => h.hand === hand)?.baseKg ?? last[hand]; return kg ? [{ hand, kg, goal: null }] : []; });
+  return <Columns groups={[{ key: ratios.base.id, name: ratios.base.name, note: 'do tego porównuję', hands: own, empty: own.length ? undefined : test(ratios.base) },
+    ...ratios.list.map((v) => ({ key: v.exercise.id, name: v.exercise.name, hands: v.hands.map((h) => ({ hand: h.hand, kg: h.kg, goal: v.target == null ? null : Math.round((h.baseKg * v.target) / 10) / 10 })), empty: v.hands.length ? undefined : test(v.exercise) }))]} />;
 }
 /** On a computer: the columns over the whole width; what they are counted from and what to do stay below. */
 function RatiosDesk() {
@@ -118,7 +109,7 @@ function RatiosDesk() {
   return (
     <>
       <section className="card"><Head title="Ile masz, a ile powinno być" />
-        <p className="legend"><span><i className="now" />teraz, kg</span><span><i className="goal" />cel, kg</span>{rough && <span>teraz = szacunek z treningów od ostatniego testu</span>}</p>
+        <ColumnsKey rough={rough} />
         <RatioColumns /></section>
       <div className="halfs even">
         <section className="card"><div className="head"><h2>Skąd te cele</h2><button type="button" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button></div>

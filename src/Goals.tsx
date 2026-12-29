@@ -1,5 +1,6 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
+import { Columns, ColumnsKey, type Column } from './Columns.tsx';
 import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
@@ -44,6 +45,9 @@ export const EstimateWhy = ({ e }: { e: Estimate & { hand?: string } }) => (
 export const MaxChart = ({ ex, m, f, plan, now, height = 190 }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number }) =>
   <ProgressChart compact far height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
 
+/** An estimate over the goal is not the goal yet: only a test settles it. */
+export const goalColumns = (v: GoalView): Column[] => v.hands.map((h) => { const kg = h.today ?? h.last ?? null; return { hand: h.hand, kg: kg && Math.round(kg * 10) / 10, goal: h.goal, say: h.reached ? '✓ osiągnięty' : kg != null && kg >= h.goal ? 'zrób test' : undefined }; });
+
 export function GoalsScreen() {
   const { s, now, plan, look, views } = useGoals();
   const [picking, setPicking] = useState(false), [editing, setEditing] = useState<string | null>(null), wide = useWide();
@@ -67,9 +71,7 @@ export function GoalsScreen() {
             <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
             <div className="aimbody"><div className="column">
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
-            {wide ? <table className="data aimtable"><thead><tr><th /><th className="r">Ostatni test</th><th className="r">Dziś, szacunek</th><th className="r">Cel</th><th className="r">Brakuje</th></tr></thead><tbody>{v.hands.map((h) => { const left = h.last == null ? null : h.goal - (h.today ?? h.last); return (
-              <Fragment key={h.hand}><tr><th>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</th><td className="r">{h.last == null ? '–' : fmt(h.last)}</td><td className="r">{h.today == null ? '–' : `ok. ${one(h.today)}`}</td><td className="r"><b>{fmt(h.goal)} kg</b></td><td className="r">{h.reached ? '✓' : left == null ? '–' : left <= 0 ? 'zrób test' : `${one(left)} kg`}</td></tr>
-                <tr className="bar"><td colSpan={5}><span className="track"><i className={h.hand} style={{ width: `${Math.min(100, Math.max(3, (h.today != null ? h.todayPart : h.part) * 100))}%` }} /></span></td></tr></Fragment>); })}</tbody></table>
+            {wide ? <><ColumnsKey rough={v.hands.some((h) => h.today != null)} /><Columns small groups={[{ key: v.exercise.id, hands: goalColumns(v) }]} /></>
             : <div className={`goalrings n${v.hands.length}`}>{v.hands.map((h) => (
               <div key={h.hand} className={`hand-${h.hand}`}>
                 <span className="blockline"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span></span><b>{h.today != null && 'ok. '}{h.last == null ? '–' : fmt(h.today ?? h.last)} / {fmt(h.goal)} kg</b>
