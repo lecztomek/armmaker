@@ -12,8 +12,10 @@ export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | 
 export function applyTheme(t: Theme) {
   localStorage.setItem('armmaker-look', t);
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  paintBar();
 }
+/** The phone's status bar takes the background of the screen. */
+export const paintBar = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
 
 function download() {
   const s = getState();

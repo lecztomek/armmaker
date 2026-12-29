@@ -15,7 +15,7 @@ export const OVERLAP: Source[] = [
   ['Bardzo krótkie serie dają mięśniom mniej: przy tej samej liczbie serii 8–12 powtórzeń powiększyło udo bardziej niż 2–4.', 'Schoenfeld i in., 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5131226'],
   ['7 serii po 4 powtórzenia, 4 po 8 i 3 po 12 dało podobny przyrost mięśnia. Siła rosła najsłabiej przy 12.', 'Kubo i in., 2020', 'https://pubmed.ncbi.nlm.nih.gov/32304514/'],
   ['Trzymania budują mało mięśnia, zwłaszcza w pozycji skróconej: 0,1–0,8% tygodniowo wobec 0,9–1,7% w rozciągniętej. Dlatego Iso10 i Ch10 to dla masy ok. 1/3 serii (nasz szacunek).', 'Oranchuk i in., 2019', 'https://pubmed.ncbi.nlm.nih.gov/30580468/'],
-  ['Trening dzień po dniu dał w badaniu taką samą siłę jak z przerwami. Czerwony to więc ostrożność, a nie dowód, że plan nie zadziała.', 'Yang i in., 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6015912'],
+  ['Trening dzień po dniu dał w badaniu taką samą siłę jak z przerwami. Oznaczenie „ciężko dzień po dniu” to więc ostrożność, a nie dowód, że plan nie zadziała.', 'Yang i in., 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6015912'],
   ['Powód ostrożności to ścięgna: ich przebudowa po wysiłku trwa do ok. 3 dni.', 'Miller i in., 2005', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1474228'],
 ];
 /** What forecasts and verdicts on progress rest on, see forecast.ts and status.ts. */

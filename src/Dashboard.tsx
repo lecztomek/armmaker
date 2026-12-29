@@ -40,7 +40,7 @@ export function Dashboard() {
       ))}
       {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
 
-      <section className="card today t-sun">
+      <section className="card today tone1">
         <Head title="Dzisiaj" note={fmtDate(now)} />
         {day ? (
           <><p className="lead">{day.name || 'Trening'}<small>dzień {trainIdx + 1} z {block!.days.length}{note && ` · ${note}`}</small></p>
@@ -55,11 +55,11 @@ export function Dashboard() {
       </section>
 
       <div className="duo">
-        <button type="button" className="card bento t-blue" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
+        <button type="button" className="card bento tone3" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
           <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
           {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
           <small>{week?.target ? `${sets} z ${Math.round(week.target)} serii` : plural(sets, 'seria', 'serie', 'serii')}</small></button>
-        {block && <button type="button" className="card bento t-green" onClick={() => go(`raport/${block.id}`)}><small>{block.name}</small>
+        {block && <button type="button" className="card bento planbox tone2" onClick={() => go(`raport/${block.id}`)}><small>{block.name}</small>
           <b className={gain == null && !span ? 'midnum' : 'bignum'}>{gain != null ? `${gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(gain * 10) / 10))}%` : span ? <>{Math.min(span.week, span.weeks)}<em> z {span.weeks} tyg.</em></> : 'Przed startem'}</b>
           {span && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, ((span.week - 0.5) / span.weeks) * 100)}%` }} /></span>}
           <small>{[st.verdict !== 'wait' && VERDICT[st.verdict][1], gain != null && span ? `${span.week}. tydzień z ${span.weeks}` : begun ? `od ${fmtDate(begun)}` : ''].filter(Boolean).join(', ')}</small>{st.verdict !== 'wait' && wide && <small>{counts(st)}</small>}</button>}

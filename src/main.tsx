@@ -3,7 +3,7 @@ import { GoalsScreen } from './Goals.tsx';
 import { RatiosScreen } from './Ratios.tsx';
 import { BodyScreen } from './Body.tsx';
 import { Maxes } from './Maxes.tsx';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Safe } from './Safe.tsx';
 import { createRoot } from 'react-dom/client';
 import { backend, isDemo } from './backend.ts';
@@ -15,7 +15,7 @@ import { ImportPlan } from './ImportPlan.tsx';
 import { Exercises } from './Exercises.tsx';
 import { History } from './History.tsx';
 import { BlockReport, Records } from './Progress.tsx';
-import { applyTheme, getTheme, SettingsScreen } from './Settings.tsx';
+import { applyTheme, getTheme, paintBar, SettingsScreen } from './Settings.tsx';
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import './tiles.css';
@@ -62,11 +62,12 @@ function Screen({ route: [a, b] }: { route: string[] }) {
 function App() {
   const s = useStore();
   const route = useRoute(), wide = useWide();
+  const a = route[0] ?? '', tab = TAB_OF[a] ?? a;
+  // The place sets the palette of everything on the screen, see tiles.css.
+  useLayoutEffect(() => { document.body.className = `at-${tab === '' || !s.user ? 'today' : tab}`; paintBar(); }, [tab, s.user]);
   if (s.user === null) return <Login />;
-  const a = route[0] ?? '';
-  const tab = TAB_OF[a] ?? a;
   return (
-    <div className={`place at-${tab === '' ? 'today' : tab}`}>
+    <>
       {s.error && <div className="error toast" role="alert"><span>{s.error}</span><button type="button" aria-label="Zamknij" onClick={dismissError}>✕</button></div>}
       {s.user && s.ready ? <Safe key={route.join('/')}><Screen route={route} /></Safe> : <main className="loading">Wczytuję…</main>}
       {/* A session takes the whole screen. */}
@@ -80,7 +81,7 @@ function App() {
           <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>Ustawienia
         </button>}
       </nav>}
-    </div>
+    </>
   );
 }
 

@@ -9,12 +9,12 @@ const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', '
 const L = 30, R = 34, T = 10, B = 22;
 const lastOf = (s: Series, h: Hand) => s.points.filter((p) => p.kg[h] != null).at(-1);
 
-/** Every tested max on one chart: colour is the direction, dashes are the left hand. The rows below name the lines and pick one out. */
+/** Every tested max on one chart: the shade follows the order of the rows, dashes are the left hand. The rows below name the lines and pick one out. */
 export function MaxesChart({ list, height = 260, brief }: { list: Series[]; height?: number; /** Names in a few words instead of rows. */ brief?: boolean }) {
   const [box, W] = useWidth(320), [pick, setPick] = useState<string | null>(null), [side, setSide] = useState<'PL' | 'P' | 'L'>('P');
   const rows = [...list].sort((a, b) => Math.max(...b.hands.map((h) => lastOf(b, h)?.kg[h] ?? 0)) - Math.max(...a.hands.map((h) => lastOf(a, h)?.kg[h] ?? 0)));
-  // Exercises of one direction share its colour, each next one in another shade.
-  const shade = (s: Series) => { const n = rows.filter((x) => x.direction === s.direction).indexOf(s) % 3; return { '--c': n ? `color-mix(in srgb, var(--dir) 55%, var(${n === 1 ? '--text' : '--card'}))` : 'var(--dir)' } as CSSProperties; };
+  // From the strongest to the palest shade, in the order of the rows.
+  const shade = (s: Series) => ({ '--c': `color-mix(in srgb, var(--hand-p) ${Math.round(100 - (rows.indexOf(s) / Math.max(1, rows.length - 1)) * 100)}%, var(--pale))` }) as CSSProperties;
   const lines = rows.flatMap((s) => s.hands.filter((h) => h === 'B' || side.includes(h)).map((h) => ({ s, h, pts: s.points.filter((p) => p.kg[h] != null) }))).filter((x) => x.pts.length);
   if (!lines.length) return null;
   const values = lines.flatMap((x) => x.pts.map((p) => p.kg[x.h]!)), step = [1, 2, 5, 10, 20, 50].find((n) => (Math.max(...values) - Math.min(...values)) / n <= 5) ?? 100;
