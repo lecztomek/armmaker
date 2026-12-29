@@ -99,3 +99,16 @@ test('the lifts a plan is measured by decide about it, also from outside the pla
   assert.deepEqual([still.measures[0].pct, still.gain, still.grade], [null, null, 'wait'], 'an old max and no work for it tell nothing');
   assert.ok(rate(['curl']).measures[0].pct! > 5, 'never tested: its working sets');
 });
+test('a plan gets a first look after about a week', () => {
+  const max = maxWorkout(exercises.find((e) => e.id === 'curl')!, '2026-10-04', 'Dom', { P: 60, L: 60 }), rate = (kg: number[], tests: string[] = []) => {
+    const list = [...kg.map((k, n) => training(n, k)), max], day = kg.map((_, n) => training(n, 1).date).at(-1)!, own = [{ ...plan, tests }], p = phases(list, own, exercises, day);
+    return planResults(list, own, exercises, p, lifts(list, exercises), allSeries(list, exercises), day)[0];
+  };
+  for (const tests of [[], ['curl']]) {
+    const good = rate([40, 40, 41, 41, 42, 42], tests);
+    assert.deepEqual([good.early, good.grade], [true, 'good'], tests.join());
+    assert.equal(rate([40, 40, 40, 40, 40, 40], tests).grade, 'wait');
+    assert.equal(rate([40, 40, 38, 38, 38, 38], tests).grade, 'mixed', 'no failure yet');
+    assert.deepEqual([rate([40, 40], tests).early, rate([40, 40], tests).grade], [false, 'wait']);
+  }
+});

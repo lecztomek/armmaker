@@ -179,7 +179,7 @@ export function PlanCards({ results }: { results: PlanResult[] }) {
   return <div className="column">{results.map((r) => (
     <section key={r.block.id} className="card planres">
       <span className="blockline"><b>{r.block.name}</b><span>{r.block.status === 'active' ? 'trwa' : fmtDate(r.real.to)}</span></span>
-      <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${signed(r.gain)} ${r.measures.length ? 'w ćwiczeniach testujących' : 'w priorytetach'}`}</b><small>{r.text}</small></span></div>
+      <div className={`verdict ${r.grade}`}><i aria-hidden="true">{VERDICT[r.grade][0]}</i><span><b>{r.gain == null ? 'Bez oceny' : `${r.early ? 'Wstępnie: ' : ''}${signed(r.gain)} ${r.measures.length ? 'w ćwiczeniach testujących' : 'w priorytetach'}`}</b><small>{r.text}</small></span></div>
       <Measures list={r.measures} />
       {r.gains.length > 0 && <div className="gaps">{r.measures.length > 0 && <h3>Kierunki, z serii i maksów</h3>}{r.gains.map((g) => <div key={g.direction}><span>{g.direction}{g.focus && ' ★'}</span><div className="track mid"><i className={dir(g.pct)} style={{ width: `${(Math.abs(g.pct) / top) * 50}%`, [g.pct < 0 ? 'right' : 'left']: '50%' }} /></div><b>{signed(g.pct)}</b></div>)}</div>}
       <p className="muted">{Math.round(r.weeks)} tyg. · {plural(r.real.trainings.done, 'trening', 'treningi', 'treningów')} z {r.real.trainings.planned} · {Math.round(total(r.split) / r.weeks)} serii na tydzień</p>

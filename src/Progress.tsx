@@ -42,7 +42,7 @@ export function BlockReport({ id }: { id: string }) {
         <p className="muted">{[b.priorities, done.length && `${fmtDate(done.at(-1)!.date)} – ${fmtDate(done[0].date)}`].filter(Boolean).join(' · ')}</p>
         <p>{[runText(s.workouts, b, today()), free && plural(free, 'wolny trening', 'wolne treningi', 'wolnych treningów'), sparrings && plural(sparrings, 'sparing', 'sparingi', 'sparingów')].filter(Boolean).join(' · ')}</p>
       </section>
-      {own && <><div className={`card verdict ${own.grade}`}><i aria-hidden="true">{VERDICT[own.grade][0]}</i><span><b>{own.gain == null ? 'Bez oceny' : `${own.measures.length ? 'Ćwiczenia testujące' : 'Priorytety'}: ${own.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(own.gain * 10) / 10))}%`}</b><small>{own.text}</small></span></div>{own.measures.length > 0 && <section className="card"><h2>Ćwiczenia testujące</h2><Measures list={own.measures} /></section>}</>}
+      {own && <><div className={`card verdict ${own.grade}`}><i aria-hidden="true">{VERDICT[own.grade][0]}</i><span><b>{own.gain == null ? 'Bez oceny' : `${own.early ? 'Wstępnie · ' : ''}${own.measures.length ? 'Ćwiczenia testujące' : 'Priorytety'}: ${own.gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(own.gain * 10) / 10))}%`}</b><small>{own.text}</small></span></div>{own.measures.length > 0 && <section className="card"><h2>Ćwiczenia testujące</h2><Measures list={own.measures} /></section>}</>}
       <section className="card"><h2>Maksy: przed → po</h2>
       {r.tests.length ? <Changes list={r.tests} noun={['test', 'testy', 'testów']} /> : <p className="muted">Brak testów w tym planie. Zrób test na początku i na końcu, a zobaczysz, co plan dał.</p>}</section>
       <section className="card"><h2>Ciężary robocze: początek → teraz</h2>

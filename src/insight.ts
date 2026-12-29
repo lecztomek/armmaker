@@ -55,7 +55,7 @@ const shared = (main: string[], l: { main: string[]; secondary: string[] }) => (
  * What the last max is probably worth now, judged by working sets since then. The same exercise counts in full;
  * without it other exercises for the same muscles count, by half and by how many of the muscles they share.
  */
-export function estimateMax(s: Series, hand: Hand, all: Lift[], now: string): Estimate | null {
+export function estimateMax(s: Series, hand: Hand, all: Lift[], now: string, /** Days that make up the starting level. */ startDays = 14): Estimate | null {
   const last = s.points.filter((p) => p.kg[hand] != null && p.date <= now).at(-1);
   if (!last || s.kind !== 'max') return null;
   const judge = (list: { l: Lift; part: number }[], same: boolean): Estimate | null => {
@@ -65,7 +65,7 @@ export function estimateMax(s: Series, hand: Hand, all: Lift[], now: string): Es
       const pts = l.points.flatMap((p) => { const v = p.perHand[hand] ?? p.perHand.B; return v && p.date >= addDays(last.date, -28) && p.date <= now ? [{ date: p.date, v }] : []; });
       if (!pts.length) continue;
       // An exercise added after the test tells only about its own time.
-      const until = addDays([pts[0].date, last.date].sort()[1], 14), base = pts.filter((p) => p.date <= until), later = pts.filter((p) => p.date > until && daysBetween(p.date, now) <= 42).slice(-3);
+      const until = addDays([pts[0].date, last.date].sort()[1], startDays), base = pts.filter((p) => p.date <= until), later = pts.filter((p) => p.date > until && daysBetween(p.date, now) <= 42).slice(-3);
       if (!base.length || later.length < 2) continue;
       const gain = Math.max(...later.map((p) => p.v)) / Math.max(...base.map((p) => p.v)) - 1, weight = later.length * part;
       sum += gain * part * weight;
@@ -150,7 +150,8 @@ export function measures(b: Block, exercises: Exercise[], from: string, to: stri
     const level = (hand: Hand, day: string): number | null => {
       const cut = { ...s, points: s.points.filter((p) => p.date <= day) }, last = cut.points.filter((p) => p.kg[hand]).at(-1);
       if (!last) return null;
-      const e = estimateMax(cut, hand, all.map((l) => ({ ...l, points: l.points.filter((p) => p.date <= day) })), day);
+      // A young plan is read from a shorter start, so that something shows after a week or so.
+      const seen = all.map((l) => ({ ...l, points: l.points.filter((p) => p.date <= day) })), e = [14, 7, 4].reduce<Estimate | null>((x, days) => x ?? estimateMax(cut, hand, seen, day, days), null);
       if (e) guessed = true;
       return e?.y ?? last.kg[hand]!;
     };
@@ -159,8 +160,10 @@ export function measures(b: Block, exercises: Exercise[], from: string, to: stri
     return [{ ...none, hands, pct: end > first && (after.length || guessed) ? mean(hands.map((h) => (h.is / h.was - 1) * 100)) : null, tested: after.length > 0 }];
   });
 }
-export interface PlanResult { /** The lifts the plan is measured by; when they are set, they alone decide about `gain`. */ measures: Measure[];  block: Block; phase: Phase; weeks: number; split: Split; real: Reality; grade: Grade; text: string;
+export interface PlanResult { /** The lifts the plan is measured by; when they are set, they alone decide about `gain`. */ measures: Measure[];  block: Block; phase: Phase; weeks: number; split: Split; real: Reality; grade: Grade; text: string; /** Too short to be sure, only a first look. */ early: boolean;
   /** Average change of strength in the directions the plan develops, over the plan. */ gain: number | null; gains: { direction: string; pct: number; focus: boolean }[] }
+/** Days before a rating counts as more than a first look. */
+const EARLY = 21;
 /** Did the plan work: growth of what it was meant to develop, read together with how much of it was done. */
 export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[], plan: Phase[], all: Lift[], series: Series[], now: string): PlanResult[] {
   return plan.flatMap((phase): PlanResult[] => {
@@ -180,13 +183,16 @@ export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[
     const gains = [...by].map(([direction, v]) => ({ direction, pct: v.reduce((a, b) => a + b, 0) / v.length, focus: ['progress', 'size'].includes(phase.focus(direction)) })).sort((a, b) => Number(b.focus) - Number(a.focus) || b.pct - a.pct);
     const main = gains.filter((g) => g.focus), own = measures(block, exercises, phase.from, real.to, series, all, now), known = own.flatMap((m) => m.pct ?? []), gain = own.length ? (known.length ? known.reduce((n, x) => n + x, 0) / known.length : null) : main.length ? main.reduce((n, g) => n + g.pct, 0) / main.length : null;
     const kept = Math.min(1, real.trainings.done / real.trainings.planned) * (real.sets.planned ? real.sets.done / real.sets.planned : 1);
-    const [grade, text]: [Grade, string] = gain == null || weeks < 2 ? ['wait', own.length ? 'Za wcześnie na ocenę: potrzeba co najmniej 2 tygodni i maksa w ćwiczeniach testujących.' : 'Za wcześnie na ocenę: potrzeba co najmniej 2 tygodni i 3 sesji ćwiczenia, które plan rozwija.']
+    const days = daysBetween(phase.from, real.to) + 1, early = days < EARLY;
+    const [grade, text]: [Grade, string] = gain == null || days < 7 ? ['wait', own.length ? 'Pierwsza ocena pojawi się po około tygodniu i kilku treningach ćwiczeń testujących albo tych samych mięśni.' : 'Pierwsza ocena pojawi się po tygodniu i 3 sesjach ćwiczenia, które plan rozwija.']
+      // The first weeks swing by a few percent whatever the plan is worth, so nothing is called a failure yet.
+      : early ? gain >= 1 ? ['good', 'Idzie w dobrą stronę. Pewniejsza ocena po 3 tygodniach.'] : gain <= -3 ? ['mixed', 'Niżej niż na starcie. To może być zmęczenie, sprawdź po następnych treningach.'] : ['wait', 'Na razie bez zmian, po tak krótkim czasie to normalne.']
       : gain <= -2 ? ['down', kept < 0.7 ? 'Siła spada, ale zrobiona jest tylko część planu. Najpierw regularność.' : 'Siła spada mimo trzymania się planu. Zmniejsz objętość albo weź lżejszy tydzień.']
         // About 5% in 8 weeks is a decent pace; half of it is still something.
         : (gain / Math.min(weeks, 12)) * 8 >= 2.5 ? ['good', kept < 0.7 ? 'Działa, choć zrobiona jest tylko część planu.' : 'Plan działa: rośnie to, co miało rosnąć.']
           : gain >= 1 ? ['mixed', kept < 0.7 ? 'Rośnie powoli. Więcej wykonanych treningów powinno pomóc.' : 'Rośnie powoli mimo trzymania się planu.']
             : ['stuck', kept < 0.7 ? 'Stoi, ale zrobiona jest tylko część planu. Trudno winić sam plan.' : 'Stoi mimo trzymania się planu. W następnym zmień zakres powtórzeń albo dobór ćwiczeń.'];
-    return [{ measures: own, block, phase, weeks, split: real.split.done, real, grade, text, gain, gains }];
+    return [{ early: early && gain != null && days >= 7, measures: own, block, phase, weeks, split: real.split.done, real, grade, text, gain, gains }];
   }).sort((a, b) => b.phase.from.localeCompare(a.phase.from));
 }
 
