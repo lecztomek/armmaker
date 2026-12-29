@@ -1,7 +1,8 @@
 import { Dashboard } from './Dashboard.tsx';
 import { GoalsScreen } from './Goals.tsx';
 import { Maxes } from './Maxes.tsx';
-import { Component, useState, type ReactNode } from 'react';
+import { useState } from 'react';
+import { Safe } from './Safe.tsx';
 import { createRoot } from 'react-dom/client';
 import { backend, isDemo } from './backend.ts';
 import { dismissError, useStore } from './store.ts';
@@ -33,23 +34,6 @@ function Login() {
       {err && <p className="error" role="alert">{err}</p>}
     </main>
   );
-}
-
-/** An error on one screen shows what happened and leaves the menu working. */
-class Safe extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
-  render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
-    const text = `${error.message}\n${(error.stack ?? '').split('\n').slice(0, 6).join('\n')}`;
-    return (
-      <main><section className="card"><h2>Ten ekran się wywalił</h2><p>Dane są bezpieczne. Odśwież stronę, a jeśli to wróci, skopiuj błąd i wyślij go autorowi.</p>
-        <pre className="crash">{text}</pre>
-        <div className="actions"><button type="button" className="primary" onClick={() => location.reload()}>Odśwież</button><button type="button" className="ghost" onClick={() => void navigator.clipboard.writeText(text)}>Skopiuj błąd</button></div>
-      </section></main>
-    );
-  }
 }
 
 function Screen({ route: [a, b] }: { route: string[] }) {

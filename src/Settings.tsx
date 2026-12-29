@@ -3,6 +3,8 @@ import { backend, COLLECTIONS } from './backend.ts';
 import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
 import { MethodsMenu, PresetsMenu } from './Methods.tsx';
+import { Safe } from './Safe.tsx';
+import { ReportCard, saveFile } from './ReportCard.tsx';
 import { Chips, go, Header, initial } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
@@ -16,11 +18,7 @@ export function applyTheme(t: Theme) {
 function download() {
   const s = getState();
   const data = { app: 'armmaker', version: 1, exercises: s.exercises, blocks: s.blocks, workouts: s.workouts, photos: s.photos, settings: [s.settings] };
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-  a.download = `armmaker-backup-${today()}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  saveFile(JSON.stringify(data, null, 1), `armmaker-backup-${today()}.json`);
 }
 async function restore(file: File): Promise<string> {
   let data: Record<string, unknown>;
@@ -72,6 +70,8 @@ export function SettingsScreen({ tab }: { tab?: string }) {
         <h2>Wygląd</h2>
         <Chips label="Motyw" options={[['light', 'Jasny'], ['dark', 'Ciemny'], ['auto', 'Jak telefon']]} value={theme} onChange={(t) => { setTheme(t); applyTheme(t); }} />
       </section>
+      {/* Whatever breaks here must not take the backup below away. */}
+      <Safe instead={<section className="card"><h2>Raport</h2><p className="muted">Nie udało się przygotować raportu.</p></section>}><ReportCard /></Safe>
       <section className="card">
         <h2>Kopia zapasowa</h2>
         <p className="muted">Wszystkie dane w jednym pliku JSON.</p>
