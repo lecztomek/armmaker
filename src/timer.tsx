@@ -76,7 +76,7 @@ export function HoldTimer({ side, title, onDone, onClose }: { side: HoldSide; ti
   useEffect(() => { if (phase === 'hold') navigator.vibrate?.(300); else if (phase === 'end') finishSignal(); }, [phase]);
   const who = side.hand === 'B' ? '' : `${side.name}: `;
   return (
-    <div className={`hold ${phase}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">
+    <div className={`hold ${phase} hand-${side.hand}`} role="dialog" aria-modal="true" aria-label="Timer izometrii">
       <p>{title}{side.kg ? ` · ${fmt(side.kg)} kg` : ''}</p>
       <h2>{who}{phase === 'prep' ? 'przygotuj się' : phase === 'hold' ? 'TRZYMAJ' : 'koniec'}</h2>
       {phase !== 'end' ? <><div className="count">{phase === 'prep' ? Math.ceil(-t) : Math.ceil(side.secs - t)}</div>{phase === 'hold' && <p>minęło {Math.floor(t)} s</p>}</> : (

@@ -4,7 +4,7 @@ import type { Block, Day, PlanItem } from './types.ts';
 import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, startLabel, today, uid, usualPlan, daysBetween, fmtDate } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
-import { Check, Field, go, Header, useWide } from './ui.tsx';
+import { Check, Field, go, Header, useWide, Sub } from './ui.tsx';
 import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
 import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
@@ -61,6 +61,7 @@ export function Plan() {
   return (
     <main className="broad">
       <Header title="Plany"><button type="button" className="primary" onClick={add}>+ Nowy plan</button></Header>
+      <Sub of="plan" at="plan" />
       {!blocks.length && (
         <section className="card">
           <h2>Ułóż swój plan</h2>

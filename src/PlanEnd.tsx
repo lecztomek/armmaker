@@ -6,14 +6,15 @@ import { save } from './store.ts';
 import { go } from './ui.tsx';
 
 /** How far the running plan is, and a proposal to end it sooner or go on when the results say so. */
-export function PlanEnd({ block }: { block: Block }) {
+export function PlanEnd({ block, only }: { block: Block; /** Just the proposal, if there is one. */ only?: boolean }) {
   const { s, now, results } = useInsight(), span = planSpan(s.workouts, block, now);
   if (!span || block.status !== 'active') return null;
   const p = proposal(block, span, results.find((r) => r.block.id === block.id), now), set = (weeks: number, why = '') => save('blocks', withLength(block, weeks, now, why));
+  if (only && !p) return null;
   return (
-    <div className="planend">
-      <div className="track" role="img" aria-label={`Tydzień ${span.week} z ${span.weeks}`}><i style={{ width: `${Math.min(100, ((span.week - 1) / span.weeks) * 100 + 100 / span.weeks / 2)}%` }} /></div>
-      <small>{span.left < 0 ? `Planowany koniec był ${fmtDate(span.end)}` : `Do ${fmtDate(span.end)}`}{!p && span.left >= 0 && span.left < 7 && ' · ostatni tydzień, zrób test maksów'}</small>
+    <div className={`planend ${only ? 'card' : ''}`}>
+      {!only && <>      <div className="track" role="img" aria-label={`Tydzień ${span.week} z ${span.weeks}`}><i style={{ width: `${Math.min(100, ((span.week - 1) / span.weeks) * 100 + 100 / span.weeks / 2)}%` }} /></div>
+      <small>{span.left < 0 ? `Planowany koniec był ${fmtDate(span.end)}` : `Do ${fmtDate(span.end)}`}{!p && span.left >= 0 && span.left < 7 && ' · ostatni tydzień, zrób test maksów'}</small></>}
       {p && (
         <div className={`proposal ${p.kind}`}>
           <b>{p.kind === 'longer' ? `Wydłużyć do ${p.weeks} tygodni?` : p.kind === 'shorter' ? `Skrócić do ${p.weeks} tygodni?` : 'Plan dobiegł końca'}</b><span>{p.why}</span>

@@ -67,7 +67,7 @@ export function History() {
               const items = w.items.filter((i) => !only || i.exerciseId === only);
               return (
                 <tbody key={w.id}>
-                  <tr className="session"><td colSpan={span}><button type="button" className="history" onClick={() => go(`trening/${w.id}`)}>
+                  <tr className={`session k-${w.kind}`}><td colSpan={span}><button type="button" className="history" onClick={() => go(`trening/${w.id}`)}>
                     <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii'), w.kind !== 'sparring' && minutesOf(w) && `${minutesOf(w)} min`].filter(Boolean).join(' · ')}</small><SetBar marks={items.filter((i) => !(i.skipped && i.optional)).flatMap((i) => setMarks(i))} /></span><i aria-hidden="true">›</i>
                   </button></td></tr>
                   {w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}

@@ -8,6 +8,13 @@ async function cachePage(cache, res) {
   const missing = [];
   for (const a of assets) if (!(await cache.match(a))) missing.push(a);
   await cache.addAll(missing);
+  // The font is named only in the styles. Without it the page still works, so a failure here changes nothing.
+  for (const css of assets.filter((x) => x.endsWith('.css'))) {
+    const base = new URL(css, self.registration.scope), text = await (await cache.match(css)).text();
+    const fonts = [...text.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)].map((m) => new URL(m[1], base).href).filter((f) => !f.includes('vietnamese'));
+    for (const f of fonts) if (!(await cache.match(f))) await cache.add(f).catch(() => {});
+    assets.push(...fonts);
+  }
   // The version before stays too: a page opened from an older copy still finds its files.
   const now = assets.map((a) => new URL(a, self.registration.scope).href), seen = await cache.match('./versions'), last = seen ? await seen.json() : [];
   const same = last[0] && now.every((a) => last[0].includes(a)), versions = same ? last : [now, ...last].slice(0, 3);

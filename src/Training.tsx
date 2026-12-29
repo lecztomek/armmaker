@@ -429,7 +429,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
               {hasWeight(p, ex) && (
                 <div className={`hands n${hands.length}`}>
                   {hands.map((h) => (
-                    <div key={h}>
+                    <div key={h} className={`hand-${h}`}>
                       <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max?.kg[h])}% maksa</em>}</h4>
                       <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
                     </div>
@@ -482,7 +482,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                   <div key={n} className={`set n${hands.length} ${x.done ? 'done' : ''}`}>
                     <span className="n">{n + 1}</span>
                     {p.type === 'free' ? <span className="grow">Seria {n + 1}</span> : hands.map((h) => (
-                      <div key={h}>
+                      <div key={h} className={`hand-${h}`}>
                         <Stepper label={`Seria ${n + 1}, ${handName(h)}, ${isTimed(p) ? 'sekundy' : 'powtórzenia'}`} value={x.r[h]} placeholder={h === 'B' ? '–' : h}
                           step={isTimed(p) && (p.secs ?? 0) > 15 ? 5 : 1} from={item.sets.slice(0, n).findLast((y) => y.r[h])?.r[h] ?? before?.sets[n]?.r[h] ?? before?.sets.at(-1)?.r[h]}
                           className={x.done && x.r[h] == null ? 'missing' : ''}
@@ -565,7 +565,7 @@ function Attempts({ item, step, onChange }: { item: WorkoutItem; step: number; o
           <h4>Próba {n + 1}</h4>
           <div className={`hands n${hands.length}`}>
             {hands.map((h) => (
-              <div key={h}>
+              <div key={h} className={`hand-${h}`}>
                 <h4>{handName(h)} <span>kg</span></h4>
                 <Stepper label={`Próba ${n + 1}, ${handName(h)}`} value={x.w[h]} step={step} placeholder="kg" onChange={(v) => setN(n, (y) => ({ ...y, w: { ...y.w, [h]: v } }))} />
                 <div className="marks">

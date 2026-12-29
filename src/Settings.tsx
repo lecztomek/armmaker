@@ -5,7 +5,7 @@ import { getState, save, useStore } from './store.ts';
 import { MethodsMenu, PresetsMenu } from './Methods.tsx';
 import { Safe } from './Safe.tsx';
 import { ReportCard, saveFile } from './ReportCard.tsx';
-import { Chips, go, Header, initial } from './ui.tsx';
+import { Chips, go, Header, initial, useWide } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
 export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
@@ -34,7 +34,7 @@ async function restore(file: File): Promise<string> {
 
 export function SettingsScreen({ tab }: { tab?: string }) {
   const s = useStore();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(''), wide = useWide();
   const [theme, setTheme] = useState(getTheme);
   const [msg, setMsg] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -46,10 +46,10 @@ export function SettingsScreen({ tab }: { tab?: string }) {
   };
   return (
     <main className="broad">
-      <Header title="Ustawienia" />
+      <Header title="Ustawienia" back={wide ? undefined : ''} />
       <Chips label="Ustawienia" options={[['rodzaje', 'Rodzaje treningu'], ['progresje', 'Progresje'], ['', 'Konto']]} value={tab === 'rodzaje' || tab === 'progresje' ? tab : ''} onChange={(t) => go(t ? `ustawienia/${t}` : 'ustawienia')} />
       {tab === 'rodzaje' ? <MethodsMenu /> : tab === 'progresje' ? <PresetsMenu /> : <div className="halfs">
-      <section className="card">
+      <section className="card t-sun">
         <h2>Konto</h2>
         <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>
           <button type="button" className="ghost" onClick={() => void backend.signOut()}>Wyloguj</button></div>

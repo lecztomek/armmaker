@@ -10,7 +10,7 @@ import { BACK, DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
 import { TYPES } from './PlanItemEditor.tsx';
-import { Check, Chips, Field, Header, Sheet } from './ui.tsx';
+import { Check, Chips, Field, Header, Sheet, Sub } from './ui.tsx';
 
 export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial<Exercise>; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [e, set] = useState<Exercise>({
@@ -115,6 +115,7 @@ export function Exercises() {
   return (
     <main className="broad">
       <Header title="Baza ćwiczeń"><button type="button" className="primary" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button></Header>
+      <Sub of="plan" at="cwiczenia" />
       <div className="base"><aside className="card">
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />

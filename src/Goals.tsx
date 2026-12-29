@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
-import { RatiosCard } from './Ratios.tsx';
 import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
@@ -11,7 +10,7 @@ import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Field, Header, NumInput, Sheet } from './ui.tsx';
+import { Field, Header, NumInput, Sheet, Sub } from './ui.tsx';
 
 const LABEL: Record<GoalState, [cls: string, icon: string, text: string]> = {
   reached: ['good', '✓', 'Osiągnięty'], onTrack: ['good', '▲', 'Na dobrej drodze'], late: ['stuck', '◆', 'Za wolno na ten termin'], open: ['wait', '●', 'W trakcie'], noMax: ['wait', '…', 'Brak maksa'],
@@ -59,6 +58,7 @@ export function GoalsScreen() {
   return (
     <main className="broad">
       <Header title="Cele"><button type="button" className="primary" onClick={() => setPicking(true)}>+ Nowy cel</button></Header>
+      <Sub of="postep" at="cele" />
       {!views.length && <p className="empty">Ustaw cel: jaki maks i do kiedy. Zobaczysz, ile już zrobione i czy zdążysz.</p>}
       <div className="aimgrid">{views.map((v) => {
         const { m, f, e, by, pace } = look(v.exercise), [cls, icon, text] = LABEL[v.state], role = phase?.focus(v.exercise.direction);
@@ -68,7 +68,7 @@ export function GoalsScreen() {
             <div className="aimbody"><div className="column">
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
             <div className={`goalrings n${v.hands.length}`}>{v.hands.map((h) => (
-              <div key={h.hand}>
+              <div key={h.hand} className={`hand-${h.hand}`}>
                 <span className="blockline"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><span>{h.today != null && '~'}{Math.round((h.today != null ? h.todayPart : h.part) * 100)}% drogi</span></span>{h.today != null ? <><b>ok. {fmt(h.today)} / {fmt(h.goal)} kg</b><small>ostatni test: {fmt(h.last)} kg</small></> : <b>{fmt(h.last)} / {fmt(h.goal)} kg</b>}
                 <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `${h.today != null && h.today >= h.goal ? 'cel w zasięgu: zrób test' : `brakuje ${h.today != null ? 'ok. ' : ''}${one(h.goal - (h.today ?? h.last))} kg`}${h.start != null ? `, start ${fmt(h.start)}` : ''}`}</small>
                 {!h.reached && h.last != null && <small>{h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && `, szansa ok. ${Math.round(h.chance * 100)}%`}</small>}
@@ -82,7 +82,6 @@ export function GoalsScreen() {
           </section>
         );
       })}</div>
-      <RatiosCard />
       {done.length > 0 && <section className="card facts"><h2>Osiągnięte cele</h2>{done.map((d, i) => <div key={i}><span>{d.name}<small>{fmtDate(d.date)}</small></span><b>{perHand(d.kg)} kg</b></div>)}</section>}
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setEditing(ex.id); }} />}
       {edited && <GoalForm ex={edited} m={look(edited).m} f={look(edited).f} now={now} onClose={() => setEditing(null)} />}

@@ -1,5 +1,5 @@
-import { BodyBrief } from './Body.tsx';
-import { RatiosBrief } from './Ratios.tsx';
+import { BodyTile } from './Body.tsx';
+import { RatiosBrief, WeakTile } from './Ratios.tsx';
 import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import { STYLE_NAME, total, type Style } from './analysis.ts';
@@ -7,13 +7,14 @@ import { testAdvice } from './advice.ts';
 import { MaxChart, useGoals } from './Goals.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
-import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural, runText } from './logic.ts';
+import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural } from './logic.ts';
 import { MaxesChart } from './MaxesChart.tsx';
 import { lastTraining, weekReview } from './review.ts';
 import { SetBar, SetLegend } from './SetBar.tsx';
-import { StatusLine } from './StatusCard.tsx';
+import { counts, status, VERDICT } from './status.ts';
+import { planSpan } from './length.ts';
 import { dropWorkout, ItemList, nextUp, PastSheet } from './Training.tsx';
-import { go, Head, Header, Ring, useWide } from './ui.tsx';
+import { go, Head, Header, initial, useWide } from './ui.tsx';
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
 const LONG = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
@@ -23,7 +24,7 @@ const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 const TREND = { up: '▲', flat: '=', down: '▼' };
 /** The first screen: what to do today and how things stand, each part leading to its own screen. */
 export function Dashboard() {
-  const { s, now, plan, series } = useInsight(), { views, look } = useGoals(), goals = views.filter((g) => g.state !== 'reached');
+  const { s, now, plan, series, results } = useInsight(), { views, look } = useGoals(), goals = views.filter((g) => g.state !== 'reached');
   const [past, setPast] = useState(false), wide = useWide();
   const { block, trainIdx, note } = nextUp(s, now), day = block?.days[trainIdx];
   const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst), last = done.find((w) => w.kind === 'training' || w.kind === 'free');
@@ -34,10 +35,11 @@ export function Dashboard() {
   const fights = done.filter((w) => w.date >= monday && w.date <= now && w.kind === 'sparring').length, review = weekReview(s.workouts, s.blocks, s.exercises, plan, now);
   const how = last && lastTraining(last, s.workouts, s.exercises);
   const begun = block && (blockWorkouts(s.workouts, block).at(-1)?.date ?? block.startedAt);
+  const st = status(s.workouts, block, s.exercises, now), span = block && planSpan(s.workouts, block, now), gain = results.find((x) => x.block.id === block?.id)?.gain;
   const maxes = series.filter((x) => x.kind === 'max'), perWeek = block ? Math.max(1, Math.round((block.days.filter((d) => !d.rest).length * 7) / Math.max(1, block.days.length))) : 0;
   return (
     <main className="dash broad">
-      <Header title="Pulpit" />
+      <Header title={LONG[weekday][0].toUpperCase() + LONG[weekday].slice(1)}>{!wide && <button type="button" className="mebtn" aria-label="Ustawienia" onClick={() => go('ustawienia')}><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i></button>}</Header>
       {s.workouts.filter((w) => w.status === 'active').sort(newestFirst).map((w) => (
         <section key={w.id} className="card resume">
           <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)}{w.location && ` · ${w.location}`}</small></span>
@@ -46,17 +48,8 @@ export function Dashboard() {
       ))}
       {due.length > 0 && <button type="button" className="card resume" onClick={() => go('maksy')}><span><b>Pora na test maksów</b><small>{due.map((a) => a.exercise.name).join(', ')}</small></span><b>Zobacz ›</b></button>}
 
-      {block && (
-        <section className="card planline">
-          <Head title="Plan" to={`raport/${block.id}`} />
-          <p className="lead">{block.name}<small>{runText(s.workouts, block, now)}{begun && ` · od ${fmtDate(begun)}`}</small></p>
-          <StatusLine />
-          <PlanEnd block={block} />
-        </section>
-      )}
-
-      <section className="card today">
-        <Head title="Dzisiaj" note={`${LONG[weekday]}, ${fmtDate(now)}`} />
+      <section className="card today t-sun">
+        <Head title="Dzisiaj" note={fmtDate(now)} />
         {day ? (
           <><p className="lead">{day.name || 'Trening'}<small>dzień {trainIdx + 1} z {block!.days.length}{note && ` · ${note}`}</small></p>
             <ItemList block={block} items={day.items} exercises={s.exercises} />
@@ -69,20 +62,29 @@ export function Dashboard() {
         )}
       </section>
 
+      <div className="duo">
+        <button type="button" className="card bento t-blue" onClick={() => go('postep/serie')}><small>Treningi w tygodniu</small>
+          <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
+          {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
+          <small>{week?.target ? `${sets} z ${Math.round(week.target)} serii` : plural(sets, 'seria', 'serie', 'serii')}</small></button>
+        {block && <button type="button" className="card bento t-green" onClick={() => go(`raport/${block.id}`)}><small>{block.name}</small>
+          <b className={gain == null && !span ? 'midnum' : 'bignum'}>{gain != null ? `${gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(gain * 10) / 10))}%` : span ? <>{Math.min(span.week, span.weeks)}<em> z {span.weeks} tyg.</em></> : 'Przed startem'}</b>
+          {span && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, ((span.week - 0.5) / span.weeks) * 100)}%` }} /></span>}
+          <small>{[st.verdict !== 'wait' && VERDICT[st.verdict][1], gain != null && span ? `${span.week}. tydzień z ${span.weeks}` : begun ? `od ${fmtDate(begun)}` : ''].filter(Boolean).join(', ')}</small>{st.verdict !== 'wait' && wide && <small>{counts(st)}</small>}</button>}
+      </div>
+      {block && <PlanEnd block={block} only />}
+      <div className="duo"><WeakTile /><BodyTile /></div>
+
       <section className="card">
         <Head title="Ten tydzień" to="postep/serie" />
         <div className="week">{DAYS.map((name, i) => {
           const d = addDays(monday, i), kinds = [...new Set(done.filter((w) => w.date === d && w.kind !== 'test' /* a max test is no training */).map((w) => KIND[w.kind]))], sparring = kinds.includes('sparing');
           return <span key={name} className={`${kinds.length ? 'on' : ''} ${d === now ? 'now' : ''}`} aria-label={`${name}: ${kinds.join(' i ') || 'nic'}`}><small>{name}</small><i>{!kinds.length ? '' : sparring ? (kinds.length > 1 ? 'S+' : 'S') : '✓'}</i></span>;
         })}</div>
-        {block && <div className="rings">
-          <div><Ring parts={[{ part: trained / perWeek }]} label={`Treningi: ${trained} z ${perWeek}`}><b>{trained}</b><small>z {perWeek}</small></Ring><b>Treningi</b></div>
-          {!!week?.target && <div><Ring parts={[{ part: sets / week.target }]} label={`Serie: ${sets} z ${Math.round(week.target)}`}><b>{sets}</b><small>z {Math.round(week.target)}</small></Ring><b>Serie</b></div>}
-        </div>}
         <div className="lines">
           {!block && <div><span>Treningi</span><b>{trained}</b></div>}
           {fights > 0 && <div><span>Sparingi</span><b>{fights}</b></div>}
-          {!(block && week?.target) && <div><span>Serie</span><b>{sets}</b></div>}
+          <div><span>Serie</span><b>{sets}{week?.target ? ` z ${Math.round(week.target)}` : ''}</b></div>
           {sets > 0 && (['strength', 'mass', 'endurance'] as Style[]).filter((k) => week!.split[k]).map((k) => <div key={k}><span className="sub">w tym {STYLE_NAME[k]}</span><span>{week!.split[k]}</span></div>)}
         </div>
         {review && (
@@ -109,9 +111,7 @@ export function Dashboard() {
         ); })}</div> : <p className="muted">Ustaw, jaki maks i do kiedy. Zobaczysz, czy zdążysz.</p>}
       </section>
 
-      <RatiosBrief head={<Head title="Proporcje" to="cele" />} />
-
-      <BodyBrief head={<Head title="Pomiary" to="pomiary" />} />
+      <RatiosBrief head={<Head title="Proporcje" to="proporcje" />} />
 
       <section className="card">
         <Head title="Maksy" to="maksy" />

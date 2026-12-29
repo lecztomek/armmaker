@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { Hand, PerHand } from './types.ts';
 import { bodyViews, PARTS, withMeasurement, type PartDef, type PartView } from './body.ts';
 import { ProgressChart } from './Chart.tsx';
 import { fmt, fmtDate, today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { Field, Header, NumInput, Sheet } from './ui.tsx';
+import { Field, go, Header, NumInput, Sheet } from './ui.tsx';
 
 const handsOfPart = (p: PartDef): Hand[] => (p.pair ? ['P', 'L'] : ['B']);
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
@@ -53,8 +53,12 @@ function BodyForm({ start, onClose }: { start: string; onClose: () => void }) {
   );
 }
 /** The latest numbers on the dashboard, once there are any. */
-export function BodyBrief({ head }: { head: ReactNode }) {
-  const views = bodyViews(useStore().settings.body ?? []);
-  if (!views.length) return null;
-  return <section className="card">{head}<div className="facts">{views.map((v) => <div key={v.part.id}><span>{v.part.name}</span><b><Now v={v} /></b></div>)}</div></section>;
+export function BodyTile() {
+  const [first, ...rest] = bodyViews(useStore().settings.body ?? []);
+  if (!first) return null;
+  return (
+    <button type="button" className="card bento t-violet" onClick={() => go('pomiary')}><small>{first.part.name}</small>
+      <b className="bignum">{handsOfPart(first.part).filter((h) => first.last.v[h]).map((h) => fmt(first.last.v[h])).join(' / ')} <em>{first.part.unit}</em></b>
+      <span className="parts">{rest.slice(0, 3).map((v) => <span key={v.part.id}>{v.part.name}<b>{handsOfPart(v.part).filter((h) => v.last.v[h]).map((h) => fmt(v.last.v[h])).join(' / ')}</b></span>)}{!rest.length && 'Pomiary ›'}</span></button>
+  );
 }

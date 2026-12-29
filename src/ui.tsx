@@ -109,6 +109,14 @@ export function Header({ title, back, children, onTitle, label }: { title: strin
     </header>
   );
 }
+const SUBS = {
+  postep: [['postep', 'Ocena'], ['postep/wyniki', 'Wyniki'], ['postep/serie', 'Serie i czas'], ['maksy', 'Maksy'], ['cele', 'Cele'], ['proporcje', 'Proporcje']],
+  plan: [['plan', 'Plany'], ['cwiczenia', 'Baza ćwiczeń']],
+} as const;
+/** The screens that share one place in the main menu. */
+export function Sub({ of, at }: { of: keyof typeof SUBS; at: string }) {
+  return <div className={`chips tabs3 sub-${of}`} role="group" aria-label="Widok">{SUBS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</div>;
+}
 /** The heading of every card: title on the left, a note or the way to the whole screen on the right. */
 export function Head({ title, note, to }: { title: string; note?: string; to?: string }) {
   return <div className="head"><h2>{title}</h2>{note && <small>{note}</small>}{to != null && <button type="button" aria-label={`${title}: więcej`} onClick={() => go(to)}>Więcej ›</button>}</div>;

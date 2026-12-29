@@ -24,7 +24,7 @@ export function PlanBrief({ block, exercises, noScore }: { block: Block; exercis
       <div className="briefcol">
         <h3>Kierunki, serie na tydzień</h3>
         <div className="briefbars">{bars.map(([d, n]) => <div key={d} className={focus.includes(d) ? 'chosen' : ''}><DirIcon d={d} small /><span>{d}</span><span className="track"><i style={{ width: `${(n / top) * 100}%` }} /></span><b>{one(n)}</b></div>)}</div>
-        <small>{focus.length ? 'Różowe: na tym skupia się plan.' : 'Nie wybrano, na czym skupia się plan.'}</small>
+        <small>{focus.length ? 'Czarne: na tym skupia się plan.' : 'Nie wybrano, na czym skupia się plan.'}</small>
         {(tests.length > 0 || block.status !== 'done') && <small className={tests.length ? '' : 'warn'}>{tests.length ? `Testy: ${tests.map((e) => e.name).join(', ')}` : 'Testy: nie wybrano, na czym sprawdzasz maksa.'}</small>}
       </div>
       <div className="briefcol">

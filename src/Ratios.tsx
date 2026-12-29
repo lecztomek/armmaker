@@ -8,7 +8,7 @@ import { ratioFixes, weakLinks, withFixes, type Fix } from './weak.ts';
 import { CLOSE, isClose, ratioViews, type HandRatio } from './ratios.ts';
 import { getState, save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { go, NumInput, Sheet } from './ui.tsx';
+import { go, NumInput, Sheet, Header, Sub } from './ui.tsx';
 
 const HAND = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' }, whole = (n: number) => `${Math.round(n)}%`;
 const about = (h: HandRatio) => (h.estimated ? 'ok. ' : '');
@@ -87,9 +87,18 @@ function RatioForm({ start, onClose }: { start?: { base: string; items: { id: st
   );
 }
 const Move = ({ h }: { h: HandRatio }) => (h.gap != null && Math.abs(h.gap) <= CLOSE ? <span className="up"> ✓</span> : h.move === 'closer' ? <span className="up"> ▲</span> : h.move === 'farther' ? <span className="down"> ▼</span> : null);
+export function RatiosScreen() {
+  return <main className="broad"><Header title="Proporcje" /><Sub of="postep" at="proporcje" /><RatiosCard /></main>;
+}
+/** What holds the rest back, in one glance. */
+export function WeakTile() {
+  const { ratios } = useRatios(), worst = weakLinks(ratios).weak[0];
+  if (!worst) return null;
+  return <button type="button" className="card bento t-coral" onClick={() => go('proporcje')}><small>Słabe ogniwo</small><b className="midnum">{worst.exercise.name}</b><small>Proporcje ›</small></button>;
+}
 /** Its own tile on the dashboard. */
 export function RatiosBrief({ head }: { head: ReactNode }) {
-  const { ratios } = useRatios(), worst = weakLinks(ratios).weak[0];
+  const { ratios } = useRatios();
   if (!ratios?.list.length) return null;
   return (
     <section className="card ratiotile">
@@ -99,7 +108,6 @@ export function RatiosBrief({ head }: { head: ReactNode }) {
         <div key={v.exercise.id} className="rlift"><span className="blockline"><b>{v.exercise.name}</b>{v.target != null && <small>cel {whole(v.target)}</small>}</span>
           {v.hands.length ? v.hands.map((h) => <div key={h.hand} className="ratio"><span>{HAND[h.hand]}</span><Bar h={h} target={v.target} /><b>{h.estimated && '~'}{whole(h.pct)}<Move h={h} /></b></div>) : <small className="muted">brak maksa</small>}</div>
       ))}
-      {worst && <p>Najsłabsze ogniwo: <b>{worst.exercise.name}</b></p>}
     </section>
   );
 }

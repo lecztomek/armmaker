@@ -11,7 +11,7 @@ import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Chips, Field, go, Header, NumInput, Sheet } from './ui.tsx';
+import { Chips, Field, go, Header, NumInput, Sheet, Sub } from './ui.tsx';
 
 const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
@@ -28,6 +28,7 @@ export function Maxes() {
   return (
     <main className="broad">
       <Header title="Maksy"><button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button><button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
+      <Sub of="postep" at="maksy" />
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
       <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Wszystkie maksy</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={320} /></section>}<div className="maxgrid">{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
@@ -43,7 +44,7 @@ export function Maxes() {
             <span className="blockline"><b className="named"><Thumb ex={ex} />{g.name}</b>{g.location && <span>{g.location}</span>}</span>
             <div className="records">{hands.map((h) => {
               const v = g.entries.filter((e) => e.kg[h]), d = v.length > 1 ? v[0].kg[h]! - v.at(-1)!.kg[h]! : 0;
-              return <div key={h}><small>{h === 'B' ? 'Rekord' : h === 'P' ? 'Prawa' : 'Lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od początku</small>}</div>;
+              return <div key={h} className={`hand-${h}`}><small>{h === 'B' ? 'Rekord' : h === 'P' ? 'Prawa' : 'Lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od początku</small>}</div>;
             })}</div>
             {out && (() => {
               const est = out.e.map((e) => ({ h: e.hand, e }));
