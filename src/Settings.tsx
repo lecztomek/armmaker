@@ -49,7 +49,7 @@ export function SettingsScreen({ tab }: { tab?: string }) {
       <Header title="Ustawienia" back={wide ? undefined : ''} />
       <Chips label="Ustawienia" options={[['rodzaje', 'Rodzaje treningu'], ['progresje', 'Progresje'], ['', 'Konto']]} value={tab === 'rodzaje' || tab === 'progresje' ? tab : ''} onChange={(t) => go(t ? `ustawienia/${t}` : 'ustawienia')} />
       {tab === 'rodzaje' ? <MethodsMenu /> : tab === 'progresje' ? <PresetsMenu /> : <div className="halfs">
-      <section className="card t-sun">
+      <section className="card">
         <h2>Konto</h2>
         <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>
           <button type="button" className="ghost" onClick={() => void backend.signOut()}>Wyloguj</button></div>

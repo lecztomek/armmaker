@@ -21,7 +21,7 @@ import './style.css';
 import './tiles.css';
 
 const TABS = [['', 'Dziś', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7'], ['pomiary', 'Pomiary', 'M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3']] as const;
-const TAB_OF: Record<string, string> = { trening: '', start: '', import: 'plan', raport: 'postep', maksy: 'postep', cele: 'postep', proporcje: 'postep', cwiczenia: 'plan' };
+const TAB_OF: Record<string, string> = { trening: '', start: '', import: 'plan', raport: 'plan', maksy: 'postep', cele: 'postep', proporcje: 'postep', cwiczenia: 'plan' };
 
 function Login() {
   const [err, setErr] = useState('');
@@ -66,7 +66,7 @@ function App() {
   const a = route[0] ?? '';
   const tab = TAB_OF[a] ?? a;
   return (
-    <>
+    <div className={`place at-${tab === '' ? 'today' : tab}`}>
       {s.error && <div className="error toast" role="alert"><span>{s.error}</span><button type="button" aria-label="Zamknij" onClick={dismissError}>✕</button></div>}
       {s.user && s.ready ? <Safe key={route.join('/')}><Screen route={route} /></Safe> : <main className="loading">Wczytuję…</main>}
       {/* A session takes the whole screen. */}
@@ -80,7 +80,7 @@ function App() {
           <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>Ustawienia
         </button>}
       </nav>}
-    </>
+    </div>
   );
 }
 

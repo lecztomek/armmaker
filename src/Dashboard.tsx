@@ -55,7 +55,7 @@ export function Dashboard() {
       </section>
 
       <div className="duo">
-        <button type="button" className="card bento t-blue" onClick={() => go('postep/serie')}><small>Treningi w tygodniu</small>
+        <button type="button" className="card bento t-blue" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
           <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
           {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
           <small>{week?.target ? `${sets} z ${Math.round(week.target)} serii` : plural(sets, 'seria', 'serie', 'serii')}</small></button>

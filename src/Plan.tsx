@@ -170,7 +170,7 @@ export function BlockEditor({ id }: { id: string }) {
       <Header title={b.name} label="Nazwa planu" onTitle={(name) => put({ name })} back="plan">{wide && actions}</Header>
       {msg && <p role="status">{msg}</p>}
       <div className="chips tabs3 sub-edit" role="group" aria-label="Części planu">{VIEWS.map(([v, text]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{text}</button>)}</div>
-      {view === 'ocena' && <><RatingCard block={b} /><section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section><MuscleMap block={b} exercises={s.exercises} /></>}
+      {view === 'ocena' && <><RatingCard block={b} /><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} noScore /></section><MuscleMap block={b} exercises={s.exercises} /></>}
       {view === 'cel' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
       {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
       {view === 'sesje' && <>

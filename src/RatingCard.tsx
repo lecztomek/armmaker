@@ -19,6 +19,7 @@ export function RatingCard({ block }: { block: Block }) {
   const [cls] = mark(r.score / 10);
   return (
     <section className="card rating">
+      <h2>Ocena planu</h2>
       <div className="column">
       <div className={`grade ${cls}`}><b>{fmt(r.score)}<small>/10</small></b><span><b>{r.word}</b><small>{r.first.length ? 'Zobacz, co poprawić i dlaczego' : 'Nie widzę nic do poprawy'}</small></span></div>
       {r.effect && <>

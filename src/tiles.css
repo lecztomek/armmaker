@@ -1,11 +1,16 @@
-/* The look of the app: colourful tiles. A tone sets the shared colours for all that lies inside it, the same in light and dark. */
-.t-sun, .t-blue, .t-green, .t-coral, .t-violet, .hand-P, .hand-L, .hand-B, .verdict.good, .verdict.mixed, .verdict.stuck, .verdict.down, .proposal, .restbar, .hold, .login, .tile, .log .session, .plan .session > header, .day > .item-head, .block > .item-head {
+/* The look of the app: colourful tiles. A tone sets the shared colours for all that lies inside it, the same in light and dark.
+   A colour means one thing: yellow = today and the running session, green = plan, blue = history, violet = progress, coral = measurements.
+   Hands are coral and blue, but only on the two tiles of a hand. News (good, slow, down) is a small disc, never a whole tile. */
+.place { display: contents; --tone: #e3e2ea; --tone-field: #f1f1f4; --tone-muted: #575562; }
+.at-today { --tone: #ffc83d; --tone-field: #ffe199; --tone-muted: #54410c; } .at-plan { --tone: #c9ecc9; --tone-field: #e4f6e4; --tone-muted: #34503a; } .at-historia { --tone: #b9d9ff; --tone-field: #dcecff; --tone-muted: #33475f; } .at-postep { --tone: #dccbff; --tone-field: #eee5ff; --tone-muted: #4a3d66; } .at-pomiary { --tone: #ffb8a3; --tone-field: #ffdacf; --tone-muted: #633628; }
+.t-sun, .t-blue, .t-green, .t-coral, .t-violet, .hand-P, .hand-L, .hand-B, .proposal, .restbar, .hold, .login, .tile, .scoreline, .log .session, .plan .session > header, .day > .item-head, .block > .item-head, .place:not(.at-today) .card > :is(h2, .head, .blockline):first-child, .exgroup > summary {
   --text: #1b1a22; --accent: #1b1a22; --fill: #1b1a22; --on-accent: #ffffff; --line: #1b1a2226; --ok: #125a2c; --bad: #9c1509; --warn: #6d3c00; --hand-p: #b23410; --hand-l: #1b559d; color: var(--text);
 }
-.t-sun, .restbar, .login, .tile.main, .verdict.mixed, .verdict.stuck { --card: #ffc83d; --field: #ffe199; --muted: #54410c; }
-.t-blue, .hand-L, .tile { --card: #b9d9ff; --field: #dcecff; --muted: #33475f; }
-.t-green, .verdict.good, .proposal, .restbar.over { --card: #c9ecc9; --field: #e4f6e4; --muted: #34503a; }
-.t-coral, .hand-P, .verdict.down, .proposal.shorter { --card: #ffb8a3; --field: #ffdacf; --muted: #633628; }
+.proposal, .scoreline, .log .session, .plan .session > header, .day > .item-head, .block > .item-head, .place:not(.at-today) .card > :is(h2, .head, .blockline):first-child, .exgroup > summary { --card: var(--tone); --field: var(--tone-field); --muted: var(--tone-muted); }
+.t-sun, .restbar, .login, .tile { --card: #ffc83d; --field: #ffe199; --muted: #54410c; }
+.t-blue, .hand-L { --card: #b9d9ff; --field: #dcecff; --muted: #33475f; }
+.t-green, .restbar.over { --card: #c9ecc9; --field: #e4f6e4; --muted: #34503a; }
+.t-coral, .hand-P { --card: #ffb8a3; --field: #ffdacf; --muted: #633628; }
 .t-violet, .hand-B { --card: #dccbff; --field: #eee5ff; --muted: #4a3d66; }
 
 h1, h2, .lead, .bignum, .midnum, .when, .grade > b, .records b, .sums b, .restbar b, .hold .count { font-stretch: 88%; font-weight: 750; letter-spacing: -.02em; }
@@ -35,8 +40,10 @@ main > .chips button:not([aria-pressed='true']), .histbar > .chips button:not([a
 .planend.card { background: none; padding: 0; }
 .week .on i { background: #b9d9ff; color: #1b1a22; }
 
-/* Verdicts and proposals carry the colour of the news. */
-.verdict.good, .verdict.mixed, .verdict.stuck, .verdict.down, .proposal { background: var(--card); } .verdict > i { color: inherit !important; } .proposal .ghost { background: var(--field); }
+/* News: a neutral box with a coloured disc. */
+.verdict { background: var(--field); } .verdict.card { background: var(--card); } .verdict > i { flex: none; display: grid; place-items: center; width: 36px !important; height: 36px; border-radius: 50%; font-size: 15px !important; background: var(--line); color: #1b1a22 !important; } .verdict.good > i { background: #c9ecc9; } .verdict.mixed > i, .verdict.stuck > i { background: #ffc83d; } .verdict.down > i { background: #ffb8a3; } .proposal { background: var(--card); } .proposal .ghost { background: var(--field); }
+/* The title of every card is a band in the colour of the place. */
+.place:not(.at-today) .card > :is(h2, .head, .blockline):first-child { background: var(--card); color: var(--text); margin: -18px -18px 4px; width: calc(100% + 36px); padding: 12px 18px; min-height: 52px; border-radius: 26px 26px 0 0; display: flex; align-items: center; grid-column: 1 / -1; } .card > h2:first-child small { margin-left: auto; } .place:not(.at-today) .card > .blockline:first-child .tag { background: var(--field); }
 
 /* A hand has its colour everywhere: right coral, left blue. */
 .hands > [class^='hand-'], .records > [class^='hand-'], .goalrings > [class^='hand-'] { background: var(--card); border-radius: 22px; padding: 14px; }
@@ -53,20 +60,19 @@ main > .chips button:not([aria-pressed='true']), .histbar > .chips button:not([a
 .restbar { background: var(--card); border: 0; border-radius: 26px; padding: 12px 12px 12px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 8px; } .restbar .fill { background: var(--field); opacity: .75; } .restbar > span { grid-area: 1 / 1; font-size: 14px; font-weight: 600; } .restbar b { grid-area: 2 / 1; font-size: 42px; line-height: 1; } .restbar button { grid-row: 1 / 3; align-self: center; min-height: 56px; min-width: 56px; border-radius: 20px; background: var(--fill); color: var(--on-accent); font-weight: 650; }
 main.with-rest { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 .hold.hold { background: var(--card); } .hold.hold:not(.prep):not(.end) { background: #1b1a22; color: #fff; } .hold.hand-P:not(.prep):not(.end) { background: #c43d18; } .hold.hand-L:not(.prep):not(.end) { background: #1f5fae; } .hold .ghost { background: var(--field); }
-.tile, .tile.main { background: var(--card); border: 0; border-radius: 22px; min-height: 76px; } .step .tile:nth-of-type(3n) { --card: #dccbff; --muted: #4a3d66; } .step .tile:nth-of-type(4n) { --card: #c9ecc9; --muted: #34503a; } .tile b { font-size: 20px; }
+.tile, .tile.main { background: var(--card); border: 0; border-radius: 22px; min-height: 76px; } .tile:not(.main) { --card: #ffe199; } .tile b { font-size: 20px; }
 
 /* Days of a plan, sessions in the history, groups of exercises: a coloured band on top. */
 .day > .item-head, .block > .item-head { margin: -18px -18px 0; width: calc(100% + 36px); padding: 14px 18px; border-radius: 26px 26px 0 0; background: var(--card); } .day, .block { overflow: hidden; } .day .state, .block .item-head .state { color: inherit; }
-.block > .item-head { --card: #e3e2ea; --muted: #575562; } .block.active > .item-head { --card: #c9ecc9; --muted: #34503a; } .block.active { border: 0; } .badge.active, .pick.active { color: var(--text); }
-.plan .session > header { background: var(--card); --card: #ffc83d; --muted: #54410c; --field: #ffe199; } .day > .item-head { --card: #ffc83d; --muted: #54410c; }
-.plan .session:nth-of-type(5n + 2) > header, .day:nth-of-type(5n + 2) > .item-head { --card: #b9d9ff; --muted: #33475f; --field: #dcecff; } .plan .session:nth-of-type(5n + 3) > header, .day:nth-of-type(5n + 3) > .item-head { --card: #ffb8a3; --muted: #633628; --field: #ffdacf; } .plan .session:nth-of-type(5n + 4) > header, .day:nth-of-type(5n + 4) > .item-head { --card: #c9ecc9; --muted: #34503a; --field: #e4f6e4; } .plan .session:nth-of-type(5n) > header, .day:nth-of-type(5n) > .item-head { --card: #dccbff; --muted: #4a3d66; --field: #eee5ff; }
+.block:not(.active) > .item-head { --card: #e3e2ea; --muted: #575562; } .block.active { border: 0; } .badge.active, .pick.active { color: var(--text); }
+.plan .session > header { background: var(--card); }
 .plan .session.restday > header, .day.restday > .item-head { --card: #e3e2ea !important; --muted: #575562 !important; } .day.restday:not(:has(.actions)) { padding-bottom: 0; border: 0; }
-.log .session td { background: var(--band) !important; } .log .session { --band: #b9d9ff; --muted: #33475f; } .log .k-free { --band: #c9ecc9; --muted: #34503a; } .log .k-test { --band: #dccbff; --muted: #4a3d66; } .log .k-sparring { --band: #ffc83d; --muted: #54410c; } .history i { color: inherit; }
-.exgroup > summary { background: color-mix(in srgb, var(--dir, var(--line)) 24%, var(--card)); } .dirgrid button { border-radius: 18px; background: color-mix(in srgb, var(--dir) 16%, var(--card)); } .dirgrid button[aria-pressed='true'] .dirmark { color: inherit; }
+.log .session td { background: var(--card) !important; } .history i { color: inherit; }
+.exgroup > summary { background: var(--card); } .exgroup > summary .dirmark { background: #fff; } .dirgrid button { border-radius: 18px; background: var(--field); } .dirgrid button[aria-pressed='true'] .dirmark { color: inherit; }
 .login { background: var(--card); max-width: none; } .login img { border-radius: 26px; } .login .wide { max-width: 360px; }
 
 @media (min-width: 900px) {
-  .broad .card { padding: 22px; } .top h1, .broad > .top h1 { font-size: 34px; } main.broad { gap: 16px; }
+  .broad .card { padding: 22px; } .place:not(.at-today) .broad .card > :is(h2, .head, .blockline):first-child { margin: -22px -22px 4px; width: calc(100% + 44px); padding: 12px 22px; } .top h1, .broad > .top h1 { font-size: 34px; } main.broad { gap: 16px; }
   .dash { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; } .dash > .card { grid-column: span 2; } .dash > .today { grid-row: span 2; } .dash > .planend.card { grid-column: 1 / -1; } .dash > .resume { grid-column: 1 / -1; }
   .duo { display: contents; } .bento { min-height: 190px; } .bignum { font-size: 52px; } .bignum em { font-size: 24px; } .midnum { font-size: 26px; } .lead { font-size: 34px; }
   .broad > .tabs3.sub-postep { grid-template-columns: repeat(6, minmax(0, 1fr)); width: 760px; } .broad > .tabs3.sub-plan { width: 340px; }
@@ -78,8 +84,6 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 .briefbars > div:not(.chosen) .track i { background: var(--muted); opacity: .4; }
 .card.item { padding: 0; } .chart .timebar { fill: var(--strength); }
 @media (max-width: 899px) { .goalrings > div > b { font-size: 18px !important; } .hands > [class^='hand-'] { padding: 12px; } }
-/* Measurements */
-.bodygrid > .card { --text: #1b1a22; --accent: #1b1a22; --line: #1b1a2226; --hand-p: #b23410; --hand-l: #1b559d; --hand-b: #4a2ca3; color: var(--text); --card: #dccbff; --field: #eee5ff; --muted: #4a3d66; } .bodygrid > .card:nth-child(3n + 2) { --card: #c9ecc9; --field: #e4f6e4; --muted: #34503a; } .bodygrid > .card:nth-child(3n) { --card: #ffc83d; --field: #ffe199; --muted: #54410c; }
 .goalrings .blockline { flex-wrap: wrap; gap: 0 8px; } .goalrings > div { min-width: 0; }
 
 /* The running session: steps on top, the current exercise first. */
@@ -91,7 +95,7 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 .warm { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
 /* Plan editor */
 .tabs3.sub-edit { grid-template-columns: repeat(4, minmax(0, 1fr)); position: sticky; top: calc(60px + env(safe-area-inset-top)); z-index: 2; background: var(--bg); padding: 4px 0; } .broad > .tabs3.sub-edit { width: auto; max-width: 640px; }
-.scoreline { --text: #1b1a22; --muted: #54410c; --card: #ffc83d; color: var(--text); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: center; } .scoreline.good { --card: #c9ecc9; --muted: #34503a; } .scoreline.poor { --card: #ffb8a3; --muted: #633628; } .scoreline small { display: block; } .scoreline span b { font-size: 18px; } .scoreline p { grid-column: 1 / -1; font-size: 14px; }
+.scoreline { color: var(--text); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: center; } .scoreline small { display: block; } .scoreline span b { font-size: 18px; } .scoreline p { grid-column: 1 / -1; font-size: 14px; }
 /* History on a phone: a list that opens */
 @media (max-width: 899px) { .log .session td { border-top: 2px solid var(--bg); } .log tbody:first-of-type .session td { border-top: 0; } .openrow .ghost { min-height: 48px; } .history { min-height: 60px; } }
 @media (min-width: 900px) { .scoreline { grid-template-columns: auto auto minmax(0, 1fr); gap: 24px; } .scoreline p { grid-column: auto; font-size: 15px; } .session-page { max-width: 640px; } }
@@ -102,3 +106,8 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 @media (max-width: 899px) { .today .lead { font-size: 36px; } }
 .hands h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .hands h4:has(.ofmax) > span { display: none; } .hands .ofmax { float: none; white-space: nowrap; font-weight: 600; }
 .hands > [class^='hand-'] { grid-template-columns: minmax(0, 1fr); align-content: start; } @media (max-width: 359px) { .hands h4 { flex-wrap: wrap; } .sethead small { font-size: 12px !important; } .hands .tip { font-size: 15px; } }
+.tabs [aria-current] svg { background: var(--tone); color: #1b1a22; border-radius: 14px; padding: 3px 14px; width: 52px; height: 30px; }
+/* Bars of a hand are kin to its tile. */
+.aimhand i.P, .ratio .track i { background: #ff8f70; } .aimhand i.L, .ratio .track i.L { background: #78b2f7; } .aimhand i.B, .aimhand i:not(.P):not(.L), .ratio .track i.B { background: #b79ff0; }
+.place:not(.at-today) .card > .head:first-child h2, .place:not(.at-today) .card > .blockline:first-child b, .place:not(.at-today) .card > h2:first-child { font-size: 18px; line-height: 1.2; font-weight: 750; font-stretch: 88%; letter-spacing: -.01em; }
+@media (max-width: 359px) { .top h1:not(.edit) { overflow-wrap: normal; font-size: 24px; } .top .primary, .top .ghost { padding: 10px 11px; font-size: 14px; } }
