@@ -47,7 +47,7 @@ function Screen({ route: [a, b, c] }: { route: string[] }) {
     case 'plan': return b ? <BlockEditor key={b} id={b} at={c} /> : <Plan />;
     case 'import': return <ImportPlan key={b} code={b ?? ''} />;
     case 'cwiczenia': return <Exercises />;
-    case 'historia': return <History />;
+    case 'historia': return <History at={b} />;
     case 'maksy': return <Maxes />;
     case 'pomiary': return <BodyScreen />;
     case 'proporcje': return <RatiosScreen />;

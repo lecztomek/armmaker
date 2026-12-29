@@ -6,7 +6,7 @@ import { drift, lifts, planResults, weekly, type Measure, type PlanResult, type 
 import { addDays, daysBetween, fmt, fmtDate, plural, today } from './logic.ts';
 import { VERDICT } from './status.ts';
 import { useStore } from './store.ts';
-import { go, useWidth } from './ui.tsx';
+import { Fold, go, useWidth } from './ui.tsx';
 
 const STYLES: Style[] = ['strength', 'mass', 'endurance'];
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
@@ -145,9 +145,8 @@ function PlanAxis({ plan, from, now, x }: { plan: Phase[]; from: string; now: st
 }
 
 /** How far the training is from the plan's definition. */
+const share = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 export function RealityCard({ r, title, children }: { r: Reality; title: string; children?: ReactNode }) {
-  const top = Math.max(...r.muscles.map((m) => Math.max(m.done, m.planned)), 1);
-  const share = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   const Meter = ({ label, a, b }: { label: string; a: number; b: number }) => <div className="meter"><span>{label}</span><b>{a} / {b}</b><div className="track"><i style={{ width: `${Math.min(100, share(a, b))}%` }} /></div></div>;
   return (
     <section className="card reality">
@@ -156,16 +155,28 @@ export function RealityCard({ r, title, children }: { r: Reality; title: string;
       <Meter label="Treningi do dziś" a={r.trainings.done} b={r.trainings.planned} />
       <Meter label="Serie w zrobionych treningach" a={r.sets.done} b={r.sets.planned} />
       {children}
+    </section>
+  );
+}
+/** The same, exercise by exercise and muscle by muscle. */
+export function RealityDetails({ r }: { r: Reality }) {
+  const top = Math.max(...r.muscles.map((m) => Math.max(m.done, m.planned)), 1);
+  const low = (list: { done: number; planned: number }[]) => { const n = list.filter((x) => x.planned && x.done < x.planned * 0.7).length; return n ? `${n} poniżej 70% planu` : 'zgodnie z planem'; };
+  return (
+    <>
+    <Fold always title="Ćwiczenia: serie i rodzaj pracy" note={low(r.exercises)}><section className="card reality">
       <h3>Rodzaj pracy</h3>
       <div className="pair"><small>plan</small>{total(r.split.planned) > 0 && <SplitBar split={r.split.planned} />}<small>zrobione</small>{total(r.split.done) > 0 && <SplitBar split={r.split.done} />}</div>
       <StyleLegend />
       <h3>Ćwiczenia: zrobione serie z planowanych</h3>
       <div className="gaps">{r.exercises.map((e) => <div key={e.key}><span>{e.name}</span><div className="track">{e.planned > 0 && <i className={e.done / e.planned < 0.7 ? 'bad' : ''} style={{ width: `${Math.min(100, share(e.done, e.planned))}%` }} />}</div><b>{e.planned ? `${e.done}/${e.planned}` : `+${e.done}`}</b></div>)}</div>
       {r.exercises.some((e) => !e.planned) && <small className="muted">+ = serie, których nie wymaga plan (dodane albo opcjonalne)</small>}
-      <h3>Mięśnie: serie na tydzień</h3>
+    </section></Fold>
+    <Fold always title="Mięśnie: serie na tydzień" note={low(r.muscles)}><section className="card reality">
       <div className="gaps">{r.muscles.map((m) => <div key={m.name}><span>{m.name}{m.priority && ' ★'}</span><div className="track"><i className={m.planned && m.done < m.planned * 0.7 ? 'bad' : ''} style={{ width: `${(m.done / top) * 100}%` }} /><u style={{ left: `${(m.planned / top) * 100}%` }} /></div><b>{one(m.done)}/{one(m.planned)}</b></div>)}</div>
       <span className="legend"><span><i className="key target up" />tyle zakłada plan</span><span><i className="bad" />poniżej 70% planu</span><span>★ rozwijane w planie</span></span>
-    </section>
+    </section></Fold>
+    </>
   );
 }
 

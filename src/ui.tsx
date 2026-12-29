@@ -1,6 +1,7 @@
 import type { NextLine } from './logic.ts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmt, parseNum } from './logic.ts';
+import { useStore } from './store.ts';
 
 export const go = (hash: string) => { location.hash = hash; };
 export function useRoute(): string[] {
@@ -102,26 +103,35 @@ export function Chips<T extends string>({ options, value, onChange, label }: { o
   );
 }
 export function Header({ title, back, children, onTitle, label }: { title: string; /** Makes the title editable in place. */ onTitle?: (t: string) => void; label?: string; back?: string; children?: ReactNode }) {
+  const wide = useWide();
   return (
     <header className="top">
       {back != null && <button type="button" className="icon" aria-label="Wstecz" onClick={() => go(back)}>‹</button>}
-      {onTitle ? <h1 className="edit"><input aria-label={label} placeholder={label} value={title} onChange={(e) => onTitle(e.target.value)} /><span aria-hidden="true">✎</span></h1> : <h1>{title}</h1>}{children}
+      {onTitle ? <h1 className="edit"><input aria-label={label} placeholder={label} value={title} onChange={(e) => onTitle(e.target.value)} /><span aria-hidden="true">✎</span></h1> : <h1>{title}</h1>}{children}{back == null && !wide && <Me />}
     </header>
   );
+}
+/** Where the settings were opened from, so that "back" returns there. */
+let cameFrom = '';
+export const settingsBack = () => cameFrom;
+/** On a phone every main screen has the way to the settings; on a computer it is in the menu. */
+function Me() {
+  const { user } = useStore();
+  return <button type="button" className="mebtn" aria-label="Ustawienia" onClick={() => { cameFrom = location.hash.replace(/^#\/?/, ''); go('ustawienia'); }}><i className="avatar" aria-hidden="true">{initial(user?.name)}</i></button>;
 }
 /** What is worth having, but not worth seeing every time. */
 export const More = ({ children, title = 'Szczegóły' }: { children: ReactNode; title?: string }) => <details className="morebox"><summary>{title}</summary><div className="column">{children}</div></details>;
 
 const SUBS = {
   postep: [['postep', 'Podsumowanie'], ['postep/wyniki', 'Siła'], ['postep/aktywnosc', 'Aktywność'], ['proporcje', 'Proporcje'], ['cele', 'Cele'], ['pomiary', 'Pomiary ciała']],
-  plan: [['plan', 'Moje plany'], ['cwiczenia', 'Baza ćwiczeń'], ['metody', 'Metody']],
+  plan: [['plan', 'Moje plany'], ['cwiczenia', 'Baza ćwiczeń'], ['metody', 'Metody treningowe']],
 } as const;
 /** The third level: a small switch inside one screen of the second. */
 const PARTS = {
   sila: [['postep/wyniki', 'Wyniki robocze'], ['maksy', 'Maksy']],
   metody: [['metody', 'Rodzaje treningu'], ['metody/progresje', 'Schematy progresji']],
 } as const;
-/** One row of choices that scrolls sideways when it does not fit; the chosen one is always in sight. */
+/** One row of choices that scrolls sideways when it does not fit; the chosen one is always in sight, arrows show and open the rest. */
 export function Strip({ className, label, children }: { className: string; label: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const edge = () => { const b = box.current; if (b) b.dataset.more = `${b.scrollLeft > 4 ? 'l' : ''}${b.scrollWidth - b.clientWidth - b.scrollLeft > 4 ? 'r' : ''}`; };
@@ -131,7 +141,10 @@ export function Strip({ className, label, children }: { className: string; label
     edge(); addEventListener('resize', edge);
     return () => removeEventListener('resize', edge);
   });
-  return <div ref={box} className={`strip ${className}`} role="group" aria-label={label} onScroll={edge}>{children}</div>;
+  const slide = (d: number) => box.current?.scrollBy({ left: d * box.current.clientWidth * 0.6, behavior: 'smooth' });
+  return <div ref={box} className={`strip ${className}`} role="group" aria-label={label} onScroll={edge}>
+    <button type="button" className="to l" aria-label="Poprzednie zakładki" onClick={() => slide(-1)}>‹</button>{children}<button type="button" className="to r" aria-label="Następne zakładki" onClick={() => slide(1)}>›</button>
+  </div>;
 }
 /** The screens that share one place in the main menu. */
 export function Sub({ of, at }: { of: keyof typeof SUBS; at: string }) {
@@ -140,9 +153,10 @@ export function Sub({ of, at }: { of: keyof typeof SUBS; at: string }) {
 export function Part({ of, at }: { of: keyof typeof PARTS; at: string }) {
   return <div className="chips part" role="group" aria-label="Część">{PARTS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</div>;
 }
-/** A long card: closed under its title on a phone, open on a computer. */
-export function Fold({ title, children }: { title: string; children: ReactNode }) {
-  return useWide() ? <>{children}</> : <details className="card fold"><summary>{title}</summary>{children}</details>;
+/** A long card: closed under its title on a phone, open on a computer (or closed there too, with `always`). The note says what is inside. */
+export function Fold({ title, note, always, children }: { title: string; note?: string; always?: boolean; children: ReactNode }) {
+  const wide = useWide();
+  return wide && !always ? <>{children}</> : <details className="card fold"><summary><span>{title}{note && <small>{note}</small>}</span></summary>{children}</details>;
 }
 /** The heading of every card: title on the left, a note or the way to the whole screen on the right. */
 export function Head({ title, note, to }: { title: string; note?: string; to?: string }) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Exercise, PerHand, Workout } from './types.ts';
 import { planTests, testAdvice, type TestAdvice } from './advice.ts';
-import { fmt, fmtDate, handsOf, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
+import { fmt, fmtDate, handsOf, maxHistory, maxWorkout, plural, today, type MaxEntry } from './logic.ts';
 import { confirmed } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
@@ -11,14 +11,14 @@ import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Chips, Field, go, Fold, Header, NumInput, Part, Sheet, Sub } from './ui.tsx';
+import { Chips, Field, go, Fold, Header, NumInput, Part, Sheet, Sub, useWide } from './ui.tsx';
 
 const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
 /** All tested maxes, exercise by exercise, with older ones added or corrected by hand. */
 export function Maxes() {
   const { s, now, series, all, plan } = useInsight();
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(false), wide = useWide();
   const [form, setForm] = useState<{ ex: Exercise; entry?: MaxEntry } | null>(null);
   const list = maxHistory(s.workouts, s.exercises);
   const active = s.blocks.find((b) => b.status === 'active');
@@ -27,10 +27,10 @@ export function Maxes() {
     (ex && e.workout.items.length === 1 && e.workout.items[0].sets.length === 1 ? setForm({ ex, entry: e }) : go(`trening/${e.workout.id}`));
   return (
     <main className="broad">
-      <Header title="Postęp"><button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button><button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
+      <Header title="Postęp">{wide && <button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button>}<button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
       <Sub of="postep" at="postep/wyniki" /><Part of="sila" at="maksy" />
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
-      <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Rekordy</h2><div className="maxtable"><div className="maxhead"><span>Ćwiczenie</span><span>Prawa</span><span>Lewa</span></div>{list.map((g) => {
+      <div className="maxpage"><div className="column">{list.length > 0 && <><div className="secthead"><h2 className="section">Rekordy</h2><button type="button" className="jump" onClick={() => go('historia/testy')}>Historia testów ›</button></div><section className="card"><div className="maxtable"><div className="maxhead"><span>Ćwiczenie</span><span>Prawa</span><span>Lewa</span></div>{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
         const out = own && maxOutlook(own, { series, all, plan, now, exercises: s.exercises, block: active });
         const hands = handsOf('B' in g.best).filter((h) => g.best[h]), both = g.entries[0].kg, gap = both.P && both.L ? both.P - both.L : 0;
@@ -62,10 +62,11 @@ export function Maxes() {
             </div>
           </details>
         );
-      })}</div><small className="muted">Mała liczba to zmiana od pierwszego testu. Dotknij ćwiczenia, żeby zobaczyć wyniki i prognozę.</small></section>}
+      })}</div><small className="muted">Mała liczba to zmiana od pierwszego testu. Dotknij ćwiczenia, żeby zobaczyć wyniki i prognozę.</small></section></>}
+      {list.length > 0 && <h2 className="section">Wykresy</h2>}
       {list.length > 0 && <section className="card"><h2>Jak rosły</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={280} brief /></section>}
       {list.length > 0 && <Fold title="Prognoza maksa"><Trends kind="max" /></Fold>}</div>
-      <aside className="column"><TestPlan /></aside></div>
+      <aside className="column"><div className="secthead"><h2 className="section">Co testować</h2>{!wide && <button type="button" className="ghost small" onClick={() => beginTest([])}>Zacznij test</button>}</div><TestPlan /></aside></div>
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
     </main>
@@ -120,10 +121,10 @@ function TestPlan() {
       </section>}
       {!current.length && !asking && !later.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
       {later.length > 0 && (
-        <section className="card facts">
+        <Fold title="Następne testy" note={plural(later.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}><section className="card facts">
           <h2>Następne testy</h2>
           {later.map((a) => <div key={a.exercise.id}><span>{a.exercise.name}<small>{a.reason.toLowerCase()}</small></span><b>ok. {fmtDate(a.from)}</b></div>)}
-        </section>
+        </section></Fold>
       )}
     </>
   );

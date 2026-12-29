@@ -4,7 +4,7 @@ import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
 import { Safe } from './Safe.tsx';
 import { ReportCard, saveFile } from './ReportCard.tsx';
-import { Chips, Header, initial, useWide } from './ui.tsx';
+import { Chips, Header, initial, settingsBack, useWide } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
 export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
@@ -47,7 +47,7 @@ export function SettingsScreen() {
   };
   return (
     <main className="broad">
-      <Header title="Ustawienia" back={wide ? undefined : ''} />
+      <Header title="Ustawienia" back={wide ? undefined : settingsBack()} />
       <div className="halfs">
       <div className="column">
       <section className="card">

@@ -12,7 +12,7 @@ import { MaxesChart } from './MaxesChart.tsx';
 import { counts, status, VERDICT } from './status.ts';
 import { planSpan } from './length.ts';
 import { dropWorkout, ItemList, nextUp, PastSheet } from './Training.tsx';
-import { go, Head, Header, initial, useWide } from './ui.tsx';
+import { go, Head, Header, useWide } from './ui.tsx';
 
 const LONG = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
 
@@ -31,7 +31,7 @@ export function Dashboard() {
   const maxes = series.filter((x) => x.kind === 'max'), perWeek = block ? Math.max(1, Math.round((block.days.filter((d) => !d.rest).length * 7) / Math.max(1, block.days.length))) : 0;
   return (
     <main className="dash broad">
-      <Header title={LONG[weekday][0].toUpperCase() + LONG[weekday].slice(1)}>{!wide && <button type="button" className="mebtn" aria-label="Ustawienia" onClick={() => go('ustawienia')}><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i></button>}</Header>
+      <Header title={LONG[weekday][0].toUpperCase() + LONG[weekday].slice(1)} />
       {s.workouts.filter((w) => w.status === 'active').sort(newestFirst).map((w) => (
         <section key={w.id} className="card resume">
           <span><b>{w.title}</b><small>{w.past ? 'dopisywany' : 'w toku'} · {fmtDate(w.date)}{w.location && ` · ${w.location}`}</small></span>

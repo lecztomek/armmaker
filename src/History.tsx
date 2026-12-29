@@ -34,9 +34,9 @@ function Tested({ v, x }: { v: number | null; x?: Diff }) {
   return <span className="tested"><b>{fmt(v)}<small> kg</small></b>{x ? <><em className={x.d > 0 ? 'up' : x.d < 0 ? 'down' : 'same'}>{x.d ? `${arrow(x.d)} ${x.d > 0 ? '+' : '−'}${fmt(Math.abs(x.d))} kg` : 'bez zmian'}</em><small>było {fmt(x.was)}</small></> : <em className="same">pierwszy<span className="desk"> test</span></em>}</span>;
 }
 /** Everything done, a table per training with a row per exercise. */
-export function History() {
+export function History({ at }: { at?: string }) {
   const { workouts, exercises, blocks } = useStore();
-  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), [open, setOpen] = useState<string | null | undefined>(undefined), wide = useWide();
+  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(at === 'testy' ? 'test' : null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), [open, setOpen] = useState<string | null | undefined>(undefined), wide = useWide();
   const done = useMemo(() => workouts.filter((w) => w.status === 'done').sort(newestFirst), [workouts]);
   const isKind = (w: Workout, k: Kind) => k === 'all' || w.kind === k || (k === 'training' && w.kind === 'free');
   // Trainings first; tests and sparrings on demand.
@@ -46,7 +46,7 @@ export function History() {
   const used = exercises.filter((e) => e.id === only || done.some((w) => isKind(w, kind) && w.items.some((i) => i.exerciseId === e.id))).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
   const months = new Map<string, Workout[]>();
   for (const w of list.slice(0, shown)) months.set(w.date.slice(0, 7), [...(months.get(w.date.slice(0, 7)) ?? []), w]);
-  const kinds = ([['all', 'Wszystko'], ['training', 'Treningi'], ['test', 'Testy maksów'], ['sparring', 'Sparingi']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => isKind(w, k)));
+  const kinds = ([['all', 'Wszystko'], ['training', 'Treningi'], ['test', wide ? 'Testy maksów' : 'Testy'], ['sparring', 'Sparingi']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => isKind(w, k)));
   const cell = (i: WorkoutItem, h: Hand) => { if (i.protocol.type === 'test') return <Tested v={topValue(i, h)} x={diff.get(i)?.[h]} />; const d = diff.get(i)?.[h]?.d; return <><Did i={i} h={h} />{!!d && <em className={d > 0 ? 'up' : 'down'}> {d > 0 ? '▲' : '▼'}{fmt(Math.abs(d))}</em>}</>; };
   const since = (i: WorkoutItem) => (i.protocol.type === 'test' ? Object.values(diff.get(i) ?? {})[0]?.date : undefined);
   /** How a day of tests went, counted by hand. */
@@ -61,6 +61,7 @@ export function History() {
         {used.length > 1 && <select aria-label="Pokaż ćwiczenie" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Wszystkie ćwiczenia</option>{used.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}
         {kinds.length > 2 && <Chips label="Rodzaj" options={kinds} value={kind} onChange={setKind} />}
       </div>
+      {kind === 'test' && list.length > 0 && <button type="button" className="jump" onClick={() => go('maksy')}>Rekordy i wykresy maksów ›</button>}
       {list.some((w) => w.items.some((i) => setMarks(i).length)) && <SetLegend />}
       {adding && <PastSheet onClose={() => setAdding(false)} />}
       {!done.length && <p className="empty">Tu pojawią się zakończone treningi.</p>}
