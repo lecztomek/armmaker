@@ -11,15 +11,15 @@ import { More, go, useWide } from './ui.tsx';
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
 
-export function Trends({ pick }: { pick?: string }) {
+export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) {
   const s = useStore(), now = today(), wide = useWide();
   const [key, setKey] = useState(pick ?? '');
   const plan = phases(s.workouts, s.blocks, s.exercises, now);
   const current = plan.find((p) => p.to >= now && p.from <= now);
   const focus = (dir: string) => current?.focus(dir) === 'progress';
-  const every = allSeries(s.workouts, s.exercises), list = [...every]
-    .sort((a, b) => a.kind.localeCompare(b.kind) || Number(focus(b.direction)) - Number(focus(a.direction)) || b.points.length - a.points.length || a.name.localeCompare(b.name, 'pl'));
-  if (!list.length) return null;
+  const every = allSeries(s.workouts, s.exercises), list = every.filter((x) => x.kind === kind)
+    .sort((a, b) => Number(focus(b.direction)) - Number(focus(a.direction)) || b.points.length - a.points.length || a.name.localeCompare(b.name, 'pl'));
+  if (!list.length) return kind === 'max' ? null : <p className="empty">Wykres pojawi się po pierwszym treningu z ciężarem. Testy i rekordy są w części Maksy.</p>;
   const series = list.find((x) => x.key === key) ?? [...list].sort((a, b) => b.points.length - a.points.length)[0];
   const ex = s.exercises.find((e) => e.id === series.exerciseId);
   const { usual: pace, e: found, f: forecasts, by } = maxOutlook(series, { series: every, all: lifts(s.workouts, s.exercises), plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') });
@@ -31,14 +31,14 @@ export function Trends({ pick }: { pick?: string }) {
   const stuck = series.kind === 'work' && focus(series.direction) ? stagnation(series) : 0;
   const ahead = addDays(now, AHEAD), near = forecasts.map((f) => ({ ...f, points: f.points.filter((p) => p.date <= ahead) }));
   const basis = forecasts[0]?.basis, role = current?.focus(series.direction);
-  const group = (kind: 'max' | 'work') => list.filter((x) => x.kind === kind).map((x) => <option key={x.key} value={x.key}>{x.name}{x.kind === 'work' && ` · ${x.detail}`}{focus(x.direction) && ' ★'}</option>);
+  const options = list.map((x) => <option key={x.key} value={x.key}>{x.name}{x.kind === 'work' && ` · ${x.detail}`}{focus(x.direction) && ' ★'}</option>);
 
   return (
     <div className="column">
       <section className="card">
-        <h2>Wykres i prognoza</h2>
+        <h2>{kind === 'max' ? 'Prognoza maksa' : 'Wykres i prognoza'}</h2>
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
-          <optgroup label="Maksy">{group('max')}</optgroup><optgroup label="Ciężary robocze">{group('work')}</optgroup>
+          {options}
         </select>
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} marks={marks} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}

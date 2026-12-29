@@ -68,7 +68,7 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
   const known = list.some((v) => v.kg.length);
   return (
     <section className={`card progresses ${known ? '' : 'bare'}`}>
-      <div className="head"><h2>Progresja</h2><button type="button" onClick={() => go('ustawienia/progresje')}>Lista progresji ›</button></div>
+      <div className="head"><h2>Progresja</h2><button type="button" onClick={() => go('metody/progresje')}>Schematy progresji ›</button></div>
       <p className="muted">Kiedy i o ile rośnie ciężar. Jedna zasada działa we wszystkich sesjach z tymi samymi seriami. Dotknij jej, żeby wybrać inną.</p>
       {list.length > 0 && <div className="ptable">
         <div className="phead"><span>Ćwiczenie</span><span>Zasada</span><span>Najbliższy raz</span>{known && <><span>Za 8 tyg., gdy każda sesja się uda</span><span>Za 8 tyg. realnie</span></>}</div>

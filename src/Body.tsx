@@ -4,7 +4,7 @@ import { bodyViews, PARTS, withMeasurement, type PartDef, type PartView } from '
 import { ProgressChart } from './Chart.tsx';
 import { fmt, fmtDate, today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { Field, go, Header, NumInput, Sheet } from './ui.tsx';
+import { Field, go, Header, NumInput, Sheet, Sub } from './ui.tsx';
 
 const handsOfPart = (p: PartDef): Hand[] => (p.pair ? ['P', 'L'] : ['B']);
 const tag = (h: Hand) => (h === 'B' ? '' : `${h} `);
@@ -19,7 +19,8 @@ export function BodyScreen() {
   const s = useStore(), list = s.settings.body ?? [], views = bodyViews(list), [editing, setEditing] = useState<string | null>(null), now = today();
   return (
     <main className="broad">
-      <Header title="Pomiary"><button type="button" className="primary" onClick={() => setEditing(now)}>+ Dodaj pomiar</button></Header>
+      <Header title="Postęp"><button type="button" className="primary" onClick={() => setEditing(now)}>+ Dodaj pomiar</button></Header>
+      <Sub of="postep" at="pomiary" />
       {!views.length && <p className="empty">Wpisz wagę i obwody bicepsa oraz przedramienia. Wystarczy raz na 2–4 tygodnie, zawsze o tej samej porze i przed treningiem.</p>}
       <div className="bodygrid">{views.map((v) => (
         <section key={v.part.id} className="card">

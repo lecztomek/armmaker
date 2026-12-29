@@ -39,7 +39,7 @@ export function History() {
   const used = exercises.filter((e) => e.id === only || done.some((w) => isKind(w, kind) && w.items.some((i) => i.exerciseId === e.id))).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
   const months = new Map<string, Workout[]>();
   for (const w of list.slice(0, shown)) months.set(w.date.slice(0, 7), [...(months.get(w.date.slice(0, 7)) ?? []), w]);
-  const kinds = ([['training', 'Treningi'], ['test', 'Testy maksów'], ['sparring', 'Sparingi'], ['all', 'Wszystko']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => isKind(w, k)));
+  const kinds = ([['all', 'Wszystko'], ['training', 'Treningi'], ['test', 'Testy maksów'], ['sparring', 'Sparingi']] as const).filter(([k]) => k === 'all' || k === kind || done.some((w) => isKind(w, k)));
   const cell = (i: WorkoutItem, h: Hand) => { const d = diff.get(i)?.[h]; return <><Did i={i} h={h} />{d != null && <em className={d > 0 ? 'up' : 'down'}> {d > 0 ? '▲' : '▼'}{fmt(Math.abs(d))}</em>}</>; };
   return (
     <main className="broad">

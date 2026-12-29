@@ -4,13 +4,14 @@ import { planTests, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { confirmed } from './insight.ts';
 import { useInsight } from './Insight.tsx';
+import { Trends } from './Trends.tsx';
 import { MaxesChart } from './MaxesChart.tsx';
 import { EstimateWhy } from './Goals.tsx';
 import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Chips, Field, go, Header, NumInput, Sheet, Sub } from './ui.tsx';
+import { Chips, Field, go, Fold, Header, NumInput, Part, Sheet, Sub } from './ui.tsx';
 
 const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
@@ -27,7 +28,7 @@ export function Maxes() {
   return (
     <main className="broad">
       <Header title="Postęp"><button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button><button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
-      <Sub of="postep" at="maksy" />
+      <Sub of="postep" at="postep/wyniki" /><Part of="sila" at="maksy" />
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
       <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Rekordy</h2><div className="maxtable"><div className="maxhead"><span>Ćwiczenie</span><span>Prawa</span><span>Lewa</span></div>{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
@@ -62,7 +63,8 @@ export function Maxes() {
           </details>
         );
       })}</div><small className="muted">Mała liczba to zmiana od pierwszego testu. Dotknij ćwiczenia, żeby zobaczyć wyniki i prognozę.</small></section>}
-      {list.length > 0 && <section className="card"><h2>Jak rosły</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={280} brief /></section>}</div>
+      {list.length > 0 && <section className="card"><h2>Jak rosły</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={280} brief /></section>}
+      {list.length > 0 && <Fold title="Prognoza maksa"><Trends kind="max" /></Fold>}</div>
       <aside className="column"><TestPlan /></aside></div>
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}

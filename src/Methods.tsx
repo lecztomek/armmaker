@@ -7,7 +7,7 @@ import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { ProgressionFields } from './ProgressionFields.tsx';
 import { TYPE_HINT, TYPES } from './PlanItemEditor.tsx';
 import { save, useStore } from './store.ts';
-import { Chips, Field, NumInput, Sheet } from './ui.tsx';
+import { Chips, Field, Header, NumInput, Part, Sheet, Sub } from './ui.tsx';
 
 const LONG = (m: Method) => (m.type === 'reps' ? `${methodName(m)} powtórzeń` : m.type === 'max' ? 'MAX: do upadku' : m.type === 'iso' ? `Iso${m.secs ?? '?'}: trzymanie ${m.secs ?? '?'} s` : m.type === 'over' ? `Ch${m.secs ?? '?'}: overcoming ${m.secs ?? '?'} s` : 'Same serie');
 /** The kind of sets as if it stood in a plan, so that the same rules apply. */
@@ -76,7 +76,7 @@ export function PresetsMenu() {
   };
   return (
     <section className="card methods">
-      <h2>Progresje</h2>
+      <h2>Schematy progresji</h2>
       <p className="muted">Z tej listy wybierasz progresję przy ćwiczeniu i przy rodzaju treningu. Zmiana tutaj działa wszędzie, gdzie jest wybrana.</p>
       <div className="mtable two">
         {list.map((p) => <button type="button" key={p.id} onClick={() => setEdit(p)}><span><b>{p.name}</b></span><span className="rule">{ruleText(p.rule, { type: 'reps', repsMax: null, sets: 3 }).replace('do ? powt.', 'do górnej liczby powt.')}</span><em aria-hidden="true">✎</em></button>)}
@@ -100,4 +100,10 @@ function PresetSheet({ p: first, onSave, onRemove, onClose }: { p: Preset; onSav
       {onRemove && <small className="muted">Po usunięciu ćwiczenia, które ją mają, zostają przy tej samej zasadzie.</small>}
     </Sheet>
   );
+}
+
+/** How to train, apart from any plan: the kinds of sets and the ways of adding weight that plans choose from. */
+export function MethodsScreen({ tab }: { tab?: string }) {
+  const rules = tab === 'progresje';
+  return <main className="broad"><Header title="Plan" /><Sub of="plan" at="metody" /><Part of="metody" at={rules ? 'metody/progresje' : 'metody'} />{rules ? <PresetsMenu /> : <MethodsMenu />}</main>;
 }

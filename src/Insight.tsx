@@ -99,9 +99,10 @@ export function TimeCard() {
 }
 
 /** One small line per result on a common time axis, so growth can be read against the plans above. */
+/** Working weights only; the maxes have their own chart. */
 export function Growth({ onPick, picked }: { onPick?: (key: string) => void; picked?: string }) {
   const { now, plan, series } = useInsight();
-  const rows = series.filter((x) => x.points.length > 1);
+  const rows = series.filter((x) => x.kind === 'work' && x.points.length > 1);
   if (!rows.length) return <p className="empty">Wykresy przyrostów pojawią się po drugim wyniku tego samego ćwiczenia.</p>;
   const from = rows.map((x) => x.points[0].date).sort()[0], span = Math.max(14, daysBetween(from, now)), x = (d: string) => (daysBetween(from, d) / span) * (W - 12) + 6, past = plan.filter((p) => p.to >= from);
   const change = (r: Series) => { const v = r.hands.flatMap((h) => { const p = r.points.filter((q) => q.kg[h]); return p.length > 1 ? [(p.at(-1)!.kg[h]! / p[0].kg[h]! - 1) * 100] : []; }); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); };
@@ -126,7 +127,6 @@ export function Growth({ onPick, picked }: { onPick?: (key: string) => void; pic
     <section className="card growth">
       <h2>Jak rosły wyniki</h2>
       <PlanAxis plan={past} from={from} now={now} x={x} />
-      {group('max', 'Maksy')}
       {group('work', 'Ciężary robocze')}
       <span className="legend"><span><i className="key P" />prawa</span><span><i className="key L" />lewa</span><span>tło: plan rozwijał ten kierunek</span></span>
     </section>
@@ -177,7 +177,7 @@ export function Measures({ list }: { list: Measure[] }) {
   return list.length > 0 && <div className="lines">{list.map((m) => <div key={m.exerciseId}><span>{m.name}<small>{m.hands.length ? `${m.hands.map((h) => `${h.hand === 'B' ? '' : `${h.hand} `}${m.pct == null ? one(h.is) : `${one(h.was)} → ${one(h.is)}`}`).join(' · ')} kg` : 'jeszcze bez maksa'}{m.pct != null && (m.tested ? ' · potwierdzone testem' : ' · szacunek z treningów')}{m.pct == null && m.hands.length > 0 && ' · czeka na treningi albo test'}</small></span><b className={m.pct == null ? 'muted' : dir(m.pct)}>{m.pct == null ? '–' : signed(m.pct)}</b></div>)}</div>;
 }
 export function PlanCards({ results }: { results: PlanResult[] }) {
-  if (!results.length) return <p className="empty">Ocena planu pojawi się po pierwszych treningach.</p>;
+  if (!results.length) return <p className="empty">Efekty planu pojawią się po pierwszych treningach.</p>;
   const top = Math.max(5, ...results.flatMap((r) => r.gains.map((g) => Math.abs(g.pct))));
   return <div className="column">{results.map((r) => (
     <section key={r.block.id} className="card planres">

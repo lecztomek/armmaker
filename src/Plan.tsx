@@ -4,7 +4,7 @@ import type { Block, Day, PlanItem } from './types.ts';
 import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, startLabel, today, uid, usualPlan, daysBetween, fmtDate } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
-import { Check, Field, go, Header, useWide, Sub } from './ui.tsx';
+import { Check, Field, Fold, go, Header, Strip, Sub, useWide } from './ui.tsx';
 import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
 import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
@@ -17,6 +17,7 @@ import { methodFor } from './methods.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { MuscleMap } from './MuscleMap.tsx';
 import { PlanBrief, PlanFacts } from './PlanBrief.tsx';
+import { BlockReport } from './Progress.tsx';
 import { RatingCard, ScoreLine } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
@@ -59,7 +60,7 @@ export function Plan() {
   };
   return (
     <main className="broad">
-      <Header title="Plany"><button type="button" className="primary" onClick={add}>+ Nowy plan</button></Header>
+      <Header title="Plan"><button type="button" className="primary" onClick={add}>+ Nowy plan</button></Header>
       <Sub of="plan" at="plan" />
       {!blocks.length && (
         <section className="card">
@@ -89,13 +90,16 @@ export function Plan() {
   );
 }
 
-const VIEWS = [['sesje', 'Sesje'], ['cel', 'Cel i czas'], ['progresja', 'Progresja'], ['ocena', 'Ocena']] as const;
-export function BlockEditor({ id }: { id: string }) {
+const VIEWS = [['sesje', 'Sesje'], ['zalozenia', 'Założenia'], ['progresja', 'Progresja'], ['jakosc', 'Jakość'], ['raport', 'Raport']] as const;
+type View = (typeof VIEWS)[number][0];
+export function BlockEditor({ id, at }: { id: string; /** The part to open. */ at?: string }) {
   const s = useStore();
   const wide = useWide();
   const [msg, setMsg] = useState('');
   const drag = useRef<{ day: string; item: string } | null>(null);
-  const [view, setView] = useState<'sesje' | 'cel' | 'progresja' | 'ocena'>('sesje');
+  const [view, show] = useState<View>(VIEWS.find(([v]) => v === at)?.[0] ?? 'sesje');
+  // The address follows the part, so a reload or a link comes back to it.
+  const setView = (v: View) => { show(v); history.replaceState(null, '', `#/plan/${id}/${v}`); };
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [starting, setStarting] = useState<string[] | null>(null);
@@ -164,13 +168,14 @@ export function BlockEditor({ id }: { id: string }) {
     <main className="planner broad">
       <Header title={b.name} label="Nazwa planu" onTitle={(name) => put({ name })} back="plan">{wide && actions}</Header>
       {msg && <p role="status">{msg}</p>}
-      <div className="chips tabs3 sub-edit" role="group" aria-label="Części planu">{VIEWS.map(([v, text]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{text}</button>)}</div>
-      {view === 'ocena' && <><RatingCard block={b} /><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} /></section><MuscleMap block={b} exercises={s.exercises} /></>}
-      {view === 'cel' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
+      <Strip className="chips tabs3 sub-edit" label="Części planu">{VIEWS.map(([v, text]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{text}</button>)}</Strip>
+      {view === 'raport' && <BlockReport b={b} />}
+      {view === 'jakosc' && <><RatingCard block={b} /><Fold title="Plan w liczbach"><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} /></section></Fold><Fold title="Mięśnie dzień po dniu"><MuscleMap block={b} exercises={s.exercises} /></Fold></>}
+      {view === 'zalozenia' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
       {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
       {view === 'sesje' && <>
-      {!wide && <ScoreLine block={b} onOpen={() => setView('ocena')} />}
-      {wide && <PlanTable block={b} exercises={s.exercises} act={act} side={<ScoreLine block={b} onOpen={() => setView('ocena')} />} />}
+      {!wide && <ScoreLine block={b} onOpen={() => setView('jakosc')} />}
+      {wide && <PlanTable block={b} exercises={s.exercises} act={act} side={<ScoreLine block={b} onOpen={() => setView('jakosc')} />} />}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
         <section key={d.id} className={`card day ${d.rest ? 'restday' : ''}`}>
@@ -206,10 +211,9 @@ export function BlockEditor({ id }: { id: string }) {
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
       </div>
-      {wide && <Analysis block={b} exercises={s.exercises} />}
       {!wide && <div className="actions">{actions}</div>}
       </>}
-      {view === 'ocena' && <Analysis block={b} exercises={s.exercises} />}
+      {view === 'jakosc' && <Fold title="Mięśnie w tygodniu"><Analysis block={b} exercises={s.exercises} /></Fold>}
       {adding && (
         <ExercisePicker near={(ex) => around(b, adding, musclesOf(ex).main, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);

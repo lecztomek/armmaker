@@ -1,5 +1,6 @@
 import { LengthLog, PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
+import type { Block } from './types.ts';
 import type { Change } from './logic.ts';
 import { adherence, blockReport, blockWorkouts, fmt, fmtDate, plural, runText, today } from './logic.ts';
 import { ChangesCard } from './ChangesCard.tsx';
@@ -9,38 +10,35 @@ import { Growth, Measures, Sure, PlanCards, RealityCard, TimeCard, useInsight, W
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { WeekCards } from './Week.tsx';
-import { Header, Sub } from './ui.tsx';
+import { Fold, Header, Part, Sub } from './ui.tsx';
 
-const TABS = ['wyniki', 'serie'];
+const TABS = ['wyniki', 'aktywnosc'];
 export function Records({ tab = '' }: { tab?: string }) {
-  const { results } = useInsight(), [pick, setPick] = useState('');
-  const at = TABS.includes(tab) ? tab : '';
+  const { results, series } = useInsight(), [pick, setPick] = useState('');
+  const at = tab === 'serie' ? 'aktywnosc' : TABS.includes(tab) ? tab : '';
   return (
     <main className="broad">
       <Header title="Postęp" />
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} />
       {at === '' && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
-      {at === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
-      {at === 'serie' && <><WeekCards /><WeekChart /><TimeCard /></>}
+      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><div className="results"><Trends key={pick} pick={pick} kind="work" />{series.some((x) => x.kind === 'work') && <Fold title="Jak rosły wyniki"><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></Fold>}</div></>}
+      {at === 'aktywnosc' && <><WeekCards /><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></>}
     </main>
   );
 }
 
-export function BlockReport({ id }: { id: string }) {
-  const s = useStore(), own = useInsight().results.find((x) => x.block.id === id);
-  const b = s.blocks.find((x) => x.id === id);
-  if (!b) return <main><Header title="Raport" back="postep" /><p className="empty">Nie ma takiego planu.</p></main>;
+/** What came of a plan: the last part of the plan itself. */
+export function BlockReport({ b }: { b: Block }) {
+  const s = useStore(), own = useInsight().results.find((x) => x.block.id === b.id);
   const done = blockWorkouts(s.workouts, b);
   const free = blockWorkouts(s.workouts, b, 'free').length, sparrings = blockWorkouts(s.workouts, b, 'sparring').length;
   const a = adherence(done);
   const time = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
   const r = blockReport(s.workouts, b, s.exercises);
   return (
-    <main className="broad">
-      <Header title="Raport planu" back="postep" />
       <div className="halfs"><div className="column">
       <section className="card">
-        <h2>{b.name}</h2>
+        <h2>Raport realizacji</h2>
         <p className="muted">{[b.priorities, done.length && `${fmtDate(done.at(-1)!.date)} – ${fmtDate(done[0].date)}`].filter(Boolean).join(' · ')}</p>
         <p>{[runText(s.workouts, b, today()), free && plural(free, 'wolny trening', 'wolne treningi', 'wolnych treningów'), sparrings && plural(sparrings, 'sparing', 'sparingi', 'sparingów')].filter(Boolean).join(' · ')}</p>
         <LengthLog block={b} /><PlanEnd block={b} />
@@ -59,7 +57,6 @@ export function BlockReport({ id }: { id: string }) {
       </div></RealityCard>}
       <ChangesCard blockId={b.id} />
       </div></div>
-    </main>
   );
 }
 

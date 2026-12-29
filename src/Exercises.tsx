@@ -114,7 +114,7 @@ export function Exercises() {
   const halves = exercises.filter((e) => e.split && !e.archived);
   return (
     <main className="broad">
-      <Header title="Baza ćwiczeń"><button type="button" className="primary" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button></Header>
+      <Header title="Plan"><button type="button" className="primary" onClick={() => setEdit({})}>+ Nowe ćwiczenie</button></Header>
       <Sub of="plan" at="cwiczenia" />
       <div className="base"><aside className="card">
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />

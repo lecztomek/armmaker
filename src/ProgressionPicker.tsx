@@ -17,7 +17,7 @@ export function ProgressionPicker({ item, ex, onChange, usualName = 'domyślna' 
       {usual.on && !usual.preset && row('usual', 'Ustawiona dla tego rodzaju serii', ruleText(usual, item.protocol), !item.progression, true, plain)}
       {presetsFor(item, ex).map((p) => row(p.id, p.name, ruleText(p.rule, item.protocol), g.on && g.preset === p.id, usual.on && usual.preset === p.id, () => onChange(pickPreset(item, p.id, ex))))}
       {row('', 'Bez progresji', 'Ciężar zmieniasz sam', !g.on, !usual.on, () => onChange(pickPreset(item, null, ex)))}
-      <button type="button" className="ghost" onClick={() => go('ustawienia/progresje')}>Edytuj listę w Ustawieniach ›</button>
+      <button type="button" className="ghost" onClick={() => go('metody/progresje')}>Edytuj schematy ›</button>
     </div>
   );
 }

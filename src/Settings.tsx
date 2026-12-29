@@ -2,10 +2,9 @@ import { useRef, useState } from 'react';
 import { backend, COLLECTIONS } from './backend.ts';
 import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
-import { MethodsMenu, PresetsMenu } from './Methods.tsx';
 import { Safe } from './Safe.tsx';
 import { ReportCard, saveFile } from './ReportCard.tsx';
-import { Chips, go, Header, initial, useWide } from './ui.tsx';
+import { Chips, Header, initial, useWide } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
 export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
@@ -34,7 +33,7 @@ async function restore(file: File): Promise<string> {
   return `Wczytano. Treningi: ${n}.`;
 }
 
-export function SettingsScreen({ tab }: { tab?: string }) {
+export function SettingsScreen() {
   const s = useStore();
   const [name, setName] = useState(''), wide = useWide();
   const [theme, setTheme] = useState(getTheme);
@@ -49,13 +48,18 @@ export function SettingsScreen({ tab }: { tab?: string }) {
   return (
     <main className="broad">
       <Header title="Ustawienia" back={wide ? undefined : ''} />
-      <Chips label="Ustawienia" options={[['rodzaje', 'Rodzaje treningu'], ['progresje', 'Progresje'], ['', 'Konto']]} value={tab === 'rodzaje' || tab === 'progresje' ? tab : ''} onChange={(t) => go(t ? `ustawienia/${t}` : 'ustawienia')} />
-      {tab === 'rodzaje' ? <MethodsMenu /> : tab === 'progresje' ? <PresetsMenu /> : <div className="halfs">
+      <div className="halfs">
+      <div className="column">
       <section className="card">
         <h2>Konto</h2>
         <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>
           <button type="button" className="ghost" onClick={() => void backend.signOut()}>Wyloguj</button></div>
       </section>
+      <section className="card">
+        <h2>Wygląd</h2>
+        <Chips label="Motyw" options={[['light', 'Jasny'], ['dark', 'Ciemny'], ['auto', 'Jak telefon']]} value={theme} onChange={(t) => { setTheme(t); applyTheme(t); }} />
+      </section>
+      </div>
       <section className="card">
         <h2>Miejsca treningu</h2>
         <p className="muted">Ćwiczenia na wyciągu mają osobną historię ciężarów w każdym miejscu.</p>
@@ -68,10 +72,7 @@ export function SettingsScreen({ tab }: { tab?: string }) {
           <input value={name} placeholder="Nowe miejsce" aria-label="Nowe miejsce" onChange={(e) => setName(e.target.value)} /><button className="ghost">Dodaj</button>
         </form>
       </section>
-      <section className="card">
-        <h2>Wygląd</h2>
-        <Chips label="Motyw" options={[['light', 'Jasny'], ['dark', 'Ciemny'], ['auto', 'Jak telefon']]} value={theme} onChange={(t) => { setTheme(t); applyTheme(t); }} />
-      </section>
+      <h2 className="section">Zarządzanie danymi</h2>
       {/* Whatever breaks here must not take the backup below away. */}
       <Safe instead={<section className="card"><h2>Raport</h2><p className="muted">Nie udało się przygotować raportu.</p></section>}><ReportCard /></Safe>
       <section className="card">
@@ -84,7 +85,7 @@ export function SettingsScreen({ tab }: { tab?: string }) {
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setMsg(await restore(f)); }} />
         {msg && <p role="status">{msg}</p>}
       </section>
-      </div>}
+      </div>
     </main>
   );
 }

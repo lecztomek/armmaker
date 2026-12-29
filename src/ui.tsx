@@ -1,5 +1,5 @@
 import type { NextLine } from './logic.ts';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmt, parseNum } from './logic.ts';
 
 export const go = (hash: string) => { location.hash = hash; };
@@ -113,12 +113,36 @@ export function Header({ title, back, children, onTitle, label }: { title: strin
 export const More = ({ children, title = 'Szczegóły' }: { children: ReactNode; title?: string }) => <details className="morebox"><summary>{title}</summary><div className="column">{children}</div></details>;
 
 const SUBS = {
-  postep: [['postep', 'Ocena'], ['postep/wyniki', 'Wyniki'], ['postep/serie', 'Serie i czas'], ['maksy', 'Maksy'], ['cele', 'Cele'], ['proporcje', 'Proporcje']],
-  plan: [['plan', 'Plany'], ['cwiczenia', 'Baza ćwiczeń']],
+  postep: [['postep', 'Podsumowanie'], ['postep/wyniki', 'Siła'], ['postep/aktywnosc', 'Aktywność'], ['proporcje', 'Proporcje'], ['cele', 'Cele'], ['pomiary', 'Pomiary ciała']],
+  plan: [['plan', 'Moje plany'], ['cwiczenia', 'Baza ćwiczeń'], ['metody', 'Metody']],
 } as const;
+/** The third level: a small switch inside one screen of the second. */
+const PARTS = {
+  sila: [['postep/wyniki', 'Wyniki robocze'], ['maksy', 'Maksy']],
+  metody: [['metody', 'Rodzaje treningu'], ['metody/progresje', 'Schematy progresji']],
+} as const;
+/** One row of choices that scrolls sideways when it does not fit; the chosen one is always in sight. */
+export function Strip({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const edge = () => { const b = box.current; if (b) b.dataset.more = `${b.scrollLeft > 4 ? 'l' : ''}${b.scrollWidth - b.clientWidth - b.scrollLeft > 4 ? 'r' : ''}`; };
+  useEffect(() => {
+    const b = box.current, on = b?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (b && on) b.scrollLeft = on.offsetLeft - b.offsetLeft - (b.clientWidth - on.offsetWidth) / 2;
+    edge(); addEventListener('resize', edge);
+    return () => removeEventListener('resize', edge);
+  });
+  return <div ref={box} className={`strip ${className}`} role="group" aria-label={label} onScroll={edge}>{children}</div>;
+}
 /** The screens that share one place in the main menu. */
 export function Sub({ of, at }: { of: keyof typeof SUBS; at: string }) {
-  return <div className={`chips tabs3 sub-${of}`} role="group" aria-label="Widok">{SUBS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</div>;
+  return <Strip className={`chips tabs3 sub-${of}`} label="Widok">{SUBS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</Strip>;
+}
+export function Part({ of, at }: { of: keyof typeof PARTS; at: string }) {
+  return <div className="chips part" role="group" aria-label="Część">{PARTS[of].map(([to, text]) => <button type="button" key={to} aria-pressed={at === to} onClick={() => go(to)}>{text}</button>)}</div>;
+}
+/** A long card: closed under its title on a phone, open on a computer. */
+export function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return useWide() ? <>{children}</> : <details className="card fold"><summary>{title}</summary>{children}</details>;
 }
 /** The heading of every card: title on the left, a note or the way to the whole screen on the right. */
 export function Head({ title, note, to }: { title: string; note?: string; to?: string }) {
