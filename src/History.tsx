@@ -93,8 +93,8 @@ export function History({ at }: { at?: string }) {
     <main className="broad">
       <Header title="Historia"><button type="button" className="primary" onClick={() => setAdding(true)}>+ Dopisz trening</button></Header>
       <div className="histbar">
-        {used.length > 1 && <select aria-label="Pokaż ćwiczenie" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Wszystkie ćwiczenia</option>{used.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}
         {kinds.length > 2 && <Chips label="Rodzaj" options={kinds} value={kind} onChange={setKind} />}
+        {used.length > 1 && <select aria-label="Pokaż ćwiczenie" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Wszystkie ćwiczenia</option>{used.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}
       </div>
       {kind === 'test' && list.length > 0 && <button type="button" className="jump" onClick={() => go('maksy')}>Rekordy i wykresy maksów ›</button>}
       {!(wide && only) && list.some((w) => w.items.some((i) => setMarks(i).length)) && <SetLegend />}
