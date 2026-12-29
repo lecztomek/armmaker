@@ -31,7 +31,8 @@ export function mark(i: WorkoutItem, h: Hand, bare: boolean): Mark | null {
 const best = (m: Mark[]) => m.reduce((a, b) => (b.score > a.score ? b : a));
 function handTrend(hand: Hand, marks: Mark[], test: boolean): HandTrend {
   const n = marks.length, last = marks[n - 1]?.label ?? '';
-  if (n < (test ? 2 : 3)) return { hand, trend: 'wait', pct: 0, from: '', to: last, unsure: false };
+  // After two sessions only a rise is told; standing still that briefly means nothing.
+  if (n < 2 || (!test && n === 2 && marks[1].score <= marks[0].score * (1 + UP))) return { hand, trend: 'wait', pct: 0, from: '', to: last, unsure: false };
   // The best of the latest sessions against the best before them: one weak day changes nothing.
   const k = test ? 1 : Math.min(3, Math.floor(n / 2)), was = best(marks.slice(test ? -2 : 0, -k)), is = best(marks.slice(-k)), pct = is.score / was.score - 1;
   return { hand, trend: pct > UP ? 'up' : pct < (test ? -TEST_ERROR : DOWN) ? 'down' : 'flat', pct, from: was.label, to: is.label, unsure: test && pct !== 0 && Math.abs(pct) < TEST_ERROR };
@@ -74,7 +75,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   const verdict: Verdict = !judged ? 'wait' : up > flat + down ? 'good' : down >= 2 && down * 2 >= judged ? 'down' : flat + down > up && flat >= down ? 'stuck' : 'mixed';
 
   const notes: string[] = [];
-  if (!judged) notes.push('Ocena pojawi się po 3 sesjach tego samego ćwiczenia z takim samym zapisem serii.');
+  if (!judged) notes.push('Ocena pojawi się po drugim takim samym treningu, a następne będą ją poprawiać.');
   const last = done.filter((w) => w.kind !== 'test').at(-1), gap = last ? daysBetween(last.date, now) : 0;
   if (gap >= 10) notes.push(`Ostatni trening był ${gap} dni temu. Zacznij trochę lżej${gap >= 21 ? '. Spokojnie, po przerwie siła wraca dużo szybciej, niż ją budowałeś' : ''}.`);
   let missed = false;

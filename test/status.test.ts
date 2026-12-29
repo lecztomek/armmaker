@@ -31,7 +31,9 @@ test('rising weight or repetitions is progress, the same result is not', () => {
 });
 
 test('too few sessions give no verdict, one weak day changes nothing', () => {
-  assert.equal(run(log([[30, 5], [40, 5]])).verdict, 'wait');
+  assert.equal(run(log([[30, 5]])).verdict, 'wait');
+  assert.equal(run(log([[30, 5], [30, 5]])).verdict, 'wait', 'standing still for two sessions means nothing');
+  assert.equal(run(log([[30, 5], [31, 5]])).verdict, 'good', 'a rise shows at once');
   assert.equal(run(log([[30, 5], [31, 5], [32, 5], [33, 5], [34, 5], [28, 5]])).verdict, 'good');
   assert.equal(run([]).lifts.length, 0);
 });
