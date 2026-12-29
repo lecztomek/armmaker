@@ -4,7 +4,7 @@ import type { Block, Day, PlanItem } from './types.ts';
 import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, startLabel, today, uid, usualPlan, daysBetween, fmtDate } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
-import { Check, Field, go, Header, useWide, Sub } from './ui.tsx';
+import { Check, Field, go, Header, useWide, Sub, More } from './ui.tsx';
 import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
 import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
@@ -18,7 +18,7 @@ import { methodFor } from './methods.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { MuscleMap } from './MuscleMap.tsx';
 import { PlanBrief } from './PlanBrief.tsx';
-import { RatingCard } from './RatingCard.tsx';
+import { RatingCard, ScoreLine } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
 function move<T>(list: T[], i: number, d: number): T[] {
@@ -44,7 +44,7 @@ const copyOf = (b: Block, all: Block[]): Block => ({
 });
 
 export function Plan() {
-  const s = useStore();
+  const s = useStore(), wide = useWide();
   const blocks = [...s.blocks].sort((a, b) => a.order - b.order);
   const nextOrder = Math.max(0, ...blocks.map((b) => b.order)) + 1;
   const add = () => { const b = newBlock(nextOrder); save('blocks', b); go(`plan/${b.id}`); };
@@ -69,14 +69,13 @@ export function Plan() {
           <button type="button" className="primary wide" onClick={starter}>Wczytaj mój cykl 6-dniowy</button>
         </section>
       )}
-      {blocks.length > 0 && <p className="muted">Tu układasz plany. Aktywny trwa, dopóki nie wybierzesz innego.</p>}
       {blocks.map((b, i) => (
         <section key={b.id} className={`card block ${b.status}`}>
           <button type="button" className="item-head" onClick={() => go(`plan/${b.id}`)}>
             <span><b>{b.name}</b><small>{[`${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
             <span className="state">›</span>
           </button>
-          <PlanBrief block={b} exercises={s.exercises} />
+          {wide ? <PlanBrief block={b} exercises={s.exercises} /> : <><PlanBrief block={b} exercises={s.exercises} only="days" />{b.days.some((d) => d.items.length) && <More><PlanBrief block={b} exercises={s.exercises} only="rest" /></More>}</>}
           <div className="actions">
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
               <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
@@ -91,11 +90,13 @@ export function Plan() {
   );
 }
 
+const VIEWS = [['sesje', 'Sesje'], ['cel', 'Cel i czas'], ['progresja', 'Progresja'], ['ocena', 'Ocena']] as const;
 export function BlockEditor({ id }: { id: string }) {
   const s = useStore();
   const wide = useWide();
   const [msg, setMsg] = useState('');
   const drag = useRef<{ day: string; item: string } | null>(null);
+  const [view, setView] = useState<'sesje' | 'cel' | 'progresja' | 'ocena'>('sesje');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [starting, setStarting] = useState<string[] | null>(null);
@@ -168,16 +169,13 @@ export function BlockEditor({ id }: { id: string }) {
     <main className="planner broad">
       <Header title={b.name} label="Nazwa planu" onTitle={(name) => put({ name })} back="plan">{wide && actions}</Header>
       {msg && <p role="status">{msg}</p>}
-      <RatingCard block={b} />
-      <section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section>
-      <FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} />
-      <RatioPlanCard block={b} />
-      <LengthCard block={b} />
-      <TestsCard block={b} />
-      {!wide && <div className="actions">{actions}</div>}
-      <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />
-      <MuscleMap block={b} exercises={s.exercises} />
-      <h2 className="section">Sesje{wide && <small> · ⠿ przeciągnij, żeby zmienić kolejność lub dzień</small>}</h2>
+      <div className="chips tabs3 sub-edit" role="group" aria-label="Części planu">{VIEWS.map(([v, text]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{text}</button>)}</div>
+      {view === 'ocena' && <><RatingCard block={b} /><section className="card"><PlanBrief block={b} exercises={s.exercises} noScore /></section><MuscleMap block={b} exercises={s.exercises} /></>}
+      {view === 'cel' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
+      {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
+      {view === 'sesje' && <>
+      <ScoreLine block={b} onOpen={() => setView('ocena')} />
+      {wide && <p className="muted">⠿ przeciągnij, żeby zmienić kolejność lub dzień</p>}
       {wide && <PlanTable block={b} exercises={s.exercises} act={act} />}
       {!wide && <div className="days">
       {b.days.map((d, i) => { const shown = open === d.id; return (
@@ -186,7 +184,7 @@ export function BlockEditor({ id }: { id: string }) {
             <span><b>{i + 1}. {d.rest ? 'Wolne' : d.name || 'Trening'}</b></span><span className="state">{shown ? '▴' : '▾'}</span>
           </button>
           {!shown && !d.rest && <ItemList block={b} items={d.items} exercises={s.exercises} />}
-          {!d.rest && <SessionSummary block={b} day={d} exercises={s.exercises} />}
+          {!d.rest && <SessionSummary block={b} day={d} exercises={s.exercises} brief={!shown} />}
           {shown && (
             <>
               <Check label="Dzień wolny" checked={d.rest} onChange={(rest) => setDay(d.id, (x) => ({ ...x, rest }))} />
@@ -214,7 +212,10 @@ export function BlockEditor({ id }: { id: string }) {
         <button type="button" className="ghost" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="ghost" onClick={() => addDay(true)}>+ Dzień wolny</button>
       </div>
-      <Analysis block={b} exercises={s.exercises} />
+      {wide && <Analysis block={b} exercises={s.exercises} />}
+      {!wide && <div className="actions">{actions}</div>}
+      </>}
+      {view === 'ocena' && <Analysis block={b} exercises={s.exercises} />}
       {adding && (
         <ExercisePicker near={(ex) => around(b, adding, musclesOf(ex).main, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);

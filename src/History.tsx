@@ -29,7 +29,7 @@ function changes(done: Workout[], perPlace: (id: string) => boolean): Map<Workou
 /** Everything done, as one table: a line per training and a row per exercise. */
 export function History() {
   const { workouts, exercises, blocks } = useStore();
-  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), wide = useWide(), span = wide ? 6 : 3;
+  const [adding, setAdding] = useState(false), [picked, setKind] = useState<Kind | null>(null), [only, setOnly] = useState(''), [shown, setShown] = useState(PAGE), [open, setOpen] = useState<string | null | undefined>(undefined), wide = useWide(), span = wide ? 6 : 3;
   const done = useMemo(() => workouts.filter((w) => w.status === 'done').sort(newestFirst), [workouts]);
   const isKind = (w: Workout, k: Kind) => k === 'all' || w.kind === k || (k === 'training' && w.kind === 'free');
   // Trainings first; tests and sparrings on demand.
@@ -62,16 +62,17 @@ export function History() {
           <h2>{MONTHS[Number(m.slice(5)) - 1]} {m.slice(0, 4)}<small>{plural(ws.length, 'wpis', 'wpisy', 'wpisów')} · {plural(ws.reduce((n, w) => n + setsOf(w), 0), 'seria', 'serie', 'serii')}</small></h2>
           <table className="log">
             <colgroup><col className="c-name" />{wide && <col className="c-type" />}<col className="c-hand" /><col className="c-hand" />{wide && <><col className="c-warm" /><col className="c-feel" /></>}</colgroup>
-            <thead><tr><th>Ćwiczenie</th>{wide && <th>Serie</th>}<th>Prawa</th><th>Lewa</th>{wide && <><th>Rozgrzewka</th><th>Jak poszło</th></>}</tr></thead>
+            {wide && <thead><tr><th>Ćwiczenie</th>{wide && <th>Serie</th>}<th>Prawa</th><th>Lewa</th>{wide && <><th>Rozgrzewka</th><th>Jak poszło</th></>}</tr></thead>}
             {ws.map((w) => {
-              const items = w.items.filter((i) => !only || i.exerciseId === only);
+              const items = w.items.filter((i) => !only || i.exerciseId === only), full = wide || !!only || (open === undefined ? list[0].id : open) === w.id;
               return (
                 <tbody key={w.id}>
-                  <tr className={`session k-${w.kind}`}><td colSpan={span}><button type="button" className="history" onClick={() => go(`trening/${w.id}`)}>
-                    <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii'), w.kind !== 'sparring' && minutesOf(w) && `${minutesOf(w)} min`].filter(Boolean).join(' · ')}</small><SetBar marks={items.filter((i) => !(i.skipped && i.optional)).flatMap((i) => setMarks(i))} /></span><i aria-hidden="true">›</i>
+                  <tr className={`session k-${w.kind}`}><td colSpan={span}><button type="button" className="history" aria-expanded={wide ? undefined : full} onClick={() => (wide || only ? go(`trening/${w.id}`) : setOpen(full ? null : w.id))}>
+                    <b className="when">{Number(w.date.slice(8))}<small>{DAY[new Date(`${w.date}T12:00:00Z`).getUTCDay()]}</small></b><span><b>{w.title}</b><small>{[fmtDate(w.date), w.location, setsOf(w) > 0 && w.kind !== 'test' && plural(setsOf(w), 'seria', 'serie', 'serii'), w.kind !== 'sparring' && minutesOf(w) && `${minutesOf(w)} min`].filter(Boolean).join(' · ')}</small><SetBar marks={items.filter((i) => !(i.skipped && i.optional)).flatMap((i) => setMarks(i))} /></span><i aria-hidden="true">{wide || only ? '›' : full ? '▴' : '▾'}</i>
                   </button></td></tr>
-                  {w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
-                  {items.map((i) => {
+                  {full && w.kind === 'sparring' && <tr><td colSpan={span} className="muted">{[`Regeneracja: ${plural(w.recoveryDays ?? 0, 'dzień', 'dni', 'dni')}`, w.log].filter(Boolean).join(' · ')}</td></tr>}
+                  {!wide && full && items.length > 0 && <tr className="subhead"><th>Ćwiczenie</th><th>Prawa</th><th>Lewa</th></tr>}
+                  {full && items.map((i) => {
                     const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = effortText(i), next = nextTime(workouts, w, i, exercises, blocks);
                     return (
                       <Fragment key={i.id}><tr className={`${none ? 'skipped' : ''} ${next.length ? 'hasnext' : ''}`}>
@@ -83,6 +84,7 @@ export function History() {
                       {next.length > 0 && <tr className="nexttime"><td colSpan={span}><NextTime lines={next} /></td></tr>}</Fragment>
                     );
                   })}
+                  {!wide && full && !only && <tr className="openrow"><td colSpan={span}><button type="button" className="ghost wide" onClick={() => go(`trening/${w.id}`)}>Otwórz i popraw</button></td></tr>}
                 </tbody>
               );
             })}

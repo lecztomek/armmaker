@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { Block, Exercise, PerHand } from './types.ts';
 import { Thumb } from './Dir.tsx';
 import { useGoals } from './Goals.tsx';
@@ -37,17 +37,18 @@ function HandRow({ h, target }: { h: HandRatio; target: number | null }) {
 }
 /** How strong the chosen lifts are against one of them. */
 export function RatiosCard() {
-  const g = useRatios(), { ratios, s } = g, [editing, setEditing] = useState(false);
+  const g = useRatios(), { ratios, s } = g, [editing, setEditing] = useState(false), [full, setFull] = useState(false);
   const bare = ratios ? [...(ratios.hasMax ? [] : [ratios.base]), ...ratios.list.filter((v) => !v.hands.length && ratios.hasMax).map((v) => v.exercise)] : [];
   return (
-    <section className="card">
-      <span className="blockline"><h2>Proporcje</h2>{ratios && <button type="button" className="tag" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button>}</span>
+    <section className={`card ${full ? '' : 'quiet'}`}>
+      <span className="blockline"><h2>100% to {ratios ? ratios.base.name : '…'}</h2>{ratios && <button type="button" className="tag" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button>}</span>
       {ratios ? <>
-        <p className="muted">100% to <b>{ratios.base.name}</b>{ratios.hasMax && `, maks ${perHand(lastOf(maxSeries(g.series, ratios.base)))} kg`}. Kreska na pasku to cel.</p>
+        <p className="muted">{ratios.hasMax && `Maks ${perHand(lastOf(maxSeries(g.series, ratios.base)))} kg. `}Kreska na pasku to cel.</p>
         <div className="ratiogrid">{ratios.list.map((v) => (
           <div key={v.exercise.id} className="ratios"><span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><span>{isClose(v) && '✓ '}{v.target != null ? `cel ${whole(v.target)}` : 'bez celu'}</span></span>
             {v.hands.length ? v.hands.map((h) => <HandRow key={h.hand} h={h} target={v.target} />) : <small className="muted">Potrzebny maks w obu ćwiczeniach.</small>}</div>
         ))}</div>
+        <button type="button" className="ghost" aria-expanded={full} onClick={() => setFull(!full)}>{full ? 'Mniej' : 'Szczegóły'}</button>
         <WeakLinks />
         {ratios.list.some((v) => v.hands.some((h) => h.estimated)) && <small className="muted">„~” to szacunek z treningów. Dokładną proporcję pokaże test maksów.</small>}
         {bare.length > 0 && <button type="button" className="ghost wide" onClick={() => beginTest(bare)}>Test: {bare.map((e) => e.name).join(', ')}</button>}
@@ -86,7 +87,6 @@ function RatioForm({ start, onClose }: { start?: { base: string; items: { id: st
     </Sheet>
   );
 }
-const Move = ({ h }: { h: HandRatio }) => (h.gap != null && Math.abs(h.gap) <= CLOSE ? <span className="up"> ✓</span> : h.move === 'closer' ? <span className="up"> ▲</span> : h.move === 'farther' ? <span className="down"> ▼</span> : null);
 export function RatiosScreen() {
   return <main className="broad"><Header title="Proporcje" /><Sub of="postep" at="proporcje" /><RatiosCard /></main>;
 }
@@ -96,22 +96,6 @@ export function WeakTile() {
   if (!worst) return null;
   return <button type="button" className="card bento t-coral" onClick={() => go('proporcje')}><small>Słabe ogniwo</small><b className="midnum">{worst.exercise.name}</b><small>Proporcje ›</small></button>;
 }
-/** Its own tile on the dashboard. */
-export function RatiosBrief({ head }: { head: ReactNode }) {
-  const { ratios } = useRatios();
-  if (!ratios?.list.length) return null;
-  return (
-    <section className="card ratiotile">
-      {head}
-      <p className="muted">100% to {ratios.base.name}</p>
-      {ratios.list.map((v) => (
-        <div key={v.exercise.id} className="rlift"><span className="blockline"><b>{v.exercise.name}</b>{v.target != null && <small>cel {whole(v.target)}</small>}</span>
-          {v.hands.length ? v.hands.map((h) => <div key={h.hand} className="ratio"><span>{HAND[h.hand]}</span><Bar h={h} target={v.target} /><b>{h.estimated && '~'}{whole(h.pct)}<Move h={h} /></b></div>) : <small className="muted">brak maksa</small>}</div>
-      ))}
-    </section>
-  );
-}
-
 /** What is behind, and a plan that goes after it. */
 function WeakLinks() {
   const { ratios, s } = useRatios(), { weak } = weakLinks(ratios), from = s.blocks.find((b) => b.status === 'active') ?? [...s.blocks].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0];

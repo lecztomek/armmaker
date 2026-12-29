@@ -41,3 +41,15 @@ export function RatingCard({ block }: { block: Block }) {
     </section>
   );
 }
+/** The rating in one line above the sessions, so that every change shows at once. */
+export function ScoreLine({ block, onOpen }: { block: Block; onOpen: () => void }) {
+  const r = useRating(block);
+  if (!r) return null;
+  const [cls] = mark(r.score / 10);
+  return (
+    <button type="button" className={`card scoreline ${cls}`} onClick={onOpen}>
+      <b className="bignum">{fmt(r.score)}<em>/10</em></b><span><b>{r.word} ›</b><small>{r.effect ? `siła ${ten(r.effect.strength)}, masa ${ten(r.effect.mass)}` : ''}</small></span>
+      {r.first[0] && <p>{r.first[0]}</p>}
+    </button>
+  );
+}

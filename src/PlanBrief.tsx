@@ -10,7 +10,7 @@ import { useRating } from './RatingCard.tsx';
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 
 /** What a plan is about, without reading it: directions, strength or mass, how much and on which days. */
-export function PlanBrief({ block, exercises, noScore }: { block: Block; exercises: Exercise[]; noScore?: boolean }) {
+export function PlanBrief({ block, exercises, noScore, only }: { block: Block; exercises: Exercise[]; noScore?: boolean; /** Only the days, or all but the days. */ only?: 'days' | 'rest' }) {
   const score = useRating(block)?.score, week = 7 / Math.max(1, block.days.length), focus = chosen(block), tests = planTests(block, exercises);
   const days = block.days.map((d) => (d.rest ? [] : d.items)), items = days.flat(), v = volume(items, exercises), sum = total(v.split);
   if (!sum) return <p className="muted">Pusty plan. Dodaj dni i ćwiczenia, a zobaczysz tu, na czym się skupia.</p>;
@@ -21,7 +21,7 @@ export function PlanBrief({ block, exercises, noScore }: { block: Block; exercis
   const minutes = days.filter((d) => d.length).map((d) => volume(d, exercises).minutes), kind = character(v.split);
   return (
     <div className="brief">
-      <div className="briefcol">
+      {only !== 'days' && <><div className="briefcol">
         <h3>Kierunki, serie na tydzień</h3>
         <div className="briefbars">{bars.map(([d, n]) => <div key={d} className={focus.includes(d) ? 'chosen' : ''}><DirIcon d={d} small /><span>{d}</span><span className="track"><i style={{ width: `${(n / top) * 100}%` }} /></span><b>{one(n)}</b></div>)}</div>
         <small>{focus.length ? 'Czarne: na tym skupia się plan.' : 'Nie wybrano, na czym skupia się plan.'}</small>
@@ -38,10 +38,10 @@ export function PlanBrief({ block, exercises, noScore }: { block: Block; exercis
           {!noScore && score != null && <div><span>Ocena planu</span><b>{fmt(score)} / 10</b></div>}
         </div>
       </div>
-      <div className="briefcol">
-        <h3>Dni cyklu</h3>
+      </>}{only !== 'rest' && <div className="briefcol">
+        {!only && <h3>Dni cyklu</h3>}
         <ol className="cycle">{block.days.map((d, i) => <li key={d.id} className={d.rest ? 'off' : ''}><small>{i + 1}</small><span>{d.rest ? 'wolne' : d.name || 'Trening'}</span><span className="dirset">{!d.rest && [...new Set(d.items.map((x) => direction(x.exerciseId)))].map((x) => <DirIcon key={x} d={x} small />)}</span></li>)}</ol>
-      </div>
+      </div>}
     </div>
   );
 }

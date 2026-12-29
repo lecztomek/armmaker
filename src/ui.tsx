@@ -109,6 +109,9 @@ export function Header({ title, back, children, onTitle, label }: { title: strin
     </header>
   );
 }
+/** What is worth having, but not worth seeing every time. */
+export const More = ({ children, title = 'Szczegóły' }: { children: ReactNode; title?: string }) => <details className="morebox"><summary>{title}</summary><div className="column">{children}</div></details>;
+
 const SUBS = {
   postep: [['postep', 'Ocena'], ['postep/wyniki', 'Wyniki'], ['postep/serie', 'Serie i czas'], ['maksy', 'Maksy'], ['cele', 'Cele'], ['proporcje', 'Proporcje']],
   plan: [['plan', 'Plany'], ['cwiczenia', 'Baza ćwiczeń']],

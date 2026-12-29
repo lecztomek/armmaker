@@ -81,3 +81,24 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 /* Measurements */
 .bodygrid > .card { --text: #1b1a22; --accent: #1b1a22; --line: #1b1a2226; --hand-p: #b23410; --hand-l: #1b559d; --hand-b: #4a2ca3; color: var(--text); --card: #dccbff; --field: #eee5ff; --muted: #4a3d66; } .bodygrid > .card:nth-child(3n + 2) { --card: #c9ecc9; --field: #e4f6e4; --muted: #34503a; } .bodygrid > .card:nth-child(3n) { --card: #ffc83d; --field: #ffe199; --muted: #54410c; }
 .goalrings .blockline { flex-wrap: wrap; gap: 0 8px; } .goalrings > div { min-width: 0; }
+
+/* The running session: steps on top, the current exercise first. */
+.session-page > * { order: 9; } .session-page > .top, .session-page > .steps, .session-page > .card:not(.item) { order: 0; } .session-page > .section { font-size: 18px; padding: 0 6px; }
+.steps { display: flex; gap: 6px; margin-top: -6px; } .steps button { flex: 1; min-width: 0; padding: 6px 0; display: grid; gap: 5px; justify-items: center; align-content: center; } .steps i { width: 100%; height: 10px; border-radius: 5px; background: var(--card); overflow: hidden; } .steps u { display: block; height: 100%; background: var(--ok); border-radius: 5px; } .steps b { font-size: 13px; font-weight: 500; color: var(--muted); line-height: 1; } .steps [aria-current] i { outline: 2px solid var(--text); outline-offset: 1px; } .steps [aria-current] b { color: var(--text); font-weight: 750; }
+.item:has(.item-body) .item-head b { font-size: 21px; line-height: 1.15; font-stretch: 90%; }
+.hands .was { color: var(--muted); text-align: center; overflow-wrap: anywhere; } .hands .tip { display: grid; justify-items: center; gap: 0; width: 100%; padding: 8px 4px; border: 0; background: var(--accent); color: #fff; min-height: 52px; font-size: 16px; } .hands .tip em { text-align: center; } .hands .tip span { margin: 0; color: #fff; font-size: 13px; } .hands .tip small { color: #fff; } .hands .tip[aria-pressed='true'] { background: var(--field); color: var(--text); } .hands .tip[aria-pressed='true'] span, .hands .tip[aria-pressed='true'] small { color: var(--text); }
+.sethead { margin-bottom: -4px; } .sethead small { font-size: 13px !important; }
+.warm { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+/* Plan editor */
+.tabs3.sub-edit { grid-template-columns: repeat(4, minmax(0, 1fr)); position: sticky; top: calc(60px + env(safe-area-inset-top)); z-index: 2; background: var(--bg); padding: 4px 0; } .broad > .tabs3.sub-edit { width: auto; max-width: 640px; }
+.scoreline { --text: #1b1a22; --muted: #54410c; --card: #ffc83d; color: var(--text); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: center; } .scoreline.good { --card: #c9ecc9; --muted: #34503a; } .scoreline.poor { --card: #ffb8a3; --muted: #633628; } .scoreline small { display: block; } .scoreline span b { font-size: 18px; } .scoreline p { grid-column: 1 / -1; font-size: 14px; }
+/* History on a phone: a list that opens */
+@media (max-width: 899px) { .log .session td { border-top: 2px solid var(--bg); } .log tbody:first-of-type .session td { border-top: 0; } .openrow .ghost { min-height: 48px; } .history { min-height: 60px; } }
+@media (min-width: 900px) { .scoreline { grid-template-columns: auto auto minmax(0, 1fr); gap: 24px; } .scoreline p { grid-column: auto; font-size: 15px; } .session-page { max-width: 640px; } }
+/* Less at once */
+.morebox > summary { font-weight: 600; } .morebox > .column { padding-top: 6px; } .quiet .ratio > small, .quiet .weak li small, .quiet .weak .muted { display: none; }
+.aimtile { gap: 18px; } .aimrow, .goalrings > div { display: grid; gap: 10px; } .aimrow .blockline { width: 100%; } .aimhand { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 15px; } .aimhand b { min-width: 88px; text-align: right; font-variant-numeric: tabular-nums; } .aimhand .track { height: 16px; border-radius: 8px; background: var(--field); overflow: hidden; } .aimhand i { display: block; height: 100%; border-radius: 8px; background: var(--hand-b); } .aimhand i.P { background: var(--hand-p); } .aimhand i.L { background: var(--hand-l); }
+.goalrings .track { width: 100%; height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; } .goalrings .track i { display: block; height: 100%; border-radius: 5px; background: var(--text); }
+@media (max-width: 899px) { .today .lead { font-size: 36px; } }
+.hands h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .hands h4:has(.ofmax) > span { display: none; } .hands .ofmax { float: none; white-space: nowrap; font-weight: 600; }
+.hands > [class^='hand-'] { grid-template-columns: minmax(0, 1fr); align-content: start; } @media (max-width: 359px) { .hands h4 { flex-wrap: wrap; } .sethead small { font-size: 12px !important; } .hands .tip { font-size: 15px; } }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Thumb } from './Dir.tsx';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
   nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -342,8 +342,13 @@ function Session({ w }: { w: Workout }) {
   };
   const holdItem = w.items.find((i) => i.id === hold?.id);
 
+  // While training the current exercise is always on top, what is left below it and what is done at the end.
+  const focus = running && !w.past && open != null, top = useRef(open);
+  const mates = open ? supersetOf(w.items, open).map((x) => x.id) : [], place = (i: WorkoutItem) => (!focus || i.id === open || mates.includes(i.id) ? 1 : finishedItem(i) ? 3 : 2);
+  useEffect(() => { if (top.current !== open && focus && !mates.length) scrollTo({ top: 0, behavior: 'smooth' }); top.current = open; });
+
   return (
-    <main className={rest ? 'with-rest' : ''}>
+    <main className={`session-page ${rest ? 'with-rest' : ''}`}>
       <Header title={w.title} back={running ? '' : 'historia'}>
         <button type="button" className="tag" onClick={() => setDetails(!details)} aria-expanded={details}>{w.location} · {fmtDate(w.date).slice(0, 5)}</button>
       </Header>
@@ -353,9 +358,12 @@ function Session({ w }: { w: Workout }) {
             onPlace={(location) => save('workouts', running ? prefill({ ...w, location }, s.workouts, s.exercises) : { ...w, location })} />
         </section>
       )}
+      {running && w.items.length > 1 && <div className="steps" role="group" aria-label="Ćwiczenia">{w.items.map((i, n) => { const did = i.skipped ? 1 : i.sets.filter((x) => x.done).length / Math.max(1, i.sets.length); return <button type="button" key={i.id} aria-label={`${n + 1}. ${i.name}`} aria-current={open === i.id ? 'step' : undefined} onClick={() => setOpen(i.id)}><i><u style={{ width: `${did * 100}%` }} /></i><b>{n + 1}</b></button>; })}</div>}
+      {focus && w.items.some((i) => place(i) === 2) && <h2 className="section" style={{ order: 2 }}>Dalej</h2>}
+      {focus && w.items.some((i) => place(i) === 3) && <h2 className="section" style={{ order: 3 }}>Zrobione</h2>}
       {!w.items.length && <p className="empty">{isTest(w) ? 'Dodaj ćwiczenie, którego maks chcesz sprawdzić.' : 'Dodaj ćwiczenia, które dziś robisz.'}</p>}
       {w.items.map((i) => (
-        <ItemCard key={i.id} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
+        <ItemCard key={i.id} order={place(i)} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
           onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
           onAll={() => { setItem(i.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.done ? y : { ...y, done: true, w: { ...x.w } })) })); }}
           onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={(hand) => setHold({ id: i.id, hand })}
@@ -380,8 +388,8 @@ function Session({ w }: { w: Workout }) {
 }
 
 const perHand = (kg: PerHand) => (['P', 'L', 'B'] as const).filter((h) => kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(kg[h])}`).join(' · ');
-function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll, turn, joined }: {
-  s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
+function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll, turn, joined }: {
+  order: number; s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
   onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: (hand: Hand) => void; onAll: () => void;
   /** Ids of the superset, and whether the next card belongs to it. */ turn: string[]; joined: boolean;
 }) {
@@ -400,8 +408,18 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
   const next = w.status === 'done' ? nextTime(s.workouts, w, item, s.exercises, s.blocks) : [];
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
+  const isKgTip = (t: (typeof tips)[number]) => t.unit === 'kg' && !t.total && t.to !== t.from;
+  const tipButton = (t: (typeof tips)[number]) => {
+    const pre = t.hand === 'B' ? '' : `${t.hand}: `;
+    const kg = t.unit === 'kg', taken = (kg ? item.w[t.hand] : item.sets.find((x) => !x.done)?.r[t.hand]) === t.to, next = taken ? t.from : t.to;
+    return (
+      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => (kg ? { ...i, w: { ...i.w, [t.hand]: next }, ...(t.secs ? { sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: taken ? t.secs!.from : t.secs!.to } })) } : {}) } : { ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: next } })) }))}>
+        <em>{pre}{fmt(t.from)} → <b>{fmt(t.to)} {t.unit}</b>{t.why && <small>{t.why}</small>}</em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
+      </button>
+    );
+  };
   return (
-    <section ref={card} className={`card item ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
+    <section ref={card} style={{ order }} className={`card item ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
         <Thumb ex={ex} />
         <span>
@@ -420,7 +438,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
       )}
       {open && (
         <div className="item-body">
-          <Context s={s} w={w} item={item} ex={ex} />
+          {!(before && weighted) && <Context s={s} w={w} item={item} ex={ex} />}
           <ExercisePhotos exerciseId={item.exerciseId} name={item.name} />
           {item.note && <p className="note">{item.note}</p>}
           {ex?.description && <p className="note">{ex.description}</p>}
@@ -432,33 +450,26 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                     <div key={h} className={`hand-${h}`}>
                       <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max?.kg[h])}% maksa</em>}</h4>
                       <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
+                      {before && <small className="was">{ago(findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, w.date)}: {handSummary(before, h)}</small>}
+                      {tips.filter((t) => t.hand === h && isKgTip(t)).map(tipButton)}
+                      {begin && done === 0 && begin.kg[h] && item.w[h] !== begin.kg[h] && <button type="button" className="tip" onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>Przyjmij</span></button>}
                     </div>
                   ))}
                 </div>
               )}
-              {max && <p className="muted maxref">Maks {perHand(max.tested)} kg z {fmtDate(max.date)}{max.est && `, dziś ok. ${perHand(max.kg)} kg`}</p>}
               {begin && done === 0 && (
                 <div className="tips">
                   <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}</> : 'Ciężar na start z planu'}</p>
-                  {hands.filter((h) => begin.kg[h] && item.w[h] !== begin.kg[h]).map((h) => {
-                    return <button type="button" key={h} className="tip" onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>Przyjmij</span></button>;
-                  })}
                 </div>
               )}
               {weighted && !begin && !max && !w.past && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani serii tego ćwiczenia{ex?.perLocation && ` w miejscu ${w.location}`}. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
-              {tips.length > 0 && (
+              {tips.some((t) => !isKgTip(t)) && (
                 <div className="tips">
-                  <p className="muted">Progresja w planie: {progressionLabel(item, ex)}</p>
-                  {tips.map((t) => {
+                  {tips.filter((t) => !isKgTip(t)).map((t) => {
                     const pre = t.hand === 'B' ? '' : `${t.hand}: `;
                     if (t.total) return <p key={t.hand}>{pre}ostatnio razem {t.from}, dziś pobij: <b>{t.to} powt.</b></p>;
                     if (t.to === t.from) return <p key={t.hand}>{pre}zostań przy {fmt(t.from)} {t.unit} <small>({t.why ?? `udane sesje: ${t.ok} z ${t.need}`})</small></p>;
-                    const kg = t.unit === 'kg', taken = (kg ? item.w[t.hand] : item.sets.find((x) => !x.done)?.r[t.hand]) === t.to, next = taken ? t.from : t.to;
-                    return (
-                      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => (kg ? { ...i, w: { ...i.w, [t.hand]: next }, ...(t.secs ? { sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: taken ? t.secs!.from : t.secs!.to } })) } : {}) } : { ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: next } })) }))}>
-                        <em>{pre}{fmt(t.from)} → <b>{fmt(t.to)} {t.unit}</b>{t.why && <small>{t.why}</small>}</em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
-                      </button>
-                    );
+                    return tipButton(t);
                   })}
                 </div>
               )}
@@ -478,6 +489,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
               )}
               {done > 0 && warmText(item) && <p className="muted maxref">Rozgrzewka: {warmText(item)}</p>}
               <div className="sets">
+                {p.type !== 'free' && <div className={`set sethead n${hands.length}`} aria-hidden="true"><span />{hands.map((h) => <small key={h}>{h === 'B' ? '' : `${handName(h)}, `}{isTimed(p) ? 'sekundy' : 'powt.'}</small>)}<span /></div>}
                 {item.sets.map((x, n) => (
                   <div key={n} className={`set n${hands.length} ${x.done ? 'done' : ''}`}>
                     <span className="n">{n + 1}</span>
@@ -487,7 +499,7 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
                           step={isTimed(p) && (p.secs ?? 0) > 15 ? 5 : 1} from={item.sets.slice(0, n).findLast((y) => y.r[h])?.r[h] ?? before?.sets[n]?.r[h] ?? before?.sets.at(-1)?.r[h]}
                           className={x.done && x.r[h] == null ? 'missing' : ''}
                           onChange={(v) => onChange((i) => ({ ...i, sets: i.sets.map((y, k) => (k === n ? { ...y, r: { ...y.r, [h]: v } } : y)) }))} />
-                        <small>{isTimed(p) ? (x.done && x.r[h] === 0 ? '✗ nie' : 's') : 'powt.'}{x.done && x.w[h] != null && ` · ${fmt(x.w[h])} kg`}</small>
+                        {x.done && (x.w[h] != null || x.r[h] === 0) && <small>{[isTimed(p) && x.r[h] === 0 && '✗ nie', x.w[h] != null && `${fmt(x.w[h])} kg`].filter(Boolean).join(' · ')}</small>}
                       </div>
                     ))}
                     <button type="button" className="tick" aria-pressed={x.done} aria-label={`Seria ${n + 1} zrobiona`} onClick={() => onToggle(n)}>✓</button>
@@ -504,6 +516,8 @@ function ItemCard({ s, w, item, open, onOpen, onChange, onToggle, onReplace, onP
           </div>
           {more && (
             <>
+              {max && <p className="muted maxref">Maks {perHand(max.tested)} kg z {fmtDate(max.date)}{max.est && `, dziś ok. ${perHand(max.kg)} kg`}</p>}
+              {!test && progressionLabel(item, ex) && <p className="muted maxref">Progresja w planie: {progressionLabel(item, ex)}</p>}
               <textarea aria-label="Notatka" placeholder="Notatka: technika, odczucia" defaultValue={item.log} onChange={(e) => { const log = e.target.value; onChange((i) => ({ ...i, log })); }} />
               <div className="actions">
                 {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}

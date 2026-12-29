@@ -79,12 +79,12 @@ export function SessionBars({ block, day, exercises, active }: { block: Block; d
   );
 }
 
-export function SessionSummary({ block, day, exercises }: { block: Block; day: Day; exercises: Exercise[] }) {
+export function SessionSummary({ block, day, exercises, brief }: { block: Block; day: Day; exercises: Exercise[]; /** One line only. */ brief?: boolean }) {
   const v = volume(day.items, exercises);
   return (
     <div className="session-sum">
       {v.sets > 0 && <small>{character(v.split)} · {v.sets} serii · ok. {v.minutes} min</small>}
-      <SessionBars block={block} day={day} exercises={exercises} />
+      {!brief && <SessionBars block={block} day={day} exercises={exercises} />}
     </div>
   );
 }

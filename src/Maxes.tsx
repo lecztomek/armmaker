@@ -11,7 +11,7 @@ import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Chips, Field, go, Header, NumInput, Sheet, Sub } from './ui.tsx';
+import { Chips, Field, go, Header, NumInput, Sheet, Sub, More } from './ui.tsx';
 
 const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
@@ -46,6 +46,7 @@ export function Maxes() {
               const v = g.entries.filter((e) => e.kg[h]), d = v.length > 1 ? v[0].kg[h]! - v.at(-1)!.kg[h]! : 0;
               return <div key={h} className={`hand-${h}`}><small>{h === 'B' ? 'Rekord' : h === 'P' ? 'Prawa' : 'Lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od początku</small>}</div>;
             })}</div>
+            <More>
             {out && (() => {
               const est = out.e.map((e) => ({ h: e.hand, e }));
               return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z ćwiczeń na te same mięśnie, ich przyrost liczę najwyżej za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div><EstimateWhy e={{ ...est[0].e, hand: est[0].h }} /></div>;
@@ -58,6 +59,7 @@ export function Maxes() {
             {out && active && <Builders by={out.by} f={out.f} now={now} />}
             <div className="maxlist">{g.entries.slice(0, 2).map((e) => <Entry key={e.item.id} e={e} />)}
               {g.entries.length > 2 && <details><summary>Starsze ({g.entries.length - 2})</summary>{g.entries.slice(2).map((e) => <Entry key={e.item.id} e={e} />)}</details>}</div>
+            </More>
             {ex && <button type="button" className="add" onClick={() => setForm({ ex })}>+ Dopisz wynik</button>}
           </section>
         );

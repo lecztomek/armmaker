@@ -8,6 +8,7 @@ import { VERDICT } from './status.ts';
 import { Growth, Measures, Sure, PlanCards, RealityCard, TimeCard, useInsight, WeekChart } from './Insight.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
+import { WeekCards } from './Week.tsx';
 import { Header, Sub } from './ui.tsx';
 
 const TABS = ['wyniki', 'serie'];
@@ -20,7 +21,7 @@ export function Records({ tab = '' }: { tab?: string }) {
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} />
       {at === '' && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
       {at === 'wyniki' && <div className="results"><Trends key={pick} pick={pick} /><Growth picked={pick} onPick={(k) => { setPick(k); scrollTo(0, 0); }} /></div>}
-      {at === 'serie' && <><WeekChart /><TimeCard /></>}
+      {at === 'serie' && <><WeekCards /><WeekChart /><TimeCard /></>}
     </main>
   );
 }

@@ -10,7 +10,7 @@ import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Field, Header, NumInput, Sheet, Sub } from './ui.tsx';
+import { Field, More, Header, NumInput, Sheet, Sub } from './ui.tsx';
 
 const LABEL: Record<GoalState, [cls: string, icon: string, text: string]> = {
   reached: ['good', '✓', 'Osiągnięty'], onTrack: ['good', '▲', 'Na dobrej drodze'], late: ['stuck', '◆', 'Za wolno na ten termin'], open: ['wait', '●', 'W trakcie'], noMax: ['wait', '…', 'Brak maksa'],
@@ -69,16 +69,16 @@ export function GoalsScreen() {
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
             <div className={`goalrings n${v.hands.length}`}>{v.hands.map((h) => (
               <div key={h.hand} className={`hand-${h.hand}`}>
-                <span className="blockline"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><span>{h.today != null && '~'}{Math.round((h.today != null ? h.todayPart : h.part) * 100)}% drogi</span></span>{h.today != null ? <><b>ok. {fmt(h.today)} / {fmt(h.goal)} kg</b><small>ostatni test: {fmt(h.last)} kg</small></> : <b>{fmt(h.last)} / {fmt(h.goal)} kg</b>}
-                <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : `${h.today != null && h.today >= h.goal ? 'cel w zasięgu: zrób test' : `brakuje ${h.today != null ? 'ok. ' : ''}${one(h.goal - (h.today ?? h.last))} kg`}${h.start != null ? `, start ${fmt(h.start)}` : ''}`}</small>
-                {!h.reached && h.last != null && <small>{h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'}{v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `, w terminie ok. ${one(h.byThen)} kg`}{v.by && v.by > now && h.chance != null && `, szansa ok. ${Math.round(h.chance * 100)}%`}</small>}
+                <span className="blockline"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span></span><b>{h.today != null && 'ok. '}{h.last == null ? '–' : fmt(h.today ?? h.last)} / {fmt(h.goal)} kg</b>
+                <span className="track"><i style={{ width: `${Math.min(100, Math.max(3, (h.today != null ? h.todayPart : h.part) * 100))}%` }} /></span>
+                <small>{h.reached ? `osiągnięty ${fmtDate(h.reached)}` : h.last == null ? '' : h.today != null && h.today >= h.goal ? 'zrób test' : `brakuje ${one(h.goal - (h.today ?? h.last))} kg`}</small>
               </div>
             ))}</div>
-            {e.length > 0 && v.state !== 'reached' && <EstimateWhy e={e[0]} />}
             {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && !(pace && pace > 0) && <p className="notice">{role === 'size' ? `Obecny plan buduje tu mięsień (${v.exercise.direction.toLowerCase()}), nie maksa, więc prognozę rysuję płasko.` : `Obecny plan nie rozwija tego kierunku (${v.exercise.direction.toLowerCase()}), więc cel stoi.`}</p>}
             {v.state === 'noMax' && <button type="button" className="ghost" onClick={() => beginTest([v.exercise])}>Zacznij test maksów</button>}
             {v.state === 'reached' && <button type="button" className="primary" onClick={() => next(v)}>Ustaw wyższy cel</button>}
-            </div>{m && <div className="column"><MaxChart ex={v.exercise} m={m} f={f} plan={plan} now={now} height={230} />{phase && v.state !== 'reached' && <Builders by={by} f={f} now={now} />}</div>}</div>
+            </div>{m && <div className="column"><MaxChart ex={v.exercise} m={m} f={f} plan={plan} now={now} height={230} /><More><div className="lines">{v.hands.map((h) => <div key={h.hand}><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}<small>{[h.last != null && `ostatni test ${fmt(h.last)} kg`, h.start != null && `start ${fmt(h.start)}`, !h.reached && h.last != null && (h.hit ? `prognoza: ok. ${fmtDate(h.hit)}` : 'prognoza nie sięga celu'), !h.reached && v.by && v.by > now && h.byThen != null && h.byThen < h.goal && `w terminie ok. ${one(h.byThen)} kg`, !h.reached && v.by && v.by > now && h.chance != null && `szansa ok. ${Math.round(h.chance * 100)}%`].filter(Boolean).join(' · ')}</small></span></div>)}</div>
+              {e.length > 0 && v.state !== 'reached' && <EstimateWhy e={e[0]} />}{phase && v.state !== 'reached' && <Builders by={by} f={f} now={now} />}</More></div>}</div>
           </section>
         );
       })}</div>
