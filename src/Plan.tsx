@@ -4,7 +4,7 @@ import type { Block, Day, PlanItem } from './types.ts';
 import { firstProtocol, isWeighted, blockWorkouts, plural, progressionLabel, startLabel, today, uid, usualPlan, daysBetween, fmtDate } from './logic.ts';
 import { newBlock, starterPlan } from './seed.ts';
 import { getState, remove, save, useStore } from './store.ts';
-import { Check, Field, go, Header, useWide, Sub, More } from './ui.tsx';
+import { Check, Field, go, Header, useWide, Sub } from './ui.tsx';
 import { ROLES, roleOf, around, musclesOf } from './analysis.ts';
 import { RatioPlanCard } from './Ratios.tsx';
 import { LengthCard } from './PlanEnd.tsx';
@@ -17,7 +17,7 @@ import { rules } from './outlook.ts';
 import { methodFor } from './methods.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { MuscleMap } from './MuscleMap.tsx';
-import { PlanBrief } from './PlanBrief.tsx';
+import { PlanBrief, PlanFacts } from './PlanBrief.tsx';
 import { RatingCard, ScoreLine } from './RatingCard.tsx';
 import { ExercisePicker, ItemList } from './Training.tsx';
 
@@ -44,7 +44,7 @@ const copyOf = (b: Block, all: Block[]): Block => ({
 });
 
 export function Plan() {
-  const s = useStore(), wide = useWide();
+  const s = useStore();
   const blocks = [...s.blocks].sort((a, b) => a.order - b.order);
   const nextOrder = Math.max(0, ...blocks.map((b) => b.order)) + 1;
   const add = () => { const b = newBlock(nextOrder); save('blocks', b); go(`plan/${b.id}`); };
@@ -75,14 +75,14 @@ export function Plan() {
             <span><b>{b.name}</b><small>{[`${plural(b.days.filter((d) => !d.rest).length, 'trening', 'treningi', 'treningów')} w cyklu ${b.days.length}-dniowym`, b.status === 'done' && b.finishedAt && `trwał do ${fmtDate(b.finishedAt)}`].filter(Boolean).join(' · ')}</small></span>
             <span className="state">›</span>
           </button>
-          {wide ? <PlanBrief block={b} exercises={s.exercises} /> : <><PlanBrief block={b} exercises={s.exercises} only="days" />{b.days.some((d) => d.items.length) && <More><PlanBrief block={b} exercises={s.exercises} only="rest" /></More>}</>}
+          <PlanFacts block={b} exercises={s.exercises} />
           <div className="actions">
             <button type="button" className={`pick ${b.status}`} role="radio" aria-checked={b.status === 'active'} aria-label={`Aktywny plan: ${b.name}`} disabled={!b.days.some((d) => !d.rest)} onClick={() => b.status !== 'active' && activate(b)}>
               <i aria-hidden="true" /><span>{b.status === 'active' ? 'Aktywny' : 'Ustaw aktywny'}<small>{blockWorkouts(s.workouts, b).length > 0 ? plural(blockWorkouts(s.workouts, b).length, 'trening', 'treningi', 'treningów') : b.days.some((d) => !d.rest) ? '' : 'brak dni'}</small></span>
             </button>
             <button type="button" className="ghost small" onClick={() => go(`raport/${b.id}`)}>Raport</button>
-            <button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
-            <button type="button" className="ghost small" aria-label="Niżej" disabled={i === blocks.length - 1} onClick={() => swap(i, 1)}>↓</button>
+            {blocks.length > 1 && <><button type="button" className="ghost small" aria-label="Wyżej" disabled={!i} onClick={() => swap(i, -1)}>↑</button>
+            <button type="button" className="ghost small" aria-label="Niżej" disabled={i === blocks.length - 1} onClick={() => swap(i, 1)}>↓</button></>}
           </div>
         </section>
       ))}
@@ -170,7 +170,7 @@ export function BlockEditor({ id }: { id: string }) {
       <Header title={b.name} label="Nazwa planu" onTitle={(name) => put({ name })} back="plan">{wide && actions}</Header>
       {msg && <p role="status">{msg}</p>}
       <div className="chips tabs3 sub-edit" role="group" aria-label="Części planu">{VIEWS.map(([v, text]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{text}</button>)}</div>
-      {view === 'ocena' && <><RatingCard block={b} /><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} noScore /></section><MuscleMap block={b} exercises={s.exercises} /></>}
+      {view === 'ocena' && <><RatingCard block={b} /><section className="card"><h2>Plan w liczbach</h2><PlanBrief block={b} exercises={s.exercises} /></section><MuscleMap block={b} exercises={s.exercises} /></>}
       {view === 'cel' && <div className="halfs"><div className="column"><FocusCard block={b} onPriorities={(priorities) => put({ priorities })} onAim={(aim) => put({ aim })} /><LengthCard block={b} /></div><div className="column"><TestsCard block={b} /><RatioPlanCard block={b} /></div></div>}
       {view === 'progresja' && <ProgressCard block={b} onOpen={setRuled} onStart={setStarting} />}
       {view === 'sesje' && <>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { Exercise } from './types.ts';
-import { dirClass, DirIcon, Thumb } from './Dir.tsx';
+import { dirClass, DirIcon, Photo } from './Dir.tsx';
 import { fmt, isTestable, isWeighted, typesOf, uid } from './logic.ts';
 import { MUSCLES, musclesOf, withDirection, type Muscle } from './analysis.ts';
 import type { Series } from './forecast.ts';
@@ -119,7 +119,7 @@ export function Exercises() {
       <div className="base"><aside className="card">
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips label="Pokaż" options={filters} value={filter} onChange={setFilter} />
-      {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} className={dirClass(d)} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}><DirIcon d={d} /><span>{d}</span><small>{shown.filter((e) => e.direction === d).length}</small></button>)}</div>}
+      {dirs.length > 1 && <div className="dirgrid" role="group" aria-label="Kierunek siły">{dirs.map((d) => <button type="button" key={d} aria-pressed={dir === d} onClick={() => setDir(dir === d ? '' : d)}>{d}<small>{shown.filter((e) => e.direction === d).length}</small></button>)}</div>}
       </aside><div className="baselist">
       {halves.length > 0 && (
         <section className="card">
@@ -134,8 +134,8 @@ export function Exercises() {
       )}
       <Grouped list={list} row={(e) => (
         <button type="button" key={e.id} className="row exrow" onClick={() => setEdit(e)}>
-          <Thumb ex={e} />
-          <span><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test rekordu', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
+          <Photo ex={e} />
+          <span className="grow"><b>{e.name}</b><small>{[used.has(e.id) && 'w planie', isTestable(e, workouts) && 'test rekordu', !isWeighted(e) && 'bez ciężaru', e.twoHanded && 'oburącz'].filter(Boolean).join(' · ') || musclesOf(e).main.join(', ')}</small></span>
           <small className="exmuscles">{musclesOf(e).main.join(', ')}</small>
           <Mini all={series.filter((x) => x.exerciseId === e.id)} />
         </button>

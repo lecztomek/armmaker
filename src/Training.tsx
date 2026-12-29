@@ -2,7 +2,7 @@ import { planTests } from './advice.ts';
 import { joinedNext, linkNext, nextInSuperset, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
-import { dirClass, DirIcon, Thumb } from './Dir.tsx';
+import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
   nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
@@ -204,7 +204,7 @@ export function ExercisePicker({ onPick, onClose, tests, near, find = '' }: { /*
     <Sheet title="Wybierz ćwiczenie" onClose={onClose}>
       <input type="search" placeholder="Szukaj" aria-label="Szukaj" value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className="ghost wide" onClick={() => setCreating(true)}>+ Nowe ćwiczenie</button>
-      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Thumb ex={e} /><span><b>{e.name}</b><small>{muscleLine(e)}</small></span>{near && <span className={`pill ${near(e).level}`}>{near(e).text}</span>}</button>} />
+      <Grouped list={list} row={(e) => <button type="button" key={e.id} className="row exrow" onClick={() => onPick(e)}><Photo ex={e} /><span className="grow"><b>{e.name}</b><small>{muscleLine(e)}</small></span>{near && <span className={`pill ${near(e).level}`}>{near(e).text}</span>}</button>} />
       {!every && !q && <button type="button" className="ghost wide" onClick={() => setEvery(true)}>Pokaż wszystkie ćwiczenia</button>}
     </Sheet>
   );

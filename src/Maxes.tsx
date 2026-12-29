@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { Exercise, PerHand, Workout } from './types.ts';
-import { Thumb } from './Dir.tsx';
 import { planTests, testAdvice, type TestAdvice } from './advice.ts';
 import { fmt, fmtDate, handsOf, maxHistory, maxWorkout, today, type MaxEntry } from './logic.ts';
 import { confirmed } from './insight.ts';
@@ -11,7 +10,7 @@ import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Chips, Field, go, Header, NumInput, Sheet, Sub, More } from './ui.tsx';
+import { Chips, Field, go, Header, NumInput, Sheet, Sub } from './ui.tsx';
 
 const hand = (h: string) => (h === 'B' ? '' : `${h} `);
 
@@ -30,7 +29,7 @@ export function Maxes() {
       <Header title="Maksy"><button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button><button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
       <Sub of="postep" at="maksy" />
       {!list.length && <p className="empty">Dopisz swoje dotychczasowe maksy albo zrób test. Na nich opiera się wykres i prognoza celów.</p>}
-      <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Wszystkie maksy</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={320} /></section>}<div className="maxgrid">{list.map((g) => {
+      <div className="maxpage"><div className="column">{list.length > 0 && <section className="card"><h2>Rekordy</h2><div className="maxtable"><div className="maxhead"><span>Ćwiczenie</span><span>Prawa</span><span>Lewa</span></div>{list.map((g) => {
         const ex = s.exercises.find((e) => e.id === g.exerciseId), own = series.find((x) => x.kind === 'max' && x.exerciseId === g.exerciseId && x.key.endsWith(`|${g.location}`));
         const out = own && maxOutlook(own, { series, all, plan, now, exercises: s.exercises, block: active });
         const hands = handsOf('B' in g.best).filter((h) => g.best[h]), both = g.entries[0].kg, gap = both.P && both.L ? both.P - both.L : 0;
@@ -40,13 +39,12 @@ export function Maxes() {
           </button>
         );
         return (
-          <section key={g.exerciseId + g.location} className="card maxes">
-            <span className="blockline"><b className="named"><Thumb ex={ex} />{g.name}</b>{g.location && <span>{g.location}</span>}</span>
-            <div className="records">{hands.map((h) => {
+          <details key={g.exerciseId + g.location} className="maxes">
+            <summary><span><b>{g.name}</b>{g.location && list.some((o) => o !== g && o.name === g.name) && <small>{g.location}</small>}</span>{hands.map((h) => {
               const v = g.entries.filter((e) => e.kg[h]), d = v.length > 1 ? v[0].kg[h]! - v.at(-1)!.kg[h]! : 0;
-              return <div key={h} className={`hand-${h}`}><small>{h === 'B' ? 'Rekord' : h === 'P' ? 'Prawa' : 'Lewa'}</small><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small className={d > 0 ? 'up' : 'down'}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))} kg od początku</small>}</div>;
-            })}</div>
-            <More>
+              return <span key={h} className={`max-${h}`}><b>{fmt(g.best[h])}<em> kg</em></b>{d !== 0 && <small>{d > 0 ? '+' : '−'}{fmt(Math.abs(d))} kg</small>}</span>;
+            })}</summary>
+            <div className="column">
             {out && (() => {
               const est = out.e.map((e) => ({ h: e.hand, e }));
               return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z ćwiczeń na te same mięśnie, ich przyrost liczę najwyżej za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div><EstimateWhy e={{ ...est[0].e, hand: est[0].h }} /></div>;
@@ -59,11 +57,12 @@ export function Maxes() {
             {out && active && <Builders by={out.by} f={out.f} now={now} />}
             <div className="maxlist">{g.entries.slice(0, 2).map((e) => <Entry key={e.item.id} e={e} />)}
               {g.entries.length > 2 && <details><summary>Starsze ({g.entries.length - 2})</summary>{g.entries.slice(2).map((e) => <Entry key={e.item.id} e={e} />)}</details>}</div>
-            </More>
             {ex && <button type="button" className="add" onClick={() => setForm({ ex })}>+ Dopisz wynik</button>}
-          </section>
+            </div>
+          </details>
         );
-      })}</div></div>
+      })}</div><small className="muted">Mała liczba to zmiana od pierwszego testu. Dotknij ćwiczenia, żeby zobaczyć wyniki i prognozę.</small></section>}
+      {list.length > 0 && <section className="card"><h2>Jak rosły</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={280} brief /></section>}</div>
       <aside className="column"><TestPlan /></aside></div>
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
@@ -110,16 +109,13 @@ function TestPlan() {
   return (
     <>
       {asking && <TestsCard block={block} />}
-      {current.length > 0 && <h2 className="section">Kiedy testować maks</h2>}
-      {current.map((a) => (
-        <section key={a.exercise.id} className={`card advice ${a.level}`}>
-          <span className="blockline"><b>{a.exercise.name}</b><span>{a.level === 'due' ? 'zalecany' : 'opcjonalny'}</span></span>
-          <p>{a.reason}</p>
-          {a.last && <p>Cel: <b>{goal(a)}</b></p>}
-          <p className="muted">{a.from <= now ? 'Możesz testować dziś, jesteś wypoczęty w tym kierunku' : `Najlepiej od ${fmtDate(a.from)}, po odpoczynku od tego kierunku`}</p>
-        </section>
-      ))}
-      {start.length > 0 && <button type="button" className="primary wide" onClick={() => beginTest(start.map((a) => a.exercise))}>Zacznij test ({start.length})</button>}
+      {current.length > 0 && <section className="card advice"><h2>Kiedy testować</h2>
+        {current.map((a) => (
+          <div key={a.exercise.id}><b>{a.exercise.name}</b><span>{a.from <= now ? 'dziś' : `od ${fmtDate(a.from)}`}{a.level === 'due' && ', zalecany'}</span>
+            <small>{a.last && <>Cel: {goal(a)}. </>}{a.reason}</small></div>
+        ))}
+        {start.length > 0 && <button type="button" className="primary wide" onClick={() => beginTest(start.map((a) => a.exercise))}>Zacznij test ({start.length})</button>}
+      </section>}
       {!current.length && !asking && !later.length && <p className="empty">Na razie nie ma czego testować. Trenuj dalej.</p>}
       {later.length > 0 && (
         <section className="card facts">

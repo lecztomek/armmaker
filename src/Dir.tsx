@@ -27,4 +27,9 @@ export function Thumb({ ex }: { ex?: Exercise }) {
   const photo = useStore().photos.find((p) => p.exerciseId === ex?.id);
   return photo ? <span className={`dirmark ${dirClass(ex?.direction)}`} aria-hidden="true"><img src={photo.data} alt="" /></span> : <DirIcon d={ex?.direction} />;
 }
+/** Only a real photo: in a list under the heading of its direction the icon would say nothing new. */
+export function Photo({ ex }: { ex: Exercise }) {
+  const photo = useStore().photos.find((p) => p.exerciseId === ex.id);
+  return photo ? <span className="dirmark" aria-hidden="true"><img src={photo.data} alt="" /></span> : null;
+}
 export const DirRow = ({ list }: { list: (string | undefined)[] }) => <span className="dirset">{[...new Set(list)].map((d) => <DirIcon key={d ?? ''} d={d} small />)}</span>;

@@ -3,7 +3,7 @@ import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
 import { addDays, fmtDate, newestFirst, plural } from './logic.ts';
 import { lastTraining, weekReview } from './review.ts';
-import { SetBar, SetLegend } from './SetBar.tsx';
+import { Did } from './Did.tsx';
 import { Head, useWide } from './ui.tsx';
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
@@ -32,8 +32,8 @@ export function WeekCards() {
               <div><span>Serie</span><b>{review.sets}{review.target ? ` z ${review.target}` : ''}</b></div>
               {review.sparrings > 0 && <div><span>Sparingi</span><b>{review.sparrings}</b></div>}
               {review.records.length > 0 && <div><span>Nowy maks<small>{review.records.join(', ')}</small></span></div>}
-              {review.up.length > 0 && <div className="up"><span>Urosło<small>{review.up.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>▲</b></div>}
-              {review.down.length > 0 && <div className="down"><span>Słabiej<small>{review.down.map((m) => <span key={m.name}>{m.name}: {m.text}</span>)}</small></span><b>▼</b></div>}
+              {review.up.length > 0 && <div className="up"><span>Urosło<small>{review.up.map((m) => <span key={m.name}>{m.name}<em>{m.text}</em></span>)}</small></span></div>}
+              {review.down.length > 0 && <div className="down"><span>Słabiej<small>{review.down.map((m) => <span key={m.name}>{m.name}<em>{m.text}</em></span>)}</small></span></div>}
               {review.pain.length > 0 && <div className="down"><span>Ból<small>{review.pain.join(', ')}</small></span></div>}
             </div>
           </details>
@@ -43,15 +43,17 @@ export function WeekCards() {
       {last && how && (
         <section className="card lastone">
           <Head title="Ostatni trening" note={fmtDate(last.date)} to={`trening/${last.id}`} />
-          <div className={`verdict ${{ up: 'good', flat: 'wait', down: 'stuck' }[how.grade]}`}><i aria-hidden="true">{TREND[how.grade]}</i><span><b>{how.word}</b><small>{[last.title, how.planned ? `${how.done} z ${how.planned} serii` : plural(how.done, 'seria', 'serie', 'serii'), how.minutes && `${how.minutes} min`].filter(Boolean).join(' · ')}</small></span></div>
-          <div className="lines">{how.rows.map((r) => {
-            const hits = r.sets.filter((x) => x === 'hit').length, all = hits === r.sets.length;
+          <p className="lead">{last.title}<small>{[how.planned ? `${how.done} z ${how.planned} serii` : plural(how.done, 'seria', 'serie', 'serii'), how.minutes && `${how.minutes} min`].filter(Boolean).join(' · ')}</small></p>
+          <p className="lastword"><i aria-hidden="true">{TREND[how.grade]}</i>{how.word}</p>
+          <table className="lasttable"><thead><tr><th>Ćwiczenie</th><th>Prawa</th><th>Lewa</th><th><span className="sr">Zmiana</span></th></tr></thead><tbody>{how.rows.map((r) => {
+            const i = last.items.find((x) => x.id === r.id), hits = r.sets.filter((x) => x === 'hit').length, one = !i || r.did === 'pominięte' || i.twoHanded || i.protocol.type === 'free';
             return (
-              <div key={r.id}><span>{r.name}{r.pain && ' (ból)'}<small>{r.did}{r.trend && r.trend !== 'flat' && ` · ${r.trend === 'up' ? 'lepiej' : 'słabiej'} niż ostatnio`}{!all && r.sets.length > 0 && ` · cel ${r.goal}`}</small></span>
-                {r.sets.length > 0 && <><b className={all ? 'hit' : 'short'} aria-hidden="true">{all ? '✓ ' : ''}{hits}/{r.sets.length}</b><SetBar marks={r.sets} /></>}</div>
+              <tr key={r.id}><td><b>{r.name}</b>{r.pain && <small>ból</small>}{r.sets.length > 0 && hits < r.sets.length && r.did !== 'pominięte' && <small>cel w {hits} z {r.sets.length} serii</small>}</td>
+                {one ? <td colSpan={2}>{!i || r.did === 'pominięte' || i.protocol.type === 'free' ? r.did : <Did i={i} h="B" />}</td> : <><td><Did i={i} h="P" /></td><td><Did i={i} h="L" /></td></>}
+                <td aria-label={r.trend === 'up' ? 'lepiej niż ostatnio' : r.trend === 'down' ? 'słabiej niż ostatnio' : 'bez zmian'}>{r.trend === 'up' ? '▲' : r.trend === 'down' ? '▼' : ''}</td></tr>
             );
-          })}</div>
-          {how.rows.some((r) => r.sets.length > 0) && <SetLegend />}
+          })}</tbody></table>
+          {how.rows.some((r) => r.trend && r.trend !== 'flat') && <small className="muted">▲ lepiej, ▼ słabiej niż poprzednio</small>}
         </section>
       )}
     </div>
