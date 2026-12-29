@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
   nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -406,10 +406,10 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
   onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: (hand: Hand) => void; onAll: () => void;
   /** Ids of the superset, and whether the next card belongs to it. */ turn: string[]; joined: boolean;
 }) {
-  const [more, setMore] = useState(false), card = useRef<HTMLElement>(null), first = useRef(true);
+  const [more, setMore] = useState(false), [noting, setNoting] = useState(false), card = useRef<HTMLElement>(null), first = useRef(true);
   // In a superset the cards change after every set, so the open one must come into view.
   useEffect(() => { if (open && !first.current && turn.length) card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); first.current = false; }, [open, turn.length]);
-  useEffect(() => { if (!open) setMore(false); }, [open]);
+  useEffect(() => { setNoting(false); if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
   const hands = handsOf(item.twoHanded), step = stepOf(progressionOf(item, ex), ex), p = item.protocol, test = p.type === 'test';
   const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date) : null;
@@ -431,6 +431,10 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
       </button>
     );
   };
+  const noted = open ? lastNote(s.workouts, w, item.exerciseId) : undefined;
+  const note = noting ? <textarea autoFocus aria-label="Notatka" placeholder="Jak było wykonane: chwyt, technika, odczucia" defaultValue={item.log} onChange={(e) => { const log = e.target.value; onChange((i) => ({ ...i, log })); }} onBlur={(e) => { if (!e.target.value.trim()) setNoting(false); }} />
+    : item.log ? <button type="button" className="mynote" onClick={() => setNoting(true)}><span>{item.log}</span><small>Popraw ✎</small></button> : null;
+  const addNote = !noting && !item.log && <button type="button" className="ghost" onClick={() => setNoting(true)}>+ Notatka</button>;
   return (
     <section ref={card} style={{ order }} className={`card item at${order} ${isRated(item) || item.skipped || test ? 'rated' : ''} ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
@@ -455,6 +459,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
           <ExercisePhotos exerciseId={item.exerciseId} name={item.name} />
           {item.note && <p className="note">{item.note}</p>}
           {ex?.description && <p className="note">{ex.description}</p>}
+          {noted && <p className="prev"><span>Notatka · {ago(noted.date, w.date)}</span>{noted.text}</p>}
           {!item.skipped && (test ? <Attempts item={item} step={step} onChange={onChange} /> : (
             <>
               {hasWeight(p, ex) && (
@@ -523,7 +528,9 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
               {isTimed(p) && !complete && !w.past && <div className="timers">{holdSides(item).map((x) => { const ready = item.sets.find((y) => !y.done)?.timed?.includes(x.hand); return <button type="button" key={x.hand} className={ready ? 'ghost' : 'primary'} onClick={() => onHold(x.hand)}>{x.missed ? '✗' : ready ? '✓' : '⏱'} {x.hand === 'B' ? 'Timer' : x.name} {fmt(x.secs)} s</button>; })}</div>}
             </>
           ))}
+          {note}
           <div className="actions">
+            {addNote}
             {!test && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, skipped: !i.skipped }))}>{item.skipped ? 'Jednak robię' : 'Pomiń'}</button>}
             <button type="button" className="ghost" onClick={() => setMore(!more)} aria-expanded={more}>Więcej</button>
           </div>
@@ -531,7 +538,6 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
             <>
               {max && <p className="muted maxref">Maks {perHand(max.tested)} kg z {fmtDate(max.date)}{max.est && `, dziś ok. ${perHand(max.kg)} kg`}</p>}
               {!test && progressionLabel(item, ex) && <p className="muted maxref">Progresja w planie: {progressionLabel(item, ex)}</p>}
-              <textarea aria-label="Notatka" placeholder="Notatka: technika, odczucia" defaultValue={item.log} onChange={(e) => { const log = e.target.value; onChange((i) => ({ ...i, log })); }} />
               <div className="actions">
                 {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}
                 {!test && !item.skipped && item.sets.length > 1 && !item.sets.at(-1)!.done && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: i.sets.slice(0, -1) }))}>− seria</button>}
@@ -541,7 +547,6 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
               </div>
             </>
           )}
-          {!more && item.log && <p className="note">{item.log}</p>}
         </div>
       )}
     </section>

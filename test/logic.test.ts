@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, firstWeight, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmText, warmupKg } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, firstWeight, lastNote, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmText, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Effort, Exercise, PlanItem, ProgressionKind, Protocol, Workout } from '../src/types.ts';
 
@@ -225,4 +225,13 @@ test('warm-up is kept for the history and counted nowhere', () => {
   assert.deepEqual(suggest([with_], cur, cur.items[0]), suggest([w], cur, cur.items[0]));
   assert.deepEqual(records([with_], exercises), records([w], exercises));
   assert.deepEqual(adherence([with_]), adherence([w]));
+});
+
+test('the newest note of an exercise is there for the next time', () => {
+  const all = [workout('a', '2026-01-01', 'Dom', 0, 20), workout('b', '2026-01-05', 'Krk', 0, 30), workout('c', '2026-01-08', 'Dom', 0, 30)], cur = workout('d', '2026-01-10', 'Dom', 0), id = cur.items[0].exerciseId;
+  assert.equal(lastNote(all, cur, id), undefined);
+  all[0].items[0].log = 'stara'; all[1].items[0].log = ' chwyt niżej '; all[2].items[0].log = ' ';
+  assert.deepEqual(lastNote(all, cur, id), { date: '2026-01-05', text: 'chwyt niżej' });
+  assert.equal(lastNote(all, all[1], id)!.text, 'stara', 'own and later notes do not count');
+  assert.equal(lastNote(all, cur, cur.items[1].exerciseId), undefined);
 });

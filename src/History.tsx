@@ -73,12 +73,13 @@ export function History({ at }: { at?: string }) {
           {full && items.map((i) => {
             const none = i.skipped || !i.sets.some((x) => x.done), warm = warmText(i), feel = effortText(i), next = nextTime(workouts, w, i, exercises, blocks);
             return (
-              <Fragment key={i.id}><tr className={`${none ? 'skipped' : ''} ${next.length ? 'hasnext' : ''}`}>
+              <Fragment key={i.id}><tr className={`${none ? 'skipped' : ''} ${next.length ? 'hasnext' : ''} ${i.log?.trim() ? 'hasnote' : ''}`}>
                 <td><span className="named"><span><b>{i.name}</b>{!wide && <small>{[i.protocol.type !== 'test' && protocolLabel(i.protocol), warm && `rozgrzewka ${warm}`, feel].filter(Boolean).join(' · ')}</small>}{since(i) && <small>poprzedni test {fmtDate(since(i)!)}</small>}{wide && warm && <small>rozgrzewka {warm}</small>}<SetBar marks={none && i.optional ? [] : setMarks(i)} /></span></span></td>
                 {cols && <td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>}
                 {none || i.twoHanded || i.protocol.type === 'free' ? <td colSpan={2}>{none ? 'pominięte' : i.protocol.type === 'free' ? summary(i) : cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}
                 {cols && <><td>{feel}</td><td className="c-rec">{next.length > 0 && <NextTime lines={next} />}</td></>}
               </tr>
+              {i.log?.trim() && <tr className="noted"><td colSpan={cols ? 6 : 3}><p><small>Notatka</small> {i.log.trim()}</p></td></tr>}
               {!wide && next.length > 0 && <tr className="nexttime"><td colSpan={cols ? 6 : 3}><NextTime lines={next} /></td></tr>}</Fragment>
             );
           })}
@@ -102,7 +103,7 @@ export function History({ at }: { at?: string }) {
       {!done.length && <p className="empty">Tu pojawią się zakończone treningi.</p>}
       {done.length > 0 && !list.length && <p className="empty">Nic nie pasuje.</p>}
       {wide && list.length > 0 && kind === 'test' && <section className="card"><table className="data rows"><thead><tr><th>Data</th><th>Ćwiczenie</th><th>Prawa</th><th>Lewa</th><th>Poprzedni test</th><th>Miejsce</th></tr></thead>
-        <tbody>{list.slice(0, shown).flatMap((w) => w.items.filter((i) => !only || i.exerciseId === only).map((i, n) => <tr key={i.id} className={`link ${n ? '' : 'day'}`} onClick={() => go(`trening/${w.id}/popraw`)}><td>{!n && <b>{fmtDate(w.date)}</b>}</td><td><button type="button" className="cell">{i.name}</button></td>{i.twoHanded ? <td colSpan={2}>{cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}<td className="muted">{since(i) ? fmtDate(since(i)!) : '–'}</td><td>{w.location}</td></tr>))}</tbody></table>
+        <tbody>{list.slice(0, shown).flatMap((w) => w.items.filter((i) => !only || i.exerciseId === only).map((i, n) => <tr key={i.id} className={`link ${n ? '' : 'day'}`} onClick={() => go(`trening/${w.id}/popraw`)}><td>{!n && <b>{fmtDate(w.date)}</b>}</td><td><button type="button" className="cell">{i.name}</button>{i.log?.trim() && <small className="rownote">{i.log.trim()}</small>}</td>{i.twoHanded ? <td colSpan={2}>{cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}<td className="muted">{since(i) ? fmtDate(since(i)!) : '–'}</td><td>{w.location}</td></tr>))}</tbody></table>
         {list.length > shown && <button type="button" className="ghost" onClick={() => setShown(shown + PAGE)}>Pokaż starsze ({list.length - shown})</button>}</section>}
       {wide && list.length > 0 && kind !== 'test' && only && <Compare id={only} list={list} shown={shown} cell={cell} onMore={() => setShown(shown + PAGE)} />}
       {wide && list.length > 0 && kind !== 'test' && !only && <div className="master">
@@ -135,7 +136,7 @@ function Compare({ id, list, shown, cell, onMore }: { id: string; list: Workout[
         <ProgressChart compact height={210} series={line} plan={[]} goals={{}} now={line.points.at(-1)!.date} forecasts={[]} /></section>}
       <section className="card"><table className="data rows compare"><thead><tr><th>Data</th><th>Trening</th><th>Serie</th><th>Prawa</th><th>Lewa</th><th>Jak poszło</th><th>Następnym razem</th></tr></thead>
         <tbody>{rows.slice(0, shown).map(({ w, i }) => { const next = nextTime(workouts, w, i, exercises, blocks); return (
-          <tr key={i.id} className="link" onClick={() => go(`trening/${w.id}`)}><td><button type="button" className="cell">{fmtDate(w.date)}</button></td><td>{w.title}</td><td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>
+          <tr key={i.id} className="link" onClick={() => go(`trening/${w.id}`)}><td><button type="button" className="cell">{fmtDate(w.date)}</button></td><td>{w.title}{i.log?.trim() && <small className="rownote">{i.log.trim()}</small>}</td><td>{i.protocol.type === 'test' ? 'test' : protocolLabel(i.protocol)}</td>
             {i.twoHanded || i.protocol.type === 'free' ? <td colSpan={2}>{i.protocol.type === 'free' ? summary(i) : cell(i, 'B')}</td> : <><td>{cell(i, 'P')}</td><td>{cell(i, 'L')}</td></>}<td>{effortText(i) || '–'}</td><td>{next.length > 0 && <NextTime lines={next} />}</td></tr>); })}</tbody></table>
         {rows.length > shown && <button type="button" className="ghost" onClick={onMore}>Pokaż starsze ({rows.length - shown})</button>}</section>
     </>

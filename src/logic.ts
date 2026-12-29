@@ -350,6 +350,14 @@ export function lastTrained(ws: Workout[], cur: Workout, match: (i: WorkoutItem)
   }
 }
 
+/** The newest note written about an exercise before this training, with its date. */
+export function lastNote(ws: Workout[], cur: Workout, exerciseId: string): { date: string; text: string } | undefined {
+  for (const w of ws.filter((x) => x.id !== cur.id && x.status === 'done' && newestFirst(cur, x) <= 0).sort(newestFirst)) {
+    const text = w.items.find((i) => i.exerciseId === exerciseId && i.log?.trim())?.log.trim();
+    if (text) return { date: w.date, text };
+  }
+}
+
 export interface Change { key: string; name: string; detail: string; sessions: number; hands: { hand: Hand; from: number; to: number; unit: string }[] }
 
 export function topValue(item: WorkoutItem, h: Hand): number | null {

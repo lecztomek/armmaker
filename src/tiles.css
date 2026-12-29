@@ -303,3 +303,5 @@ body { --pale: color-mix(in srgb, var(--t5) 60%, var(--t4)); } .dots i.on, .bent
 @media (min-width: 900px) and (max-width: 1359px) { .session-page.session-page > .sside { order: 20; } }
 @media (min-width: 900px) and (max-width: 1199px) { .tabs button, .tabs button.me { font-size: 12px !important; min-height: 54px; padding: 4px 0; } }
 @media (min-width: 1200px) { :root[data-menu='slim'] .tabs button:not(.slim) { font-size: 12px !important; min-height: 54px; padding: 4px 0; } }
+.mynote { display: grid; justify-items: start; gap: 2px; width: 100%; padding: 10px 12px; text-align: left; font-weight: 400; background: var(--field); border: 0; border-radius: 10px; } .mynote span, .noted p, .rownote { white-space: pre-line; overflow-wrap: anywhere; } .mynote small { font-size: 13px; color: var(--muted); }
+.noted p { margin: 0; font-size: 14px; } .noted small, .rownote { font-size: 13px; color: var(--muted); } .rownote { display: block; } .log tr.hasnote > td { border-bottom: 0; } .log tr.noted > td { padding-top: 0; border-top: 0; }
