@@ -8,7 +8,7 @@ import { grown, signed } from './Insight.tsx';
 import { LiftHead, LiftList } from './LiftList.tsx';
 import { addDays, fmt, fmtDate, plural, today } from './logic.ts';
 import { useStore } from './store.ts';
-import { More, go, useWide } from './ui.tsx';
+import { Chips, More, go, useWide } from './ui.tsx';
 
 const one = (n: number) => fmt(Math.round(n * 10) / 10);
 const tag = (h: string) => (h === 'B' ? '' : `${h} `);
@@ -37,12 +37,14 @@ export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) 
   const options = list.map((x) => <option key={x.key} value={x.key}>{x.name}{x.kind === 'work' && ` · ${x.detail}`}{focus(x.direction) && ' ★'}</option>);
 
   const kgs = (x: typeof series, first = false) => x.hands.flatMap((h) => { const v = x.points.filter((p) => p.kg[h]).at(first ? 0 : -1)?.kg[h]; return v ? [`${tag(h)}${fmt(v)}`] : []; }).join(' · ');
+  const variants = list.filter((x) => x.exerciseId === series.exerciseId);
   const body = (
       <section className={`card ${wide ? 'liftcard' : ''}`}>
         {wide ? <LiftHead name={series.name} note={`${series.detail} · ${plural(series.points.length, 'sesja', 'sesje', 'sesji')} od ${fmtDate(series.points[0].date)}`}>{focus(series.direction) && <span>★ plan to rozwija</span>}</LiftHead> : <><h2>{kind === 'max' ? 'Prognoza maksa' : 'Wykres i prognoza'}</h2>
         <select aria-label="Co pokazać" value={series.key} onChange={(e) => setKey(e.target.value)}>
           {options}
         </select></>}
+        {wide && variants.length > 1 && <Chips label="Które serie" options={variants.map((x) => [x.key, x.detail] as const)} value={series.key} onChange={setKey} />}
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={goals} now={now} marks={marks} height={wide ? 380 : 250} />
         {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
@@ -79,6 +81,13 @@ export function Trends({ pick, kind }: { pick?: string; kind: 'max' | 'work' }) 
       </section>
   );
   if (!wide) return <div className="column">{body}</div>;
-  const rows = list.map((x) => { const d = grown(x); return { key: x.key, name: x.name, now: `${x.detail} · ${kgs(x)} kg`, direction: x.direction, up: Math.abs(d) < 0.05 ? 0 : d, change: x.points.length < 2 ? 'pierwszy wynik' : Math.abs(d) < 0.05 ? 'bez zmian' : signed(d), hands: x.hands, points: x.points }; }).sort((a, b) => b.up - a.up);
-  return <div className="master"><LiftList label="Ćwiczenia" rows={rows} chosen={series.key} onPick={setKey} note="zmiana od pierwszego do ostatniego wyniku" /><div className="mdetail">{body}</div></div>;
+  // One line per exercise; its kinds of sets are picked over the chart.
+  const main = [...new Set(list.map((x) => x.exerciseId))].map((id) => list.filter((x) => x.exerciseId === id).sort((a, b) => b.points.length - a.points.length)[0]);
+  const text = (x: typeof series) => (x.points.length < 2 ? '–' : signed(grown(x))), tone = (x: typeof series) => (grown(x) > 0.05 ? 'up' : grown(x) < -0.05 ? 'down' : ''), chosen = list.find((x) => x.key === key), top = Math.max(1, ...list.map((x) => Math.abs(grown(x))));
+  return (
+    <div className="master"><LiftList label="Ćwiczenia" head="zmiana" rows={main.map((x) => ({ key: x.key, name: x.name, value: text(x), direction: x.direction, tone: tone(x) }))} chosen={chosen ? main.find((x) => x.exerciseId === chosen.exerciseId)!.key : ''} onPick={setKey} />
+      <div className="mdetail">{chosen ? body : <section className="card liftcard"><LiftHead name="Wszystkie ćwiczenia" note="od pierwszego do ostatniego wyniku" />
+        <table className="data rows allgrown"><thead><tr><th>Ćwiczenie</th><th className="r">Start</th><th className="r">Teraz</th><th colSpan={2}>Zmiana</th></tr></thead>
+          <tbody>{[...list].sort((a, b) => grown(b) - grown(a)).map((x) => <tr key={x.key} className="link" onClick={() => { setKey(x.key); scrollTo(0, 0); }}><td><button type="button" className="cell">{x.name}<small>{x.detail}</small></button></td><td className="r">{kgs(x, true)} kg</td><td className="r"><b>{kgs(x)} kg</b></td><td className={`r ${tone(x)}`}>{text(x)}</td><td className="barcell"><i className={tone(x)} style={{ width: `${(Math.abs(grown(x)) / top) * 100}%` }} /></td></tr>)}</tbody></table></section>}</div></div>
+  );
 }

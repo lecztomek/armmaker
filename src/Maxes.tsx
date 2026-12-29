@@ -13,7 +13,7 @@ import { TestsCard } from './TestsCard.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { remove, save, useStore } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { Chips, Field, go, Fold, Head, Header, NumInput, Part, Sheet, Sub, useWide } from './ui.tsx';
+import { Chips, Field, go, Fold, Header, NumInput, Part, Sheet, Sub, useWide } from './ui.tsx';
 
 type MaxGroup = ReturnType<typeof maxHistory>[number];
 interface About { ex?: Exercise; own?: Series; out?: ReturnType<typeof maxOutlook>; hands: Hand[]; grew: (h: Hand) => number; gap: ReactNode; test: ReactNode; built: ReactNode }
@@ -50,7 +50,7 @@ export function Maxes() {
     };
   };
   const change = (d: number) => d !== 0 && <small>{d > 0 ? '+' : '−'}{fmt(Math.abs(d))} kg</small>;
-  const [sel, setSel] = useState(''), shown = list.find((g) => keyOf(g) === sel) ?? list[0];
+  const [sel, setSel] = useState(''), shown = list.find((g) => keyOf(g) === sel);
   return (
     <main className="broad">
       <Header title="Postęp">{wide && <button type="button" className="ghost" onClick={() => beginTest([])}>Zacznij test</button>}<button type="button" className="primary" onClick={() => setPicking(true)}>+ Dopisz maks</button></Header>
@@ -78,18 +78,15 @@ export function Maxes() {
       {list.length > 0 && <section className="card"><h2>Jak rosły</h2><MaxesChart list={series.filter((x) => x.kind === 'max')} height={280} brief /></section>}
       {list.length > 0 && <Fold title="Prognoza maksa"><Trends kind="max" /></Fold>}</div>
       <aside className="column"><div className="secthead"><h2 className="section">Co testować</h2><button type="button" className="ghost small" onClick={() => beginTest([])}>Zacznij test</button></div><TestPlan /></aside></div>}
-      {wide && shown && <div className="master">
-        <LiftList label="Rekordy" chosen={keyOf(shown)} onPick={setSel} note="rekordy i zmiana od pierwszego testu" rows={list.map((g) => {
-          const { hands, grew, ex } = about(g), up = hands.reduce((n, h) => n + grew(h), 0), one = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
-          return { key: keyOf(g), name: g.name, now: `${hands.map((h) => `${hand(h)}${fmt(g.best[h])}`).join(' · ')} kg${g.location && list.some((o) => o !== g && o.name === g.name) ? ` · ${g.location}` : ''}`, direction: ex?.direction ?? 'Inne', up,
-            change: g.entries.length < 2 ? 'jeden test' : hands.every((h) => !grew(h)) ? 'bez zmian' : `${hands.map((h) => `${hand(h)}${one(grew(h))}`).join(' · ')} kg`, hands, points: [...g.entries].reverse().map((e) => ({ date: e.date, kg: e.kg })) }; })} />
+      {wide && list.length > 0 && <div className="master">
+        <LiftList label="Rekordy" head={list.some((g) => g.best.P) ? 'P / L, kg' : 'kg'} chosen={shown ? keyOf(shown) : ''} onPick={setSel} rows={list.map((g) => ({ key: keyOf(g), name: g.location && list.some((o) => o !== g && o.name === g.name) ? `${g.name}, ${g.location}` : g.name, value: handsOf('B' in g.best).map((h) => fmt(g.best[h]) || '–').join(' / '), direction: s.exercises.find((e) => e.id === g.exerciseId)?.direction ?? '' }))} />
         <div className="mdetail">
-          <MaxDetail key={keyOf(shown)} g={shown} a={about(shown)} plan={plan} now={now} entries={(n) => shown.entries.slice(...(n ? [0, 5] : [5])).map((e) => <Entry key={e.item.id} g={shown} e={e} />)} onAdd={(ex) => setForm({ ex })} />
-          <h2 className="section">Co i kiedy testować</h2><div className="halfs testplan"><TestPlan /></div>
-          {list.length > 1 && <section className="card"><Head title="Wszystkie maksy razem" /><MaxesChart list={series.filter((x) => x.kind === 'max')} height={260} brief /></section>}
+          {shown ? <MaxDetail key={keyOf(shown)} g={shown} a={about(shown)} plan={plan} now={now} entries={(n) => shown.entries.slice(...(n ? [0, 5] : [5])).map((e) => <Entry key={e.item.id} g={shown} e={e} />)} onAdd={(ex) => setForm({ ex })} />
+            : <><section className="card liftcard"><LiftHead name="Wszystkie maksy" note="kliknij ćwiczenie na liście, żeby zobaczyć tylko jego wyniki i prognozę" /><MaxesChart list={series.filter((x) => x.kind === 'max')} height={300} brief /></section>
+              <h2 className="section">Co i kiedy testować</h2><div className="halfs testplan"><TestPlan /></div></>}
         </div>
       </div>}
-      {wide && !shown && <TestPlan />}
+      {wide && !list.length && <TestPlan />}
       {picking && <ExercisePicker tests onClose={() => setPicking(false)} onPick={(ex) => { setPicking(false); setForm({ ex }); }} />}
       {form && <MaxForm {...form} onClose={() => setForm(null)} />}
     </main>
@@ -106,8 +103,8 @@ function MaxDetail({ g, a: { ex, own, out, hands, grew, gap, test, built }, plan
         <div key={h}><small>{{ P: 'Prawa', L: 'Lewa', B: 'Oburącz' }[h]}, rekord</small><b>{fmt(g.best[h])}<em> kg</em></b><small>{[d !== 0 && `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} kg od startu`, e && `dziś ok. ${round(e.y)} kg`].filter(Boolean).join(' · ')}</small></div>); })}{gap}</div>
       {own && ex && <MaxChart ex={ex} m={own} f={f} plan={plan} now={now} height={270} />}
       {f.length > 0 && <div className="ahead3">{[4, 8, 12].map((n) => { const d = addDays(now, n * 7); return <div key={n}><span>Za {n} {n === 4 ? 'tygodnie' : 'tygodni'}<small>{fmtDate(d)}</small></span><b>{f.flatMap((x) => { const v = at(x, d); return v ? [`${hand(x.hand)}${round(v.mid)}`] : []; }).join(' · ')} kg</b></div>; })}</div>}
-      <div className="halfs"><div className="column">{built}{est.length > 0 && <EstimateWhy e={est[0]} />}</div>
-        <div className="column"><h3>Wyniki testów</h3><div className="maxlist">{entries(true)}{g.entries.length > 5 && <details><summary>Starsze ({g.entries.length - 5})</summary>{entries(false)}</details>}</div>{test}</div></div>
+      <h3>Wyniki testów</h3><div className="maxlist">{entries(true)}{g.entries.length > 5 && <details><summary>Starsze ({g.entries.length - 5})</summary>{entries(false)}</details>}</div>
+      {(built || test || est.length > 0) && <details className="whyall"><summary>Skąd ta prognoza</summary><div className="column">{built}{test}{est.length > 0 && <EstimateWhy e={est[0]} />}</div></details>}
     </section>
   );
 }

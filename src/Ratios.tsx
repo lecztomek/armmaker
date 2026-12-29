@@ -8,7 +8,7 @@ import { ratioFixes, weakLinks, withFixes, type Fix } from './weak.ts';
 import { CLOSE, isClose, ratioViews, type HandRatio } from './ratios.ts';
 import { getState, save } from './store.ts';
 import { beginTest, ExercisePicker } from './Training.tsx';
-import { go, NumInput, Sheet, Header, Sub, useWide } from './ui.tsx';
+import { go, Head, NumInput, Sheet, Header, Sub, useWide } from './ui.tsx';
 
 const HAND = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' }, whole = (n: number) => `${Math.round(n)}%`;
 const about = (h: HandRatio) => (h.estimated ? 'ok. ' : '');
@@ -91,28 +91,46 @@ export function RatiosScreen() {
   const wide = useWide(), { ratios } = useRatios();
   return <main className="broad"><Header title="Postęp" /><Sub of="postep" at="proporcje" />{wide && ratios ? <RatiosDesk /> : <RatiosCard />}</main>;
 }
-/** On a computer: the weakest link first, the comparison, and what to do about it. */
-function RatiosDesk() {
-  const { ratios, s, series } = useRatios(), { weak, from, make } = useWeak(), [editing, setEditing] = useState(false);
+/** Today's kilograms next to the kilograms aimed at, as columns: what is missing is seen at once. */
+function RatioColumns() {
+  const { ratios, series } = useRatios();
   if (!ratios) return null;
-  const bare = [...(ratios.hasMax ? [] : [ratios.base]), ...ratios.list.filter((v) => !v.hands.length && ratios.hasMax).map((v) => v.exercise)], known = ratios.list.some((v) => v.target != null && v.hands.length);
+  const every = ratios.list.flatMap((v) => v.hands), last = lastOf(maxSeries(series, ratios.base));
+  const own = handsOf(ratios.base.twoHanded).flatMap((hand) => { const kg = every.find((h) => h.hand === hand)?.baseKg ?? last[hand]; return kg ? [{ hand, kg, goal: null as number | null, about: every.some((h) => h.hand === hand && h.estimated) }] : []; });
+  const groups = [{ ex: ratios.base, base: true, hands: own }, ...ratios.list.map((v) => ({ ex: v.exercise, base: false, hands: v.hands.map((h) => ({ hand: h.hand, kg: h.kg, goal: v.target == null ? null : Math.round(h.baseKg * v.target / 10) / 10, about: h.estimated })) }))];
+  const top = Math.max(1, ...groups.flatMap((g) => g.hands.flatMap((h) => [h.kg, h.goal ?? 0])));
   return (
-    <div className="ratiodesk">
-      <section className="card"><div className="head"><h2>Siła względem: {ratios.base.name}</h2><button type="button" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button></div>
-        <p className="muted">{ratios.hasMax && `100% to maks ${perHand(lastOf(maxSeries(series, ratios.base)))} kg. `}Kreska na pasku to cel.</p>
-        {ratios.list.map((v) => <div key={v.exercise.id} className="ratios"><span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><span>{isClose(v) && '✓ '}{v.target != null ? `cel ${whole(v.target)}` : 'bez celu'}</span></span>
-          {v.hands.length ? v.hands.map((h) => <HandRow key={h.hand} h={h} target={v.target} />) : <small className="muted">Potrzebny maks w obu ćwiczeniach.</small>}</div>)}
-        {ratios.list.some((v) => v.hands.some((h) => h.estimated)) && <small className="muted">„~” to szacunek z treningów. Dokładną proporcję pokaże test maksów.</small>}
-      </section>
-      <div className="column">
-        {weak[0] ? <section className="card weakest"><small>Najsłabsze ogniwo</small><b className="bignum">{weak[0].exercise.name}</b><p>{about1(weak[0])}</p></section> : known && <section className="card"><p className="okline">✓ Nic nie odstaje od Twoich proporcji.</p></section>}
-        {weak.length > 1 && <section className="card weak"><h2>Kolejność do poprawy</h2><ol>{weak.map((w) => <li key={w.exercise.id}><b>{w.exercise.name}</b><small>{about1(w)}</small></li>)}</ol></section>}
-        {(bare.length > 0 || (weak.length > 0 && from?.days.some((d) => !d.rest))) && <section className="card"><h2>Co zrobić</h2>
-          {weak.length > 0 && from?.days.some((d) => !d.rest) && <><p>Kopia planu „{from.name}” z większym naciskiem na słabe ogniwa. Obecny plan zostanie bez zmian.</p><button type="button" className="primary" onClick={make}>Ułóż plan pod proporcje</button></>}
-          {bare.length > 0 && <button type="button" className="ghost" onClick={() => beginTest(bare)}>Test: {bare.map((e) => e.name).join(', ')}</button>}</section>}
+    <div className="columns">{groups.map((g) => (
+      <div key={g.ex.id} className={g.base ? 'basis' : ''}>
+        <div className="pairs">{g.hands.length ? g.hands.map((h) => { const left = h.goal == null ? 0 : Math.round((h.goal - h.kg) * 10) / 10; return (
+          <div key={h.hand} role="img" aria-label={`${g.ex.name}, ${HAND[h.hand]}: teraz ${fmt(h.kg)} kg${h.goal != null ? `, cel ${fmt(h.goal)} kg` : ''}`}>
+            <div className="cols"><span style={{ height: `${(h.kg / top) * 100}%` }} className={`now ${h.hand}`}><b>{fmt(h.kg)}</b></span>{h.goal != null && <span style={{ height: `${(h.goal / top) * 100}%` }} className="goal"><b>{fmt(h.goal)}</b></span>}</div>
+            <small>{HAND[h.hand]}</small><em className={left > 0 ? 'short' : 'done'}>{h.goal == null ? '' : left > 0 ? `brakuje ${fmt(left)} kg` : '✓ jest'}</em></div>); }) : <button type="button" className="ghost" onClick={() => beginTest([g.ex])}>Zrób test</button>}</div>
+        <b>{g.ex.name}</b>{g.base && <small>do tego porównuję</small>}
+      </div>))}</div>
+  );
+}
+/** On a computer: the columns over the whole width; what they are counted from and what to do stay below. */
+function RatiosDesk() {
+  const { ratios, s } = useRatios(), { weak, from, make } = useWeak(), [editing, setEditing] = useState(false);
+  if (!ratios) return null;
+  const able = from?.days.some((d) => !d.rest), rough = ratios.list.some((v) => v.hands.some((h) => h.estimated));
+  return (
+    <>
+      <section className="card"><Head title="Ile masz, a ile powinno być" />
+        <p className="legend"><span><i className="now" />teraz, kg</span><span><i className="goal" />cel, kg</span>{rough && <span>teraz = szacunek z treningów od ostatniego testu</span>}</p>
+        <RatioColumns /></section>
+      <div className="halfs even">
+        <section className="card"><div className="head"><h2>Skąd te cele</h2><button type="button" aria-label="Zmień proporcje" onClick={() => setEditing(true)}>Zmień</button></div>
+          <table className="data rows"><thead><tr><th>Procent maksa: {ratios.base.name}</th><th className="r">Teraz</th><th className="r">Cel</th></tr></thead>
+            <tbody>{ratios.list.map((v) => <tr key={v.exercise.id}><td>{v.exercise.name}</td><td className="r">{v.hands.map((h) => `${h.hand === 'B' ? '' : `${h.hand} `}${whole(h.pct)}`).join(' · ') || '–'}</td><td className="r"><b>{v.target != null ? whole(v.target) : '–'}</b></td></tr>)}</tbody></table></section>
+        <section className="card"><h2>Jak to wyrównać</h2>
+          {weak.length ? <><p>Najbardziej odstaje <b>{weak[0].exercise.name}</b>{weak.length > 1 && `, potem ${weak.slice(1).map((w) => w.exercise.name).join(', ')}`}.</p>
+            {able && <><p className="muted">Zrobię kopię planu „{from!.name}” z większym naciskiem na te ćwiczenia. Obecny plan zostanie bez zmian.</p><button type="button" className="primary" onClick={make}>Ułóż plan pod proporcje</button></>}</>
+            : <p className="okline">✓ Nic nie odstaje od Twoich proporcji.</p>}</section>
       </div>
       {editing && <RatioForm start={s.settings.ratios} onClose={() => setEditing(false)} />}
-    </div>
+    </>
   );
 }
 /** What holds the rest back, in one glance. */
