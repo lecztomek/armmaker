@@ -57,14 +57,14 @@ main > .chips button:not([aria-pressed='true']), .histbar > .chips button:not([a
 body:not(.at-today) .card > :is(h2, .head, .blockline):first-child { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 32px; } .card > h2:first-child small { margin-left: auto; }
 
 /* A hand has its colour everywhere: right coral, left blue. */
-.hands > [class^='hand-'], .records > [class^='hand-'], .goalrings > [class^='hand-'] { background: var(--card); border-radius: 12px; padding: 14px; }
+.hands > [class^='hand-'], .records > [class^='hand-'] { background: var(--card); border-radius: 12px; padding: 14px; }
 .hands h4 { font-size: 16px; } .hands .ofmax { color: var(--muted); font-size: 13px; }
 .hands .stepper { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: none; border: 0; border-radius: 0; } .hands .stepper .num { grid-area: 1 / 1 / 2 / 3; font-size: 46px; font-weight: 750; font-stretch: 85%; letter-spacing: -.02em; min-height: 60px; } .hands .stepper button { width: auto; min-height: 48px; border-radius: 16px; background: var(--field); font-size: 26px; }
 .hands .marks { grid-template-columns: 1fr 44px; } .marks button { border-radius: 16px; } .marks .fail[aria-pressed='true'] { background: #c5352b; color: #fff; }
 .set > [class^='hand-'] .stepper { background: var(--field); border: 0; } .set > [class^='hand-'] small { color: var(--set-note); } .set { --set-note: var(--muted); } .set .stepper.missing { outline-color: var(--text); }
 .tick { border: 0; } .tick[aria-pressed='true'] { background: var(--ok-fill); }
-.goalrings > div { justify-items: stretch !important; text-align: left !important; gap: 4px !important; } .goalrings > div > b { font-size: 22px !important; font-stretch: 88%; }
-.chart .line.B { stroke: var(--hand-b); } .chart .dot.B, .chart .range.B { fill: var(--hand-b); } .key.B, .goalbar .track i.B { background: var(--hand-b); } .ratio .track i { background: var(--hand-p); } .ratio .track i.L { background: var(--hand-l); } .ratio .track i.B { background: var(--hand-b); }
+ 
+.chart .line.B { stroke: var(--hand-b); } .chart .dot.B, .chart .range.B { fill: var(--hand-b); } .key.B, .goalbar .track i.B { background: var(--hand-b); }   
 
 /* Workout */
 .item .item-head { padding: 16px; } .item-body { padding: 0 16px 16px; } .complete:not(:has(.item-body)) { background: var(--card); } .complete .state { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-fill); color: var(--on-ok); }
@@ -92,8 +92,8 @@ main.with-rest { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 .briefbars > div:not(.chosen) .track i { background: var(--muted); opacity: .4; }
 .card.item { padding: 0; } .chart .timebar { fill: var(--strength); }
-@media (max-width: 899px) { .goalrings > div > b { font-size: 18px !important; } .hands > [class^='hand-'] { padding: 12px; } }
-.goalrings .blockline { flex-wrap: wrap; gap: 0 8px; } .goalrings > div { min-width: 0; }
+@media (max-width: 899px) {  .hands > [class^='hand-'] { padding: 12px; } }
+ 
 
 /* The running session: steps on top, the current exercise first. */
 .session-page > * { order: 9; } .session-page > .top, .session-page > .steps, .session-page > .card:not(.item) { order: 0; } .session-page > .section { font-size: 18px; padding: 0 6px; }
@@ -109,22 +109,22 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 @media (max-width: 899px) { .log .session td { border-top: 2px solid var(--bg); } .log tbody:first-of-type .session td { border-top: 0; } .openrow .ghost { min-height: 48px; } .history { min-height: 60px; } }
 @media (min-width: 900px) { .scoreline { grid-template-columns: auto auto minmax(0, 1fr); gap: 24px; } .scoreline p { grid-column: auto; font-size: 15px; } .session-page { max-width: 640px; } }
 /* Less at once */
-.morebox > summary { font-weight: 600; } .morebox > .column { padding-top: 6px; } .quiet .ratio > small, .quiet .weak li small, .quiet .weak .muted { display: none; }
-.aimtile { gap: 18px; } .aimrow, .goalrings > div { display: grid; gap: 10px; } .aimrow .blockline { width: 100%; } .aimhand { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 15px; } .aimhand b { min-width: 88px; text-align: right; font-variant-numeric: tabular-nums; } .aimhand .track { height: 16px; border-radius: 8px; background: var(--field); overflow: hidden; } .aimhand i { display: block; height: 100%; border-radius: 8px; background: var(--hand-b); } .aimhand i.P { background: var(--hand-p); } .aimhand i.L { background: var(--hand-l); }
-.goalrings .track { width: 100%; height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; } .goalrings .track i { display: block; height: 100%; border-radius: 5px; background: var(--text); }
+.morebox > summary { font-weight: 600; } .morebox > .column { padding-top: 6px; } 
+        
+ 
 @media (max-width: 899px) { .today .lead { font-size: 36px; } }
 .hands h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .hands h4:has(.ofmax) > span { display: none; } .hands .ofmax { float: none; white-space: nowrap; font-weight: 600; }
 .hands > [class^='hand-'] { grid-template-columns: minmax(0, 1fr); align-content: start; } @media (max-width: 359px) { .hands h4 { flex-wrap: wrap; } .sethead small { font-size: 12px !important; } .hands .tip { font-size: 15px; } }
 .tabs [aria-current] svg { background: var(--t4); color: var(--t7); border-radius: 10px; padding: 3px 14px; width: 52px; height: 30px; }
 body:not(.at-today) .card > .head:first-child h2, body:not(.at-today) .card > .blockline:first-child b, body:not(.at-today) .card > h2:first-child { font-size: 18px; line-height: 1.2; font-weight: 750; font-stretch: 88%; letter-spacing: -.01em; }
 @media (max-width: 359px) { .top h1:not(.edit) { overflow-wrap: normal; font-size: 24px; } .top .primary, .top .ghost { padding: 10px 11px; font-size: 14px; } }
-.aimhand i.P, .ratio .track i { background: var(--bar-p); } .aimhand i.L, .ratio .track i.L { background: var(--bar-l); } .aimhand i.B, .aimhand i:not(.P):not(.L), .ratio .track i.B { background: var(--bar-p); }
+  
 .setbar i.hit, .legend i.hit { background: var(--hit); } .setbar i.short, .legend i.short { background: var(--short); }
 .card > .blockline:first-child .dirmark { color: var(--t6); }
 /* Overlap of muscles is a status: red and amber are the news, a fresh muscle stays quiet. */
 .musclemap td > .heavy, .musclemap td > i.heavy, .kinds td > .heavy, .pill.heavy, .track i.heavy, .fresh-legend .heavy { background: #c5352b; color: #fff; } .musclemap td > .light, .musclemap td > i.light, .kinds td > .light, .pill.light, .track i.light, .fresh-legend .light { background: #f3bf45; color: #332300; } .musclemap td > .fresh, .musclemap td > i.fresh, .kinds td > .fresh, .pill.fresh, .track i.fresh, .fresh-legend .fresh { background: var(--field); color: var(--text); }
 .musclemap td > span.mass, .kinds td > span.mass, .kind.mass, .fresh-legend .mass, .plan .style i.mass, .effect .track i.mass { color: var(--t7); }
-body { --pale: color-mix(in srgb, var(--t5) 60%, var(--t4)); } .dots i.on, .bento .track i, .goalrings .track i { background: var(--accent); }
+body { --pale: color-mix(in srgb, var(--t5) 60%, var(--t4)); } .dots i.on, .bento .track i { background: var(--accent); }
 /* A plan on the list: the rating first, then three numbers */
 .planfacts { display: grid; gap: 16px; padding-top: 6px; } .planfacts p { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .planfacts p > b:last-child { text-align: right; } .planfacts small { font-size: 14px; }
 .planfacts .planscore { justify-content: flex-start; align-items: center; gap: 14px; font-size: 18px; font-weight: 650; line-height: 1.2; } .planscore .bignum { font-size: 52px; }
@@ -201,14 +201,14 @@ body { --pale: color-mix(in srgb, var(--t5) 60%, var(--t4)); } .dots i.on, .bent
 }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-stretch: 88%; } .brand b { font-weight: 750; } .brand img { border-radius: 10px; }
 
-@media (max-width: 899px) { .dash .aimtile { order: 1; } .dash .duo { order: 0; } .extra { display: none; } }
+@media (max-width: 899px) {  .dash .duo { order: 0; } .extra { display: none; } }
 .chips button, .aimpick button, .tag, .pick, .legend-toggle { border-radius: 10px; } .chips button[aria-pressed='true'], .aimpick button[aria-pressed='true'], .dirgrid button[aria-pressed='true'] { background: var(--t4); border-color: transparent; color: var(--t7); }
-.kgline { color: var(--muted); } .tiletitle { font-size: 20px; font-stretch: 88%; font-weight: 750; letter-spacing: -.02em; } .aimrow b { font-weight: 600; }
+.kgline { color: var(--muted); } .tiletitle { font-size: 20px; font-stretch: 88%; font-weight: 750; letter-spacing: -.02em; } 
 /* The badge in the title says which plan runs; the radio stays for a screen reader. */
 .block.active .pick { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); } .block.active .actions { justify-content: flex-end; }
 .next em small { margin-left: 8px; }
 @media (min-width: 900px) { .planside .scoreline { border-radius: 16px; } .lift p { display: flex; flex-wrap: wrap; gap: 0 20px; } .log .next em small { display: block; margin: 0; } }
-.aimrow .blockline small { white-space: nowrap; } .next em small { display: block; margin: 0; }
+ .next em small { display: block; margin: 0; }
 @media (min-width: 900px) { .startbar .ghost { white-space: nowrap; padding: 0 12px; } .startbar .big { flex: 1.4 1 0 !important; } .planside button.card.scoreline { border-radius: 16px; background: var(--card); } }
 .lastword.up i { background: var(--ok-bg); color: var(--ok); } .lastword.down i { background: var(--bad-bg); color: var(--bad); } .lasttable td.down:last-child { color: var(--bad); }
 @media (min-width: 900px) { .planside { display: grid; gap: 24px; } .startbar { flex-wrap: wrap; } .startbar .big { white-space: nowrap; } .log .c-name { width: 26%; } .log .c-feel { width: 13%; } }

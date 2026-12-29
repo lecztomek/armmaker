@@ -1,5 +1,4 @@
 import { BodyTile } from './Body.tsx';
-import { WeakTile } from './Ratios.tsx';
 import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import { total, volume } from './analysis.ts';
@@ -45,18 +44,14 @@ export function Dashboard() {
         )}
       </section>
   );
-  const aims = goals.length > 0 && (wide ? <section className="card"><Head title="Cele" to="cele" /><ColumnsKey rough={goals.slice(0, 4).some((g) => g.hands.some((h) => h.today != null))} /><Columns small groups={goals.slice(0, 4).map((g) => ({ key: g.exercise.id, name: g.exercise.name, note: g.by ? `do ${fmtDate(g.by)}` : '', hands: goalColumns(g) }))} /></section>
-    : <button type="button" className="card aimtile" onClick={() => go('cele')}><b className="tiletitle">Cele</b>{goals.slice(0, 2).map((g) => (
-        <span key={g.exercise.id} className="aimrow"><span className="blockline"><b>{g.exercise.name}</b><small>{g.by ? `do ${fmtDate(g.by)}` : ''}</small></span>
-          {g.hands.map((h) => <span key={h.hand} className="aimhand"><span>{h.hand === 'B' ? 'Oburącz' : h.hand === 'P' ? 'Prawa' : 'Lewa'}</span><span className="track"><i className={h.hand} style={{ width: `${Math.min(100, Math.max(4, (h.today != null ? h.todayPart : h.part) * 100))}%` }} /></span><b>{h.today != null && 'ok. '}{h.last == null ? '–' : fmt(h.today ?? h.last)} / {fmt(h.goal)}</b></span>)}</span>
-      ))}</button>);
+  const aims = goals.length > 0 && <section className="card aims"><Head title="Cele" to="cele" /><ColumnsKey rough={goals.slice(0, 4).some((g) => g.hands.some((h) => h.today != null))} /><Columns small groups={goals.slice(0, 4).map((g) => ({ key: g.exercise.id, name: g.exercise.name, note: g.by ? `do ${fmtDate(g.by)}` : '', hands: goalColumns(g) }))} /></section>;
   const weekTile = <button type="button" className="card bento" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
           <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
           {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
           <small>{week?.target ? `${sets} z ${Math.round(week.target)} serii` : plural(sets, 'seria', 'serie', 'serii')}</small></button>;
-  const planTile = block && <button type="button" className="card bento planbox" onClick={() => go(`raport/${block.id}`)}><small>{wide ? 'Efekty planu' : block.name}</small>
+  const planTile = block && <button type="button" className="card bento planbox" onClick={() => go(`raport/${block.id}`)}><small>Efekty planu</small>
           <b className={gain == null && !span ? 'midnum' : 'bignum'}>{gain != null ? `${gain >= 0 ? '+' : '−'}${fmt(Math.abs(Math.round(gain * 10) / 10))}%` : span ? <>{Math.min(span.week, span.weeks)}<em> z {span.weeks} tyg.</em></> : 'Przed startem'}</b>
-          {wide && gain != null && <small>siła w tym, co plan rozwija, od jego początku</small>}
+          {gain != null && <small>siła w tym, co plan rozwija, od jego początku</small>}
           {span && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, ((span.week - 0.5) / span.weeks) * 100)}%` }} /></span>}
           <small>{[st.verdict !== 'wait' && VERDICT[st.verdict][1], gain != null && span ? `${span.week}. tydzień z ${span.weeks}` : begun ? `od ${fmtDate(begun)}` : ''].filter(Boolean).join(', ')}</small>{st.verdict !== 'wait' && wide && <small>{counts(st)}</small>}</button>;
   const maxesCard = maxes.length > 0 && (
@@ -80,8 +75,8 @@ export function Dashboard() {
         <div className="dashtop">{todayCard}<div className="dashtiles">{weekTile}{planTile}<BodyTile /></div></div>
         {block && <PlanEnd block={block} only />}
         {(aims || maxesCard) && <div className={aims && maxesCard ? 'halfs even' : ''}>{aims}{maxesCard}</div>}
-      </> : <><div className="half">{todayCard}{aims}</div>
-      <div className="half"><div className="duo">{weekTile}{planTile}</div>{block && <PlanEnd block={block} only />}<div className="duo"><WeakTile /><BodyTile /></div></div></>}
+      </> : <><div className="half">{todayCard}{aims}{maxesCard}</div>
+      <div className="half"><div className="duo">{weekTile}{planTile}</div>{block && <PlanEnd block={block} only />}<BodyTile /></div></>}
 
       {past && <PastSheet onClose={() => setPast(false)} />}
     </main>

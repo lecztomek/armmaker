@@ -16,7 +16,7 @@ export function Columns({ groups, small }: { groups: ColumnGroup[]; small?: bool
         <div className="pairs">{g.empty ?? g.hands.map((h) => { const left = h.goal == null || h.kg == null ? 0 : Math.round((h.goal - h.kg) * 10) / 10; return (
           <div key={h.hand} role="img" aria-label={`${g.name ? `${g.name}, ` : ''}${HAND[h.hand]}: ${h.kg == null ? 'brak maksa' : `teraz ${fmt(h.kg)} kg`}${h.goal != null ? `, cel ${fmt(h.goal)} kg` : ''}`}>
             <div className="cols">{h.kg != null && <span style={{ height: `${(h.kg / top) * 100}%` }} className={`now ${h.hand}`}><b>{fmt(h.kg)}</b></span>}{h.goal != null && <span style={{ height: `${(h.goal / top) * 100}%` }} className="goal"><b>{fmt(h.goal)}</b></span>}</div>
-            <small>{HAND[h.hand]}</small><em className={left > 0 ? 'short' : 'done'}>{h.say ?? (h.goal == null ? '' : h.kg == null ? 'brak maksa' : left > 0 ? `brakuje ${fmt(left)} kg` : '✓ jest')}</em></div>); })}</div>
+            <small>{HAND[h.hand]}</small><em className={left > 0 ? 'short' : 'done'}>{h.say ?? (h.goal == null ? '' : h.kg == null ? 'brak maksa' : left > 0 ? `brakuje ${fmt(left)}\u00a0kg` : '✓ jest')}</em></div>); })}</div>
         {g.name && <b>{g.name}</b>}{g.note && <small>{g.note}</small>}
       </div>))}</div>
   );
