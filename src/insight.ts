@@ -160,7 +160,7 @@ export function measures(b: Block, exercises: Exercise[], from: string, to: stri
     return [{ ...none, hands, pct: end > first && (after.length || guessed) ? mean(hands.map((h) => (h.is / h.was - 1) * 100)) : null, tested: after.length > 0 }];
   });
 }
-export interface PlanResult { /** The lifts the plan is measured by; when they are set, they alone decide about `gain`. */ measures: Measure[];  block: Block; phase: Phase; weeks: number; split: Split; real: Reality; grade: Grade; text: string; /** Too short to be sure, only a first look. */ early: boolean; /** 0 none, 1 low, 2 medium, 3 high; grows with trainings and time. */ sure: 0 | 1 | 2 | 3;
+export interface PlanResult { /** The lifts the plan is measured by; when they are set, they alone decide about `gain`. */ measures: Measure[];  block: Block; phase: Phase; weeks: number; split: Split; real: Reality; grade: Grade; text: string; /** Too short to be sure, only a first look. */ early: boolean; /** 0 none, 1 low, 2 medium, 3 high; grows with trainings and time. */ sure: 0 | 1 | 2 | 3; /** The part of the plan that was done, 0–1. */ kept: number; /** Latest results of what the plan develops against the best earlier in it; above 0 it still grows. */ fresh: number | null;
   /** Average change of strength in the directions the plan develops, over the plan. */ gain: number | null; gains: { direction: string; pct: number; focus: boolean }[] }
 /** Days before a rating counts as more than a first look. */
 const EARLY = 21;
@@ -192,7 +192,12 @@ export function planResults(ws: Workout[], blocks: Block[], exercises: Exercise[
         : (gain / Math.min(weeks, 12)) * 8 >= 2.5 ? ['good', kept < 0.7 ? 'Działa, choć zrobiona jest tylko część planu.' : 'Plan działa: rośnie to, co miało rosnąć.']
           : gain >= 1 ? ['mixed', kept < 0.7 ? 'Rośnie powoli. Więcej wykonanych treningów powinno pomóc.' : 'Rośnie powoli mimo trzymania się planu.']
             : ['stuck', kept < 0.7 ? 'Stoi, ale zrobiona jest tylko część planu. Trudno winić sam plan.' : 'Stoi mimo trzymania się planu. W następnym zmień zakres powtórzeń albo dobór ćwiczeń.'];
-    return [{ early: early && gain != null, sure: gain == null ? 0 : !early ? 3 : sessions >= 4 ? 2 : 1, measures: own, block, phase, weeks, split: real.split.done, real, grade, text, gain, gains }];
+    const recent = all.flatMap((l) => {
+      if (!(block.tests?.includes(l.key.split('|')[0]) || ['progress', 'size'].includes(phase.focus(l.direction)))) return [];
+      const v = l.points.filter((p) => p.date >= phase.from && p.date <= real.to).map((p) => p.score), k = Math.min(3, Math.floor(v.length / 2));
+      return v.length >= 4 ? [Math.max(...v.slice(-k)) / Math.max(...v.slice(0, -k)) - 1] : [];
+    }), fresh = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null;
+    return [{ kept, fresh, early: early && gain != null, sure: gain == null ? 0 : !early ? 3 : sessions >= 4 ? 2 : 1, measures: own, block, phase, weeks, split: real.split.done, real, grade, text, gain, gains }];
   }).sort((a, b) => b.phase.from.localeCompare(a.phase.from));
 }
 

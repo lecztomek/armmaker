@@ -79,10 +79,12 @@ export function nextTrainingDay(days: Day[], from: number): number {
 
 export const newestFirst = (a: Workout, b: Workout) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt;
 /** How long a plan has been running, e.g. „3. tydzień · 9 treningów”. */
+/** Planned length of a plan in weeks. */
+export const weeksOf = (b: Block) => b.weeks ?? 8;
 export function runText(ws: Workout[], b: Block, now: string): string {
   const list = blockWorkouts(ws, b), from = list.at(-1)?.date ?? b.startedAt, to = b.status === 'done' ? b.finishedAt ?? list[0]?.date ?? now : now;
   const weeks = from ? Math.floor(Math.max(0, daysBetween(from, to)) / 7) + 1 : 0;
-  return [weeks && (b.status === 'done' ? `${weeks} tyg.` : `${weeks}. tydzień`), plural(list.length, 'trening', 'treningi', 'treningów')].filter(Boolean).join(' · ');
+  return [weeks && (b.status === 'done' ? `${weeks} tyg.` : `${weeks}. tydzień z ${weeksOf(b)}`), plural(list.length, 'trening', 'treningi', 'treningów')].filter(Boolean).join(' · ');
 }
 export const blockWorkouts = (ws: Workout[], b: Block, kind: Workout['kind'] = 'training') =>
   ws.filter((w) => w.blockId === b.id && w.kind === kind && w.status === 'done').sort(newestFirst);

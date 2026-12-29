@@ -1,4 +1,5 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
+import { planSpan } from './length.ts';
 import { isNamed, roleOf } from './analysis.ts';
 import { addDays, blockWorkouts, changes, daysBetween, handsOf, hasWeight, isTestable, newestFirst, recoveryUntil } from './logic.ts';
 
@@ -89,6 +90,8 @@ export function testAdvice(ws: Workout[], block: Block | undefined, exercises: E
     const age = daysBetween(last.date, now), gain = `ciężary robocze wzrosły o ${Math.round(last.growth * 100)}% od testu`;
     if (!block) return age >= REGULAR_GAP ? make('optional', `Ostatni test ${age} dni temu`) : make('later', 'Kontrolnie', addDays(last.date, REGULAR_GAP));
     if (priority) {
+      const span = planSpan(ws, block, now);
+      if (block.weeks && span && span.left < 7 && age >= 14) return make('due', 'Koniec planu: sprawdź, co dał');
       if (daysBetween(last.date, start) > MIN_GAP) return make('due', 'Nowy plan, a ostatni test jest stary: potrzebny punkt startowy');
       if (age >= REGULAR_GAP) return make('due', `Ostatni test ${Math.floor(age / 7)} tyg. temu: sprawdź, ile daje plan`);
       if (age >= MIN_GAP && last.growth >= GROWTH) return make('optional', `Możliwy nowy maks: ${gain}`);

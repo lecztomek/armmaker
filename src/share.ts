@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem, ProgressionKind, Protocol, ProtocolType, Role } from './types.ts';
-import { isWeighted, typesOf, uid } from './logic.ts';
+import { isWeighted, typesOf, uid, weeksOf } from './logic.ts';
 import { modern } from './seed.ts';
 import { MUSCLES, musclesOf } from './analysis.ts';
 
@@ -24,7 +24,7 @@ async function pipe(data: Uint8Array<ArrayBuffer>, stream: CompressionStream | D
 export async function encodePlan(block: Block, exercises: Exercise[]): Promise<string> {
   const used = [...new Set([...block.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))), ...(block.tests ?? [])])].filter((id) => exercises.some((e) => e.id === id));
   const data = {
-    v: 1, name: block.name, priorities: block.priorities, aim: block.aim ?? 'both', tests: (block.tests ?? []).map((id) => used.indexOf(id)).filter((n) => n >= 0),
+    v: 1, name: block.name, priorities: block.priorities, aim: block.aim ?? 'both', weeks: weeksOf(block), tests: (block.tests ?? []).map((id) => used.indexOf(id)).filter((n) => n >= 0),
     ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, split: _s, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
     days: block.days.map((d) => ({
       name: d.name, rest: d.rest,
@@ -74,7 +74,7 @@ export async function decodePlan(code: string): Promise<SharedPlan | null> {
     };
     const days = list(raw.days, 60).map((d) => ({ id: uid(), name: str(d.name), rest: d.rest === true, items: list(d.items, 60).flatMap(item) }));
     const tests = (Array.isArray(raw.tests) ? raw.tests.slice(0, 40) : []).flatMap((n: unknown) => (typeof n === 'number' ? exercises[n]?.id ?? [] : []));
-    return { exercises, block: { id: uid(), name: str(raw.name) || 'Plan', priorities: str(raw.priorities), aim: raw.aim === 'strength' || raw.aim === 'mass' ? raw.aim : 'both', ...(tests.length ? { tests } : {}), days, pos: 0, status: 'planned', order: 0 } };
+    return { exercises, block: { id: uid(), name: str(raw.name) || 'Plan', priorities: str(raw.priorities), aim: raw.aim === 'strength' || raw.aim === 'mass' ? raw.aim : 'both', weeks: Math.round(num(raw.weeks, 1, 52, 8)), ...(tests.length ? { tests } : {}), days, pos: 0, status: 'planned', order: 0 } };
   } catch { return null; }
 }
 

@@ -1,3 +1,4 @@
+import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import { STYLE_NAME, total, type Style } from './analysis.ts';
 import { testAdvice } from './advice.ts';
@@ -48,6 +49,7 @@ export function Dashboard() {
           <Head title="Plan" to={`raport/${block.id}`} />
           <p className="lead">{block.name}<small>{runText(s.workouts, block, now)}{begun && ` · od ${fmtDate(begun)}`}</small></p>
           <StatusLine />
+          <PlanEnd block={block} />
         </section>
       )}
 
