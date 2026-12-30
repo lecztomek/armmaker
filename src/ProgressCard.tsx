@@ -15,8 +15,8 @@ interface Off { key: string; ids: string[]; item: PlanItem; ex: Exercise; days: 
 function useRules(block: Block): { list: View[]; still: string[]; off: Off[] } {
   const s = useStore(), now = today(), { list, still } = rules(block, s.exercises), off = new Map<string, Off>();
   block.days.forEach((d, n) => { if (!d.rest) for (const x of d.items) {
-    const ex = s.exercises.find((e) => e.id === x.exerciseId), item = { ...x, role: roleOf(x, ex, block) }, key = variantKey(x);
-    if (!ex || !adds(item.role) || !kindsOf(item, ex).length || progressionOf(item, ex).on) continue;
+    const ex = s.exercises.find((e) => e.id === x.exerciseId), item = x, key = variantKey(x);
+    if (!ex || !adds(roleOf(item)) || !kindsOf(item, ex).length || progressionOf(item, ex).on) continue;
     const r = off.get(key) ?? { key, ids: [], item, ex, days: [] };
     r.ids.push(x.id); if (!r.days.includes(n)) r.days.push(n);
     off.set(key, r);
@@ -51,7 +51,7 @@ function RealWhy({ v }: { v: View }) {
             <div><span>Maks<small>{why.guess ? `nie ma go przy tym ćwiczeniu, szacuję z ${why.guess === 'start' ? 'ciężaru na start' : 'serii roboczych, więc to najmniej, ile masz'}${other ? `. Wpisany jest tylko dla ${other[0] === 'P' ? 'prawej' : 'lewej'}` : v.near.length ? `. Maks masz przy: ${v.near.join(', ')}, a to osobne ćwiczenie` : ''}` : `${v.max!.est ? `test ${fmt(v.max!.tested[h]!)} kg, ` : 'test '}${fmtDate(v.max!.date)}${v.max!.est ? ', poprawiony treningami od tego czasu' : ''}${v.ex.perLocation ? ` · ${v.max!.place}${v.max!.place !== v.at ? `. W miejscu ${v.at} nie ma maksa, więc biorę ten` : ''}` : ''}`}</small></span><b>{fmt(Math.round(why.max * 10) / 10)} kg</b></div>
             <div><span>Tyle on dziś pozwala przy {sets}<small>we wszystkich seriach, z {p.type === 'iso' ? '1 sekundą' : '1 powtórzeniem'} w zapasie</small></span><b>{half(why.allows)} kg</b></div>
             <div><span>Zaczynasz od<small>{Math.round((kg / why.max) * 100)}% maksa, {why.guess === 'sets' ? 'zapasu nie znam, pokaże go maks albo kolejne treningi' : why.allows - kg >= 0.25 ? `czyli masz ok. ${half(why.allows - kg)} kg zapasu` : 'czyli prawie bez zapasu'}</small></span><b>{fmt(kg)} kg</b></div>
-            <div><span>Pewny poziom za 8 tygodni<small>{own && !why.byRoom ? (why.stands ? 'te serie na razie stoją, więc tylko tyle' : 'z tempa Twoich treningów w tych seriach') : `${half(why.byRoom ? why.allows : kg)} kg i typowy przyrost siły${v.item.role === 'maintain' ? ', na utrzymaniu liczony w połowie, bo serii jest mało' : ''}; po kilku treningach policzę z Twoich`}</small></span><b>{half(sure)} kg</b></div>
+            <div><span>Pewny poziom za 8 tygodni<small>{own && !why.byRoom ? (why.stands ? 'te serie na razie stoją, więc tylko tyle' : 'z tempa Twoich treningów w tych seriach') : `${half(why.byRoom ? why.allows : kg)} kg i typowy przyrost siły${v.kept ? ', liczony w połowie, bo w planie jest tego mało' : ''}; po kilku treningach policzę z Twoich`}</small></span><b>{half(sure)} kg</b></div>
             <div><span>Udane dokładania<small>{ruleText(v.g, v.item.protocol)}. Do pewnego poziomu uda się każde, powyżej coraz rzadziej</small></span><b>ok. {Math.round(g8.done)} z {g8.tries}</b></div>
             {g8.first && <div><span>Pierwsze dołożenie</span><b>za ok. {plural(g8.first, 'tydzień', 'tygodnie', 'tygodni')}</b></div>}
             <div><span>Realnie za 8 tygodni<small>w dobrym wypadku do {load(v, ahead(v, i, 8, 'hi'))} kg</small></span><b>ok. {load(v, g8.kg)} kg</b></div>

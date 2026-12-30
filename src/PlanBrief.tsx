@@ -18,7 +18,7 @@ export function PlanBrief({ block, exercises }: { block: Block; exercises: Exerc
   if (!sum) return <p className="muted">Pusty plan. Dodaj dni i ćwiczenia, a zobaczysz tu, na czym się skupia.</p>;
   const direction = (id: string) => exercises.find((e) => e.id === id)?.direction ?? 'Inne';
   const sets = new Map<string, number>();
-  for (const i of items) if (roleOf(i, exercises.find((e) => e.id === i.exerciseId), block) !== 'rehab') sets.set(direction(i.exerciseId), (sets.get(direction(i.exerciseId)) ?? 0) + i.protocol.sets * week);
+  for (const i of items) if (roleOf(i) !== 'rehab') sets.set(direction(i.exerciseId), (sets.get(direction(i.exerciseId)) ?? 0) + i.protocol.sets * week);
   const bars = [...sets].sort((a, b) => b[1] - a[1]), top = bars[0]?.[1] ?? 1;
   const minutes = days.filter((d) => d.length).map((d) => volume(d, exercises).minutes), kind = character(v.split);
   return (

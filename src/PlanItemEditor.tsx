@@ -41,7 +41,7 @@ export function PlanItemEditor({ item, block, name, onChange, onClose, onMove, o
 }) {
   const p = item.protocol;
   const ex = useStore().exercises.find((e) => e.id === item.exerciseId);
-  const role = roleOf(item, ex, block);
+  const role = roleOf(item);
   const warm = warmupOf(item, ex);
   const setWarm = (warmup: WarmupStep[]) => onChange({ ...item, warmup });
   const setStep = (n: number, patch: Partial<WarmupStep>) => setWarm(warm.map((x, k) => (k === n ? { ...x, ...patch } : x)));

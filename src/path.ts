@@ -1,5 +1,5 @@
 import { presets } from './methods.ts';
-import type { Hand, Path, PathFor, PerHand, PlanItem, Preset } from './types.ts';
+import type { Hand, Path, PathFor, PerHand, PlanItem, Preset, Role } from './types.ts';
 
 /** What a path is for; every lift takes the one for its own purpose. */
 export const PATH_FOR: [PathFor, string][] = [['strength', 'Siła'], ['size', 'Hipertrofia'], ['iso', 'Iso']];
@@ -12,7 +12,9 @@ let list = DEFAULT_PATHS;
 /** The store puts the user's own list here. */
 export const setPaths = (own?: Path[] | null) => { list = own?.length ? own : DEFAULT_PATHS; };
 export const paths = (): Path[] => list;
-export const purposeOf = (i: PlanItem): PathFor => (i.protocol.type === 'iso' ? 'iso' : i.role === 'size' ? 'size' : 'strength');
+/** What the sets are for: picked by hand, else told by the repetitions. „Maintain” of older plans means nothing was picked: how much is done of a thing is seen in the plan. */
+export const roleOf = (i: PlanItem): Role => (i.role && i.role !== 'maintain' ? i.role : !i.key && (i.protocol.type === 'free' || (i.protocol.type === 'reps' && (i.protocol.reps ?? 0) >= 8)) ? 'size' : 'progress');
+export const purposeOf = (i: PlanItem): PathFor => (i.protocol.type === 'iso' ? 'iso' : roleOf(i) === 'size' ? 'size' : 'strength');
 /** The path picked for the exercise, else the first one for this purpose. */
 export const pathOf = (i: PlanItem, picked?: Partial<Record<PathFor, string>>): Path | undefined => { const f = purposeOf(i), own = list.filter((p) => p.for === f); return own.find((p) => p.id === picked?.[f]) ?? own[0]; };
 export const toLimit = (p: Path) => p.limit ?? p.for === 'size';
@@ -25,9 +27,6 @@ export function stepsOf(path: Path, i: PlanItem, kinds: string[], big: boolean):
   let out = path.steps.flatMap((id) => all.find((x) => x.id === id) ?? []).filter((x) => kinds.includes(x.rule.kind!));
   if (i.protocol.type === 'reps' && climb && i.protocol.repsMax) out = out.map((x) => (x.rule.kind === 'weight' ? climb : x));
   if (big && i.protocol.type === 'reps') { const n = out.findIndex((x) => x.rule.kind !== 'weight'); out = n > 0 ? out.slice(n) : n < 0 && climb ? [climb, ...out] : out; }
-  // Maintaining means fewer sets, so it never grows by adding them.
-  const few = i.role === 'maintain' ? out.filter((x) => x.rule.kind !== 'sets') : out;
-  if (few.length) out = few;
   return out.filter((x, n) => out.indexOf(x) === n);
 }
 

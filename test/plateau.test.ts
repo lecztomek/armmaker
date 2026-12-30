@@ -42,8 +42,9 @@ test('a progression that waits a few trainings may stand that long', () => {
   const slow = item({ progression: { on: true, kind: 'weight', step: 0.5, pct: null, sessions: 4, goal: null } }), rows: Row[] = [[30, five], [31, five], [31, five], [31, five], [31, five]];
   assert.equal(see(rows, block(slow), slow).state, 'check');
 });
-test('maintained lifts are left alone', () => {
-  assert.deepEqual(plateaus(run([[30, five], [30, five], [30, five], [30, five]]), block(item({ role: 'maintain' })), [ex]), []);
+test('only rehab is left alone; „maintain” of an older plan is judged as all the rest', () => {
+  assert.deepEqual(plateaus(run([[30, five], [30, five], [30, five], [30, five]]), block(item({ role: 'rehab' })), [ex]), []);
+  assert.equal(plateaus(run([[30, five], [30, five], [30, five], [30, five]]), block(item({ role: 'maintain' })), [ex]).length, 1);
 });
 test('two more trainings: asked again only after them', () => {
   const rows: Row[] = [[30, five], [30, five], [30, five], [30, five]], p = see(rows), b = hold(block(), p, '2026-01-20');

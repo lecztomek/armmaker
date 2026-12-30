@@ -16,7 +16,7 @@ import { DAYS, KIND, Reviewed, TREND } from './Week.tsx';
 
 const signed = (n: number) => `${n > 0.05 ? '+' : n < -0.05 ? '−' : ''}${fmt(Math.abs(Math.round(n * 10) / 10))}%`;
 export const Kpis = ({ list }: { list: [name: string, value: string, note: string][] }) => <section className="card kpis">{list.map(([name, value, note]) => <div key={name}><small>{name}</small><b>{value}</b><small>{note}</small></div>)}</section>;
-const ROLE = { progress: 'Siła', size: 'Hipertrofia', maintain: 'Utrzymanie', rehab: 'Rehab' };
+const ROLE = { progress: 'Siła', size: 'Hipertrofia', maintain: 'Mniej w planie', rehab: 'Rehab' };
 /** Average change of both hands, in percent. */
 const move = (l: LiftStatus) => { const v = l.hands.filter((h) => h.trend !== 'wait').map((h) => h.pct * 100); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 const Short = ({ l }: { l: LiftStatus }) => { const p = move(l); return <div><span>{l.star && '★ '}{l.name}<small>{l.detail}</small></span><b className={l.trend === 'up' ? 'up' : l.trend === 'down' ? 'down' : 'muted'}>{p != null && signed(p)} {word(l)}</b></div>; };

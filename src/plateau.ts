@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Workout } from './types.ts';
-import { grows, roleOf } from './analysis.ts';
+import { grows, keptBy, partOf } from './analysis.ts';
 import { better, GAIN, mean, worth, type Mark } from './path.ts';
 import { blockWorkouts, handsOf, hasResult, hasWeight, isTimed, markOf, placed, presetName, progressionOf, stepOf, telling, variantKey } from './logic.ts';
 
@@ -23,10 +23,10 @@ const LEAST = 3, STUCK = 3;
 export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercise[]): Plateau[] {
   if (!b) return [];
   const done = blockWorkouts(ws, b).reverse(), out: Plateau[] = [];
-  const items = b.days.flatMap((d) => (d.rest ? [] : d.items)), seen = new Set<string>();
+  const kept = keptBy(b, exercises), items = b.days.flatMap((d) => (d.rest ? [] : d.items)), seen = new Set<string>();
   for (const item of items) {
     const ex = exercises.find((e) => e.id === item.exerciseId), key = variantKey(item);
-    if (!ex || seen.has(key) || !['reps', 'max', 'iso'].includes(item.protocol.type) || !grows(roleOf(item, ex, b))) continue;
+    if (!ex || seen.has(key) || !['reps', 'max', 'iso'].includes(item.protocol.type) || !grows(partOf(item, ex, kept))) continue;
     seen.add(key);
     const all = done.flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i) && i.effort !== 'pain').map((i) => ({ w, i })));
     const place = ex.perLocation ? all.at(-1)?.w.location ?? '' : '', here = ex.perLocation ? all.filter((x) => x.w.location === place) : all;
@@ -36,11 +36,11 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     const level = (s: Session) => mean(hands.flatMap((h) => (s.kg[h] == null ? [] : [((s.kg[h] || 1) * worth(mean(s.reps[h]!), timed)) / ((sessions[0].kg[h] || 1) * worth(mean(sessions[0].reps[h] ?? [0]), timed))])));
     const since = Math.max(0, sessions.length - 1 - best), [x, y, z] = sessions.slice(-3).map(level), falling = since >= 2 && y < x * (1 - GAIN) && z < y * (1 - GAIN);
     // Weight that is meant to grow only after a few trainings has the right to stand that long.
-    const own = { ...item, role: roleOf(item, ex, b) }, on = placed(here, own, ex), rule = progressionOf(on.item, on.ex), after = Math.max(STUCK, rule.sessions + 1), asked = b.holds?.findLast((h) => h.key === key), waiting = asked && sessions.filter((s) => s.date > asked.date).length < 2;
+    const on = placed(here, item, ex), rule = progressionOf(on.item, on.ex), after = Math.max(STUCK, rule.sessions + 1), asked = b.holds?.findLast((h) => h.key === key), waiting = asked && sessions.filter((s) => s.date > asked.date).length < 2;
     // With another progression still to try there is nothing to decide yet.
     const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.walk || (on.walk.at === rule.path!.of - 1 && (on.walk.since >= rule.path!.after || (falling && on.walk.since >= 2)));
     const state: State = sessions.length < LEAST ? 'few' : since < 2 ? 'up' : stands && tried && !waiting ? 'stuck' : 'check';
-    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, name: presetName(progressionOf({ ...own, at: m.at }, on.ex)) })) });
+    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
   }
   return out;
 }

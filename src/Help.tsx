@@ -50,7 +50,6 @@ export function Help() {
             <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia, a w iso sekundy.</li>
             <li>Gdy 2 treningi z rzędu nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z powtórzeń na dodatkową serię. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
             <li>Apka sama ustala, ile zapasu zostawić: w sile i iso 1–2, w hipertrofii 0–1. „Ledwo” w sile znaczy: powtórz ten ciężar. „Zapas 3+” znaczy: za lekko, więc skok będzie większy, a gdy nie da się tyle dołożyć, od razu o 2–3 powtórzenia więcej.</li>
-            <li>Przy utrzymaniu ciężar i powtórzenia mogą rosnąć, ale serii apka nie dokłada.</li>
             <li>Gdy brakuje dużo powtórzeń, apka sama zmniejszy ciężar. W seriach MAX „Ledwo” niczego nie wstrzymuje, bo robisz je do końca.</li>
             <li>Nowy ciężar i powtórzenia są już wpisane w treningu, a pod nimi widać, co się zmieniło od ostatniego razu i dlaczego. Gdy coś nie pasuje, popraw − i +.</li>
             <li>Ścieżki zmienisz w <Go to="metody/progresje">Metodach treningowych</Go>, w części Progresja. Inną dla jednego ćwiczenia wybierzesz też w Bazie.</li>
@@ -82,7 +81,7 @@ export function Help() {
             <li><b>Iso10:</b> trzymasz ciężar 10 s. <b>Ch10:</b> 10 s na maksa przeciw oporowi nie do ruszenia.</li>
             <li><b>MAX:</b> tyle powtórzeń, ile się da.</li>
             <li><b>P i L:</b> prawa i lewa ręka.</li>
-            <li><b>Siła</b> i <b>Hipertrofia:</b> to plan ma rozwijać. <b>Utrzymanie:</b> mniej serii, ale nadal ciężko. <b>Rehab:</b> lekko i bez bólu.</li>
+            <li><b>Siła:</b> ciężko i mało powtórzeń. <b>Hipertrofia:</b> więcej powtórzeń, blisko upadku. <b>Rehab:</b> lekko i bez bólu. Bez wyboru apka bierze hipertrofię od 8 powtórzeń. Na utrzymanie po prostu daj czemuś mniej serii.</li>
             <li><b>★:</b> najważniejsze ćwiczenia w sesji.</li>
           </ul>
         </Part>

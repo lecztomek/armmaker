@@ -1,19 +1,19 @@
-import { adds, roleOf } from './analysis.ts';
+import { adds, keptBy, partOf, roleOf } from './analysis.ts';
 import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN, type Series } from './forecast.ts';
 import { addDays, addKg, fmt, hasResult, moved, newestFirst, plural, presetsFor, progressionOf, stepOf, secsBy, topSecs, topSets, usualPct, variantKey } from './logic.ts';
 import type { Block, Exercise, Hand, PlanItem, Preset, Progression, Workout } from './types.ts';
 
 /** One rule of adding weight: the same sets of the same exercise count together, whatever the session. */
-export interface Rule { key: string; ids: string[]; item: PlanItem; ex: Exercise; days: number[]; perWeek: number }
+export interface Rule { /** The plan only keeps it up. */ kept: boolean; key: string; ids: string[]; item: PlanItem; ex: Exercise; days: number[]; perWeek: number }
 export function rules(b: Block, exercises: Exercise[]): { list: Rule[]; still: string[] } {
-  const map = new Map<string, Rule>(), still = new Set<string>();
+  const map = new Map<string, Rule>(), still = new Set<string>(), kept = keptBy(b, exercises);
   b.days.forEach((d, i) => { if (!d.rest) for (const x of d.items) {
     const ex = exercises.find((e) => e.id === x.exerciseId);
     if (!ex) continue;
-    const role = roleOf(x, ex, b), item = { ...x, role };
-    if (!adds(role) || !progressionOf(item, ex).on) { still.add(ex.name); continue; }
+    const item = x, down = partOf(x, ex, kept) === 'maintain';
+    if (!adds(roleOf(item)) || !progressionOf(item, ex).on) { still.add(ex.name); continue; }
     // Rules set differently on purpose stay apart.
-    const g = progressionOf(item, ex), key = [variantKey(x), g.kind, g.pct ?? `${g.step} kg`, stepOf(g, ex), g.sessions, g.kind !== 'weight' || x.protocol.type === 'max' ? g.goal ?? '' : '', g.by ?? '', !!g.spare, role === 'maintain'].join('|'), r = map.get(key) ?? { key, ids: [], item, ex, days: [], perWeek: 0 };
+    const g = progressionOf(item, ex), key = [variantKey(x), g.kind, g.pct ?? `${g.step} kg`, stepOf(g, ex), g.sessions, g.kind !== 'weight' || x.protocol.type === 'max' ? g.goal ?? '' : '', g.by ?? '', !!g.spare, down].join('|'), r = map.get(key) ?? { key, kept: down, ids: [], item, ex, days: [], perWeek: 0 };
     r.ids.push(x.id); if (!r.days.includes(i)) r.days.push(i);
     r.perWeek += 7 / b.days.length;
     map.set(key, r);
@@ -75,10 +75,10 @@ export function paceOf(ws: Workout[], blocks: Block[], b: Block, r: Rule, hand: 
     return f && start ? { own: f.basis === 'own', at: (w) => { const z = at(f, addDays(now, w * 7))!; return { mid: z.mid / start.mid, hi: z.hi / start.mid }; } } : null;
   };
   // Few sets keep the strength and add to it more slowly.
-  const usual: Pace = { own: false, at: (w) => { const g = ((r.item.role === 'maintain' ? 0.5 : 1) * TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
+  const usual: Pace = { own: false, at: (w) => { const g = ((r.kept ? 0.5 : 1) * TYPICAL_GAIN * Math.log(1 + w)) / Math.log(9); return { mid: 1 + g, hi: 1 + g * 1.5 + TEST_ERROR }; } };
   // Tests are rare and only confirm the level, so gains between them say nothing about the pace of the sets.
   // A maintained lift that stood still was often just kept there, so that is no sign of its limit.
-  const shown = grow(s), pace = !shown || (r.item.role === 'maintain' && shown.at(8).mid < usual.at(8).mid) ? usual : shown;
+  const shown = grow(s), pace = !shown || (r.kept && shown.at(8).mid < usual.at(8).mid) ? usual : shown;
   // Without a max the first weight tells about it: it is picked as the usual share of the max for such sets.
   // One exercise has one max, so the best of its sets in the plan speaks for the others too.
   const worth = (x: PlanItem, v?: number | null) => (v && x.protocol.type !== 'test' ? (v * 100) / usualPct(x.protocol) : 0);

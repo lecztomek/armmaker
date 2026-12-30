@@ -116,8 +116,8 @@ export function PlanTable({ block, exercises, act, side, addDay }: { block: Bloc
         <button type="button" className="new" onClick={() => addDay(false)}>+ Dzień treningowy</button>
         <button type="button" className="new" onClick={() => addDay(true)}>+ Dzień wolny</button>
       </nav>
-      <div className="plan">{all ? <CycleBoard block={block} exercises={exercises} act={act} onOpen={pick} /> : one && <Session key={one.id} block={block} d={one} i={block.days.indexOf(one)} last={one === block.days.at(-1)} exercises={exercises} act={act} onUse={setActive} />}
-        <small className="muted">⠿ przeciągnij, żeby zmienić kolejność albo przenieść na inny dzień{!all && ' z listy'}</small></div>
+      <div className="plan">{all ? <CycleBoard block={block} exercises={exercises} onOpen={pick} /> : one && <Session key={one.id} block={block} d={one} i={block.days.indexOf(one)} last={one === block.days.at(-1)} exercises={exercises} act={act} onUse={setActive} />}
+        <small className="muted">{all ? 'Kliknij dzień, żeby go zmienić' : '⠿ przeciągnij, żeby zmienić kolejność albo przenieść na inny dzień z listy'}</small></div>
       <aside className="planside">{side}
         {day && <section className="card"><h2>{n + 1}. {day.name || 'Trening'}</h2><SessionBars block={block} day={day} exercises={exercises} active={active} /></section>}
         {all && <Analysis block={block} exercises={exercises} />}
@@ -128,15 +128,14 @@ export function PlanTable({ block, exercises, act, side, addDay }: { block: Bloc
 const ALL = 'all';
 /** The day last worked on, by plan, so that a look at another part does not lose it. */
 const lastDay = new Map<string, string>();
-/** The trainings of the cycle side by side, to compare; a click opens one and exercises can be moved between them. */
-export function CycleBoard({ block, exercises, act, onOpen }: { block: Block; exercises: Exercise[]; act: TableActions; onOpen: (day: string) => void }) {
+/** The trainings of the cycle side by side, only to compare: a click anywhere opens the day, and the day is the one place to edit it. */
+export function CycleBoard({ block, exercises, onOpen }: { block: Block; exercises: Exercise[]; onOpen: (day: string) => void }) {
   return <div className="cycleview">{block.days.map((d, i) => !d.rest && (
-    <section key={d.id} className="card" {...act.drop(d.id)}>
-      <button type="button" className="dayhead" onClick={() => onOpen(d.id)}><b>{i + 1}. {d.name || 'Trening'}</b><span>Edytuj ›</span></button>
-      <ul className="boardlist">{d.items.map((p) => { const ex = exercises.find((e) => e.id === p.exerciseId), role = roleOf(p, ex, block); return (
-        <li key={p.id} className={supersetOf(d.items, p.id).length ? 'super' : ''} {...act.drop(d.id, p.id)}>
-          <span className="handle" draggable title="Przeciągnij" onDragStart={() => act.dragStart(d.id, p.id)}>⠿</span>
-          <button type="button" className="exname" onClick={() => act.edit(d.id, p.id)}>{p.key && '★ '}{ex?.name ?? '(usunięte)'}</button>
+    <section key={d.id} className="card" onClick={() => onOpen(d.id)}>
+      <button type="button" className="dayhead"><b>{i + 1}. {d.name || 'Trening'}</b><span>Edytuj ›</span></button>
+      <ul className="boardlist">{d.items.map((p) => { const ex = exercises.find((e) => e.id === p.exerciseId), role = roleOf(p); return (
+        <li key={p.id} className={supersetOf(d.items, p.id).length ? 'super' : ''}>
+          <span className="exname">{p.key && '★ '}{ex?.name ?? '(usunięte)'}</span>
           <b>{protocolLabel(p.protocol)}</b>
           <small>{ROLES.find(([r]) => r === role)?.[1]}{p.optional && ', opcjonalne'}{ex && <KgLine p={p} ex={ex} block={block} />}</small>
         </li>); })}</ul>
@@ -174,7 +173,7 @@ function Session({ block, d, i, last, exercises, act, onUse }: { block: Block; d
 
 function ItemRow({ items, next, onHover, block, p, ex, day, act }: { items: PlanItem[]; /** Name of the next exercise. */ next?: string; onHover: () => void; block: Block; p: PlanItem; ex?: Exercise; day: string; act: TableActions }) {
   const set = (fn: (x: PlanItem) => PlanItem) => act.setDay(day, (d) => ({ ...d, items: d.items.map((x) => (x.id === p.id ? fn(x) : x)) }));
-  const role = roleOf(p, ex, block), name = ex?.name ?? '(usunięte)';
+  const role = roleOf(p), name = ex?.name ?? '(usunięte)';
   const group = supersetOf(items, p.id), joined = joinedNext(items, p.id), link = () => act.setDay(day, (d) => ({ ...d, items: linkNext(d.items, p.id, !joined, uid()) }));
   return (
     <tr className={`ex ${group.length ? 'super' : ''} ${joined ? 'joined' : ''}`} onMouseEnter={onHover} {...act.drop(day, p.id)}>

@@ -44,7 +44,7 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) 
 const num = (v: unknown, min: number, max: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
 const optNum = (v: unknown, max: number) => (typeof v === 'number' && v > 0 ? Math.min(max, v) : null);
 const muscles = (v: unknown): string[] => MUSCLES.filter((k) => Array.isArray(v) && v.includes(k));
-const ROLE: Role[] = ['progress', 'size', 'maintain', 'rehab'];
+const ROLE: Role[] = ['progress', 'size', 'rehab'];
 const KINDS: ProgressionKind[] = ['sets', 'hold', 'feel', 'weight', 'double', 'reps', 'time'];
 const TYPES: ProtocolType[] = ['reps', 'max', 'iso', 'over', 'free'];
 

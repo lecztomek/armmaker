@@ -44,7 +44,7 @@ const fromDay = (block: Block, i: number, exercises: Exercise[]) => {
   const day = block.days[i];
   return {
     kind: 'training' as const, blockId: block.id, blockName: block.name, dayIndex: i, title: day.name || `Dzień ${i + 1}`, plan: day.items,
-    items: day.items.flatMap((p) => { const ex = exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p, ex, block) }, ex)] : []; }),
+    items: day.items.flatMap((p) => { const ex = exercises.find((e) => e.id === p.exerciseId); return ex ? [makeItem({ ...p, role: roleOf(p) }, ex)] : []; }),
   };
 };
 

@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, Workout } from './types.ts';
-import { musclesOf, roleOf } from './analysis.ts';
+import { keptBy, musclesOf, partOf } from './analysis.ts';
 import { addDays, blockWorkouts, daysBetween, handsOf, newestFirst, protocolLabel, topValue, variantKey } from './logic.ts';
 
 export interface Point { date: string; kg: Partial<Record<Hand, number>> }
@@ -31,7 +31,8 @@ export interface Phase { id: string; name: string; from: string; to: string; foc
 /** Finished plans and the running one, which is taken to go on until the user changes it. */
 export function phases(ws: Workout[], blocks: Block[], exercises: Exercise[], now: string): Phase[] {
   const make = (b: Block, from: string, to: string): Phase => {
-    const roles = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? [{ dir: e.direction, role: roleOf(i, e, b) }] : []; });
+    const kept = keptBy(b, exercises);
+    const roles = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e ? [{ dir: e.direction, role: partOf(i, e, kept) }] : []; });
     return { id: b.id, name: b.name, from, to, focus: (dir) => {
       const r = roles.filter((x) => x.dir === dir).map((x) => x.role);
       return r.includes('progress') ? 'progress' : r.includes('size') ? 'size' : r.includes('maintain') ? 'maintain' : 'none';

@@ -197,7 +197,7 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
                 <>
                   <Field label="Nazwa dnia"><input value={d.name} placeholder="np. Pronacja" onChange={(e) => { const name = e.target.value; setDay(d.id, (x) => ({ ...x, name })); }} /></Field>
                   {d.items.map((p) => (
-                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList block={b} items={[p]} exercises={s.exercises} />{joinedNext(d.items, p.id) && <em className="ss">superseria z następnym ↓</em>}<small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p, e, b); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), startLabel(p, e), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
+                    <button type="button" key={p.id} className="editable" onClick={() => setEditing({ day: d.id, item: p.id })}><span className="grow"><ItemList block={b} items={[p]} exercises={s.exercises} />{joinedNext(d.items, p.id) && <em className="ss">superseria z następnym ↓</em>}<small>{(() => { const e = s.exercises.find((x) => x.id === p.exerciseId), role = roleOf(p); return [ROLES.find(([r]) => r === role)![1].toLowerCase(), startLabel(p, e), progressionLabel({ ...p, role }, e)].filter(Boolean).join(' · '); })()}</small></span><span>✎</span></button>
                   ))}
                   <button type="button" className="primary wide" onClick={() => setAdding(d.id)}>+ Dodaj ćwiczenie</button>
                 </>

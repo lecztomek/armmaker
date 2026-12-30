@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem, Workout } from './types.ts';
-import { analyse, MUSCLES, roleOf } from './analysis.ts';
+import { analyse, MUSCLES } from './analysis.ts';
 import { firstProtocol, isWeighted, uid, usualPlan } from './logic.ts';
 import { methodFor } from './methods.ts';
 import { CLOSE, type RatioView } from './ratios.ts';
@@ -41,15 +41,15 @@ export function ratioFixes(b: Block, exercises: Exercise[], ws: Workout[], r: Ra
       if (to == null) return [];
       return say(`Nie ma go w planie. Dzień ${to + 1}: dodaj na początek, 3 serie`, insert(to, { restSec: methodFor(protocol)?.restSec ?? (isWeighted(ex) ? 180 : 90), note: '', ...usual, protocol: { ...protocol, sets: 3 }, optional: false, role: 'progress', id: '', exerciseId: ex.id }));
     }
-    if (mine.some(({ i }) => roleOf(i, ex, b) === 'maintain' || i.optional)) return say('Jest tylko na utrzymanie albo opcjonalnie. Zmień rolę na „Siła”', change((i) => ({ ...i, role: roleOf(i, ex, b) === 'maintain' ? 'progress' : i.role, optional: false }), ex.id));
+    if (mine.some(({ i }) => i.optional)) return say('Jest tylko opcjonalnie. Rób to na stałe', change((i) => ({ ...i, optional: false }), ex.id));
     const days = [...new Set(mine.map((m) => m.day))], sets = mine.reduce((n, m) => n + m.i.protocol.sets, 0) * week, to = days.length * week < 1.5 ? freeDay(days, 2) : undefined;
     if (sets < PLENTY && to != null) return say(`Robisz to raz w cyklu. Dzień ${to + 1}: dodaj drugi raz, 2 serie`, insert(to, { ...mine[0].i, group: undefined, key: undefined, protocol: { ...mine[0].i.protocol, sets: 2 } }));
     const least = [...mine].sort((x, y) => x.i.protocol.sets - y.i.protocol.sets)[0];
     if (sets < PLENTY && least.i.protocol.sets < 5) return say(`Dzień ${least.day + 1}: o 1 serię więcej (${least.i.protocol.sets + 1})`, { ...b, days: b.days.map((d) => ({ ...d, items: d.items.map((i) => (i.id === least.i.id ? { ...i, protocol: { ...i.protocol, sets: i.protocol.sets + 1 } } : i)) })) });
     return say('W planie ma już dużo pracy. Teraz potrzeba czasu');
   });
-  const ease = strong.flatMap((ex): Fix[] => (b.days.some((d) => !d.rest && d.items.some((i) => i.exerciseId === ex.id && ['progress', 'size'].includes(roleOf(i, ex, b))))
-    ? [{ exercise: ex, why: 'strong', text: 'Wyprzedza resztę. Zmień na utrzymanie, o 1 serię mniej', next: change((i) => ({ ...i, role: 'maintain', key: undefined, protocol: { ...i.protocol, sets: Math.min(i.protocol.sets, Math.max(2, i.protocol.sets - 1)) } }), ex.id) }] : []));
+  const ease = strong.flatMap((ex): Fix[] => (b.days.some((d) => !d.rest && d.items.some((i) => i.exerciseId === ex.id && i.role !== 'rehab' && i.protocol.sets > 2))
+    ? [{ exercise: ex, why: 'strong', text: 'Wyprzedza resztę. O 1 serię mniej', next: change((i) => ({ ...i, key: undefined, protocol: { ...i.protocol, sets: Math.min(i.protocol.sets, Math.max(2, i.protocol.sets - 1)) } }), ex.id) }] : []));
   return [...fixes, ...ease];
 }
 /** One step for every link; each is worked out on the plan already changed by the one before. */

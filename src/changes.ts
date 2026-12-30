@@ -42,7 +42,7 @@ function compare(was: PlanItem, is: PlanItem, exercises: Exercise[], b: Block | 
     if (p !== q) add('progression', `progresja: ${p} → ${q}`);
     if (was.restSec !== is.restSec) add('rest', `przerwa ${time(was.restSec)} → ${time(is.restSec)}`);
   }
-  const r = roleOf(was, ex(was), b), s = roleOf(is, ex(is), b), role = (x: string) => ROLES.find(([k]) => k === x)?.[1] ?? x;
+  const r = roleOf(was), s = roleOf(is), role = (x: string) => ROLES.find(([k]) => k === x)?.[1] ?? x;
   if (r !== s) add('other', `rola: ${role(r)} → ${role(s)}`);
   return { what, kinds };
 }

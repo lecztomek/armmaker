@@ -1,5 +1,5 @@
 import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
-import { grows, roleOf, styleOf } from './analysis.ts';
+import { grows, keptBy, partOf, styleOf } from './analysis.ts';
 import { TEST_ERROR } from './forecast.ts';
 import { blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
 
@@ -50,12 +50,11 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     const place = ex?.perLocation ? w.location : '', key = `${variantKey(item)}|${place}`;
     map.set(key, [...(map.get(key) ?? []), { item, date: w.date, place }]);
   }
-  const lifts: LiftStatus[] = [];
+  const lifts: LiftStatus[] = [], kept = keptBy(block, exercises);
   for (const [key, list] of map) {
     const { item, date, place } = list.at(-1)!, ex = exercises.find((e) => e.id === item.exerciseId), test = item.protocol.type === 'test';
     if (test && (date < start || daysBetween(date, now) > WINDOW)) continue;
-    const role = roleOf({ ...item, role: test ? undefined : item.role }, ex, block);
-    const bare = !hasWeight(item.protocol, ex);
+    const bare = !hasWeight(item.protocol, ex), role = partOf({ ...item, role: test ? undefined : item.role }, ex, kept);
     if (role === 'rehab' || (bare && !grows(role))) continue;
     const marks = (h: Hand) => list.flatMap((x) => mark(x.item, h, bare) ?? []);
     const hands = handsOf(item.twoHanded).filter((h) => marks(h).length).map((h) => handTrend(h, marks(h), test));
@@ -97,7 +96,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
   const stuck = main.filter((l) => !l.test && l.trend === 'flat' && l.since >= 4);
   if (stuck.length && !missed) notes.push(`${stuck.map((l) => l.name).filter((x, i, a) => a.indexOf(x) === i).join(', ')}: bez poprawy od ${Math.min(...stuck.map((l) => l.since))}+ sesji. Zejdź o 5–10% i odbuduj albo zmień zakres powtórzeń. Zmień jedną rzecz naraz, a w „Zmianach w planie” zobaczysz, czy pomogło.`);
   const fading = lifts.filter((l) => l.role === 'maintain' && l.trend === 'down');
-  if (fading.length) notes.push(`Na utrzymanie, ale ${plural(fading.length, 'spada', 'spadają', 'spada')}: ${fading.map((l) => l.name).join(', ')}. Na utrzymanie zwykle wystarcza raz w tygodniu, ale z niezmniejszonym ciężarem.`);
+  if (fading.length) notes.push(`Mało w planie i ${plural(fading.length, 'spada', 'spadają', 'spada')}: ${fading.map((l) => l.name).join(', ')}. Żeby nie spadało, zwykle wystarcza raz w tygodniu, ale z niezmniejszonym ciężarem.`);
   return { verdict, lifts, notes, up, flat, down };
 }
 

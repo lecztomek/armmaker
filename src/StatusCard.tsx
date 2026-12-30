@@ -29,7 +29,7 @@ export function StatusCard() {
         {st.notes.length > 0 && <ul>{st.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {group('Siła', judged.filter((l) => l.role === 'progress'))}
         {group('Hipertrofia', judged.filter((l) => l.role === 'size'))}
-        {group('Utrzymanie', judged.filter((l) => l.role === 'maintain'))}
+        {group('Mniej w planie', judged.filter((l) => l.role === 'maintain'))}
         {wait.length > 0 && <p className="muted">Jeszcze bez oceny: {[...new Set(wait.map((l) => l.name))].join(', ')}.</p>}
         <HowStatus />
       </section>

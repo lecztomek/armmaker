@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { planSpan } from './length.ts';
-import { isNamed, roleOf } from './analysis.ts';
+import { isNamed, keptBy, partOf } from './analysis.ts';
 import { addDays, blockWorkouts, changes, daysBetween, handsOf, hasWeight, isTestable, newestFirst, recoveryUntil } from './logic.ts';
 
 /** Days between tests of one lift that still tell something new; longer for lifts outside the priorities. */
@@ -47,9 +47,9 @@ export function lastTest(ws: Workout[], ex: Exercise, exercises: Exercise[]): La
 /** Directions the plan develops: the max of each should be tested on some exercise, not always one from the plan. */
 export function priorities(block: Block | undefined, exercises: Exercise[]): Set<string> {
   // Directions the block develops; a priority with no exercise in the block counts too.
-  const roles = (block?.days ?? []).flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => {
+  const kept = keptBy(block, exercises), roles = (block?.days ?? []).flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => {
     const ex = exercises.find((e) => e.id === i.exerciseId);
-    return ex ? [{ dir: ex.direction, role: roleOf(i, ex, block) }] : [];
+    return ex ? [{ dir: ex.direction, role: partOf(i, ex, kept) }] : [];
   });
   return new Set([
     ...roles.filter((r) => r.role === 'progress').map((r) => r.dir),

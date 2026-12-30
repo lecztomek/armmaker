@@ -199,7 +199,7 @@ test('a saved list gets new ready progressions, but not those taken off it', () 
 });
 
 test('a maintained lift may grow, more slowly, and standing so far does not hold it back', () => {
-  const at8 = (role: 'progress' | 'maintain', ws: Workout[] = []) => { const b: Block = { ...block, days: [day('1', [item('a', 5, { role })])] }, [r] = rules(b, [ex]).list; return paceOf(ws, [b], b, r, 'B', [ex], 'Dom', '2026-12-28', 40, 48).at(8).mid; };
+  const at8 = (role: 'progress' | 'maintain', ws: Workout[] = []) => { const b: Block = { ...block, priorities: role === 'maintain' ? 'riser' : '', days: [day('1', [item('a', 5)]), ...['2', '3', '4', '5'].map((n) => ({ ...day(n, []), rest: true }))] }, [r] = rules(b, [ex]).list; return paceOf(ws, [b], b, r, 'B', [ex], 'Dom', '2026-12-28', 40, 48).at(8).mid; };
   assert.ok(at8('maintain') > 1 && at8('maintain') < at8('progress'));
   const flat = Array.from({ length: 8 }, (_, n): Workout => { const it = makeItem(item('a'), ex); it.sets.forEach((x) => { x.done = true; x.w = { B: 40 }; x.r = { B: 5 }; }); return { ...maxWorkout(ex, `2026-${n < 4 ? 11 : 12}-${String((n % 4) * 7 + 1).padStart(2, '0')}`, 'Dom', { B: 1 }), id: `f${n}`, kind: 'training', items: [it] }; });
   assert.equal(at8('maintain', flat), at8('maintain'));

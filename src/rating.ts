@@ -1,6 +1,6 @@
 import { joinedNext } from './superset.ts';
 import type { Block, Exercise, Workout } from './types.ts';
-import { analyse, grows, isGrowthSet, MUSCLES, musclesOf, roleOf, total, volume, type Muscle } from './analysis.ts';
+import { analyse, grows, isGrowthSet, keptBy, MUSCLES, musclesOf, partOf, total, volume, type Muscle } from './analysis.ts';
 import { bestChanges, planEffect, SESSION_CAP, type Aim, type Change, type Effect } from './effect.ts';
 import { focusReport } from './focus.ts';
 import type { LiftStatus } from './status.ts';
@@ -26,7 +26,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
   if (!total(a.split)) return null;
   const add = (id: string, title: string, weight: number, score: number, summary: string, tips: string[]) => areas.push({ id, title, weight, score: Math.max(0, Math.min(1, score)), summary, tips });
   const training = b.days.map((d, n) => ({ n: n + 1, name: d.name, items: d.rest ? [] : d.items })).filter((d) => d.items.length);
-  const items = training.flatMap((d) => d.items.map((i) => ({ i, ex: exercises.find((e) => e.id === i.exerciseId) }))).flatMap(({ i, ex }) => (ex ? [{ i, ex, role: roleOf(i, ex, b) }] : []));
+  const kept = keptBy(b, exercises), items = training.flatMap((d) => d.items.map((i) => ({ i, ex: exercises.find((e) => e.id === i.exerciseId) }))).flatMap(({ i, ex }) => (ex ? [{ i, ex, role: partOf(i, ex, kept) }] : []));
   const live = items.filter((x) => x.role !== 'rehab');
 
   // What it gives for strength and for size
@@ -72,7 +72,7 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
   const sum = (k: Muscle[]) => k.reduce((n, m) => n + a.weeks[m].sets, 0);
   const uneven = PAIRS.filter(([, x, , y, ratio]) => sum(x) >= 5 && sum(x) > ratio * sum(y));
   add('balance', 'Równowaga', 2, 1 - 0.2 * missing.length - 0.15 * uneven.length, missing.length ? `brakuje: ${missing.join(', ')}` : uneven.length ? 'są wszystkie kierunki, ale nie każdy staw jest zabezpieczony' : 'wszystkie kierunki i stawy mają swoją pracę', [
-    ...missing.map((d) => `${d}: nie ma w planie. Na utrzymanie wystarczą 2–3 serie w tygodniu.`),
+    ...missing.map((d) => `${d}: nie ma w planie. Żeby nie spadło, wystarczą 2–3 serie w tygodniu.`),
     ...uneven.map(([x, xs, y, ys, , tip]) => `${x[0].toUpperCase()}${x.slice(1)}: ${one(sum(xs))} serii tygodniowo, a ${y}: ${one(sum(ys))}. ${tip}.`),
   ]);
 
@@ -97,12 +97,12 @@ export function ratePlan(b: Block, exercises: Exercise[], ws: Workout[], lifts: 
 
   // Progression
   const lifted = grow.filter((x) => hasWeight(x.i.protocol, x.ex)), name = (l: typeof lifted) => [...new Set(l.map((x) => x.ex.name))].join(', ');
-  const off = lifted.filter((x) => !progressionOf({ ...x.i, role: x.role }, x.ex).on), vague = lifted.filter((x) => !off.includes(x) && !progressionLabel({ ...x.i, role: x.role }, x.ex)), pushed = new Set(lifted.map((x) => x.ex.id)).size;
+  const off = lifted.filter((x) => !progressionOf(x.i, x.ex).on), vague = lifted.filter((x) => !off.includes(x) && !progressionLabel(x.i, x.ex)), pushed = new Set(lifted.map((x) => x.ex.id)).size;
   add('progress', 'Progresja', 2, !grow.length ? 0.2 : 1 - (lifted.length ? (0.8 * off.length + 0.4 * vague.length) / lifted.length : 0) - (pushed > 6 ? 0.3 : 0), !grow.length ? 'nic nie jest na progres ani hipertrofię' : `${plural(pushed, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')} z dokładaniem ciężaru`, [
     ...(!grow.length ? ['Wybierz kierunki, na których się skupiasz, albo ustaw rolę „Siła” albo „Hipertrofia” przy głównych ćwiczeniach.'] : []),
     ...(off.length ? [`Ćwiczenie ma rosnąć, a progresja wyłączona: ${name(off)}.`] : []),
     ...(vague.length ? [`Podaj, przy ilu powtórzeniach dołożyć ciężar: ${name(vague)}.`] : []),
-    ...(pushed > 6 ? [`Dokładasz w ${pushed} ćwiczeniach naraz. Łatwiej rosnąć w 3–5, w reszcie zmniejsz liczbę serii (utrzymanie).`] : []),
+    ...(pushed > 6 ? [`Dokładasz w ${pushed} ćwiczeniach naraz. Łatwiej rosnąć w 3–5, w reszcie zmniejsz liczbę serii.`] : []),
   ]);
 
   // Against what was really done lately

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, addKg, makeItem, moved, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
+import { keptBy, partOf } from '../src/analysis.ts';
 import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
 import { DEFAULT_PATHS, setPaths } from '../src/path.ts';
 import { pastHints } from '../src/hints.ts';
@@ -126,10 +127,9 @@ test('every new weight can be loaded, also after one that could not', () => {
   assert.equal(shifted(29, 1, E(1.25)) % 1.25, 0);
   assert.equal(addKg(40, { on: true, step: 1, pct: 2.5, round: 0.5, sessions: 1 }, E(1.25)), 1.25, 'an old rounding is not finer than the equipment');
 });
-test('maintaining may add weight and repetitions, never sets', () => {
-  const p = { reps: 10, repsMax: 13 }, flat: Row[] = Array.from({ length: 9 }, (): Row => [20, [11, 11, 10]]);
-  const keep = next(flat, I(p, { role: 'maintain' }), E(1.25)), grow = next(flat, I(p), E(1.25));
-  assert.deepEqual([keep.set.sets.length, progressionOf(keep.on.item, E(1.25, 20)).kind], [3, 'double']);
-  assert.equal(progressionOf(grow.on.item, E(1.25, 20)).kind, 'sets');
-  assert.equal(progressionOf(I(iso, { role: 'maintain' }), E()).path!.of, 1);
+test('nobody marks what is only kept up: few sets outside the priorities say it', () => {
+  const other: Exercise = { ...E(), id: 'o', direction: 'Riser' }, all = [E(), other], b = (sets: number, priorities = 'cup') => ({ ...block(), priorities, days: [{ id: 'd', name: 'D', rest: false, items: [I(), I({ sets }, { id: 'o', exerciseId: 'o' })] }, { id: 'r', name: '', rest: true, items: [] }] });
+  const part = (x: Block) => partOf(x.days[0].items[1], other, keptBy(x, all));
+  assert.deepEqual([part(b(1)), part(b(3)), part(b(1, ''))], ['maintain', 'progress', 'progress']);
+  assert.equal(progressionOf(I({ reps: 10, repsMax: 13 }, { role: 'maintain' }), E(1.25, 20)).path!.name, 'Hipertrofia');
 });

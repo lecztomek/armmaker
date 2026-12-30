@@ -1,5 +1,5 @@
 import { current, goalOf, methodFor, presets } from './methods.ts';
-import { pathOf, stepsOf, toLimit, walk, type Mark, type Walk } from './path.ts';
+import { pathOf, roleOf, stepsOf, toLimit, walk, type Mark, type Walk } from './path.ts';
 import { supersetOf } from './superset.ts';
 import { allSeries } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
@@ -649,7 +649,7 @@ function tooLight(past: WorkoutItem[], item: PlanItem, g: Progression, ex?: Exer
   if (!isKg(g.kind) || g.kind === 'feel') return [];
   const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, base) : g.top ?? (max ? base : p.repsMax ?? base);
   // A reserve of „3 or more” is taken as 4, and as more each time in a row it stays that easy; some of it is kept, less where sets go to the limit.
-  const keep = g.path?.limit ?? item.role === 'size' ? 1 : 2;
+  const keep = g.path?.limit ?? roleOf(item) === 'size' ? 1 : 2;
   return handsOf(i.twoHanded).flatMap((hand): Omit<Suggestion, 'ok' | 'need'>[] => {
     const kg = lastWeights(i)[hand], done = i.sets.filter((s) => s.done), all = done.map((s) => s.r[hand] ?? 0), easy = effortOf(i, hand) === 'easy' && !max;
     // The weight may have grown during the session; then the last one tells.
@@ -776,7 +776,7 @@ export function nextTime(ws: Workout[], w: Workout, i: WorkoutItem, exercises: E
   const newer = ws.some((x) => x.id !== w.id && x.status === 'done' && newestFirst(x, w) < 0 && (!ex?.perLocation || x.location === w.location) && x.items.some((y) => variantKey(y) === key && hasResult(y)));
   if (newer) return [];
   // The plan may have a different progression by now, and the next session goes by the plan.
-  const plan = blocks.find((b) => b.id === w.blockId)?.days.flatMap((d) => d.items).find((x) => variantKey(x) === key), item: WorkoutItem = plan && ex ? makeItem({ ...plan, role: plan.role ?? i.role }, ex) : i;
+  const plan = blocks.find((b) => b.id === w.blockId)?.days.flatMap((d) => d.items).find((x) => variantKey(x) === key), item: WorkoutItem = plan && ex ? makeItem(plan, ex) : i;
   if (!progressionLabel(item, ex)) return [{ up: false, text: 'to samo, bez progresji w planie' }];
   const lines = suggest(ws, { ...w, id: '', date: '9999-12-31' }, item, ex).map((t): NextLine & { hand: Hand } => {
     const up = t.to !== t.from || !!t.total, why = t.why ?? (t.need > 1 && !up ? `udane sesje: ${t.ok} z ${t.need}` : '');

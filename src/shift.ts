@@ -1,5 +1,5 @@
 import type { Block, Exercise } from './types.ts';
-import { grows, roleOf } from './analysis.ts';
+import { grows, keptBy, partOf } from './analysis.ts';
 import type { Span } from './length.ts';
 import { addDays } from './logic.ts';
 import type { RatioView } from './ratios.ts';
@@ -22,7 +22,7 @@ export function focusShift(b: Block, exercises: Exercise[], r: Ratios | null | u
   if (!r || !span || span.week <= WEEKS || (b.stay && addDays(b.stay, SILENCE) > now)) return null;
   const ending = span.left <= ENDING;
   if (!ending && !['stuck', 'down'].includes(verdict)) return null;
-  const items = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e && grows(roleOf(i, e, b)) ? [e] : []; });
+  const kept = keptBy(b, exercises), items = b.days.flatMap((d) => (d.rest ? [] : d.items)).flatMap((i) => { const e = exercises.find((x) => x.id === i.exerciseId); return e && grows(partOf(i, e, kept)) ? [e] : []; });
   const developed = (e: Exercise) => items.some((x) => x.id === e.id || x.direction === e.direction);
   const { weak } = weakLinks(r), other = weak.find((w) => !developed(w.exercise)), own = Math.max(0, ...weak.filter((w) => developed(w.exercise)).map((w) => w.lag));
   if (!other || other.lag < FAR || other.lag < own + AHEAD) return null;

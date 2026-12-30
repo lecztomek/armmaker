@@ -18,7 +18,7 @@ function log(rows: [number, number][], opts: { plan?: PlanItem; role?: Role; gap
     return { id: `${plan.id}${i}`, kind: 'training', blockId: block.id, blockName: '', dayIndex: 0, title: '', date: addDays(now, -(rows.length - 1 - i) * (opts.gap ?? 2)), location: 'Dom', startedAt: i, status: 'done', items: [item] };
   });
 }
-const run = (ws: Workout[]) => status(ws, block, exercises, now);
+const run = (ws: Workout[], b = block) => status(ws, b, exercises, now);
 
 test('rising weight or repetitions is progress, the same result is not', () => {
   assert.equal(run(log([[30, 5], [31, 5], [32, 5], [33, 5]])).verdict, 'good');
@@ -40,7 +40,7 @@ test('too few sessions give no verdict, one weak day changes nothing', () => {
 
 test('several lifts falling despite regular training means fatigue', () => {
   const rows: [number, number][] = [[34, 5], [34, 5], [34, 5], [31, 5], [31, 5], [30, 5]];
-  const s = run([...log(rows), ...log(rows, { plan: other[0] })]);
+  const s = run([...log(rows), ...log(rows, { plan: other[0] })], { ...block, priorities: '' });
   assert.equal(s.verdict, 'down');
   assert.ok(s.notes.some((n) => /zmęczenie/.test(n)), s.notes.join());
 });

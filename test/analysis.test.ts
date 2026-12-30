@@ -61,19 +61,19 @@ test('optional and rehab change the weight, the order does not; a late priority 
   assert.ok(analyse(late, exercises).notes.some((n) => /priorytetowe „Hammer na kracie siedząc” jest dopiero 3\./.test(n.text)));
   const first = { ...late, days: [{ ...late.days[0], items: [{ ...c, key: true }, a, b] }] };
   assert.ok(!analyse(first, exercises).notes.some((n) => /priorytetowe/.test(n.text)));
-  assert.equal(roleOf({ ...c, key: true }, { id: 'x', direction: 'Riser' }, block), 'progress');
+  assert.equal(roleOf({ ...c, key: true }), 'progress');
 });
 
 test('an exercise without weight is never pushed; progression comes from the plan', () => {
   const by = (id: string) => exercises.find((e) => e.id === id)!, item = block.days[0].items[3];
   const band = by('facepull'), machine = { ...band, id: 'machine', weighted: true };
   const reps = { ...item, role: 'progress' as const, protocol: { type: 'reps' as const, sets: 3, reps: 15 } };
-  const see = (i: PlanItem, e: Exercise) => [hasWeight(i.protocol, e), roleOf(i, e, block), progressionLabel(i, e) !== '', warmupOf(i, e).length > 0];
-  assert.deepEqual(see({ ...reps, role: undefined }, band), [false, 'maintain', false, false]);
+  const see = (i: PlanItem, e: Exercise) => [hasWeight(i.protocol, e), roleOf(i), progressionLabel(i, e) !== '', warmupOf(i, e).length > 0];
+  assert.deepEqual(see({ ...reps, role: undefined }, band), [false, 'size', false, false]);
   assert.equal(progressionLabel(reps, band), '', 'nothing by itself');
   assert.equal(progressionLabel(setKind(reps, 'reps', band), band), '+1 powt. po udanej sesji');
   assert.deepEqual(see(reps, machine), [true, 'progress', true, true]);
-  assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'maintain', true, true], 'a filler with weight');
+  assert.deepEqual(see({ ...reps, role: 'maintain', progression: { on: true, step: 1, sessions: 1 } }, machine), [true, 'size', true, true], 'a filler with weight');
   assert.equal(protocolLabel(firstProtocol(by('wojnar'))), '3×Ch10');
 });
 

@@ -1,5 +1,5 @@
 import type { Block, Exercise } from './types.ts';
-import { grows, isNamed, namesBack, roleOf, weights } from './analysis.ts';
+import { isNamed, namesBack, roleOf, weights } from './analysis.ts';
 import { fmt, plural } from './logic.ts';
 import { BACK, DIRECTIONS } from './seed.ts';
 import type { LiftStatus } from './status.ts';
@@ -19,7 +19,7 @@ export function focusReport(b: Block, exercises: Exercise[], lifts: LiftStatus[]
     if (d.rest) return [];
     const w = weights(d.items);
     return d.items.flatMap((i, n) => {
-      const ex = exercises.find((e) => e.id === i.exerciseId), role = roleOf(i, ex, b);
+      const ex = exercises.find((e) => e.id === i.exerciseId), role = roleOf(i);
       return ex && role !== 'rehab' ? [{ day, dir: ex.direction, role, sets: i.protocol.sets * w[n], optional: i.optional }] : [];
     });
   });
@@ -30,7 +30,6 @@ export function focusReport(b: Block, exercises: Exercise[], lifts: LiftStatus[]
     const mine = used.filter((u) => u.dir === direction), sets = setsOf(direction), days = new Set(mine.map((u) => u.day)).size, perWeek = one(days * cycle), issues: string[] = [];
     if (!mine.length) issues.push('nie ma żadnego ćwiczenia w planie');
     else {
-      if (!mine.some((u) => grows(u.role))) issues.push('żadne ćwiczenie nie ma roli „Siła” ani „Hipertrofia”');
       if (mine.every((u) => u.optional)) issues.push('tylko ćwiczenia opcjonalne');
     }
     const trends = lifts.filter((l) => exercises.find((e) => e.id === l.key.split('|')[0])?.direction === direction).map((l) => l.trend);
@@ -39,7 +38,7 @@ export function focusReport(b: Block, exercises: Exercise[], lifts: LiftStatus[]
 
   const hints: string[] = [];
   if (!picked.length) hints.push('Zaznacz 1–3 kierunki.');
-  if (picked.length > 3) hints.push(`${plural(picked.length, 'priorytet', 'priorytety', 'priorytetów')} to za dużo naraz. Wybierz najwyżej 3, resztę zostaw na utrzymaniu.`);
+  if (picked.length > 3) hints.push(`${plural(picked.length, 'priorytet', 'priorytety', 'priorytetów')} to za dużo naraz. Wybierz najwyżej 3, resztę zostaw z mniejszą liczbą serii.`);
   if (used.length) {
     const low = goals.filter((g) => g.sets > 0).sort((a, z) => a.sets - z.sets)[0];
     const more = low ? DIRECTIONS.filter((d) => !picked.includes(d) && setsOf(d) >= 5 && setsOf(d) > low.sets) : [];

@@ -2,6 +2,8 @@ import { methodFor, methodName, methods } from './methods.ts';
 import { joinedNext } from './superset.ts';
 import type { Block, Exercise, PlanItem, Protocol, Role } from './types.ts';
 import { fmt, isWeighted, typesOf, warmupOf } from './logic.ts';
+import { roleOf } from './path.ts';
+export { roleOf };
 import { BACK } from './seed.ts';
 
 /** Column order of the plan table: hand and forearm first, then arm and trunk. */
@@ -120,24 +122,28 @@ export const isNamed = (b: Block | undefined, direction: string) =>
   (BACK.includes(direction) && namesBack(b)) ||
   direction.toLowerCase().split(' / ').some((p) => (b?.priorities.toLowerCase() ?? '').includes(p));
 
-export const ROLES: [Role, string][] = [['progress', 'Siła'], ['size', 'Hipertrofia'], ['maintain', 'Utrzymanie'], ['rehab', 'Rehab']];
+export const ROLES: [Role, string][] = [['progress', 'Siła'], ['size', 'Hipertrofia'], ['rehab', 'Rehab']];
 /** Roles that are meant to improve. */
 export const grows = (r: Role | undefined) => r === 'progress' || r === 'size';
-/** Maintaining means fewer sets, not the same weight for ever; only rehab never adds. */
+/** Only rehab never adds. */
 export const adds = (r: Role | undefined) => r !== 'rehab';
-export const ROLE_HINT: Record<Role, string> = {
+export const ROLE_HINT: Partial<Record<Role, string>> = {
   progress: 'Rośnie siła: ciężko, mało powtórzeń, dokładasz ciężar.', size: 'Rośnie mięsień: zwykle 6–15 powtórzeń, blisko upadku, najpierw powtórzenia, potem ciężar.',
-  maintain: 'Mniej serii, ale nadal ciężko. Ciężar może rosnąć, gdy sesje się udają.', rehab: 'Lekko i bez bólu, nie liczy się do objętości.',
+  rehab: 'Lekko i bez bólu, nie liczy się do objętości.',
 };
 /** Repetitions or holds that build muscle well. */
 export const isGrowthSet = (i: PlanItem) => i.protocol.type === 'free' || sizeSet(i) >= 0.8;
-/** Set by hand, else progress for the block's priorities and maintenance for the rest. Without priorities all is progress. */
-/** Without weight an exercise is maintained unless the plan says otherwise. */
-export function roleOf(i: PlanItem, ex: Pick<Exercise, 'id' | 'direction' | 'weighted'> | undefined, b: Block | undefined): Role {
-  if (!isWeighted(ex)) return i.role ?? 'maintain';
-  const direction = ex?.direction;
-  return i.role ?? (i.key || !b?.priorities.trim() || (direction && isNamed(b, direction)) ? 'progress' : 'maintain');
+/** Directions that the plan only keeps up: outside the priorities, with less than 8 sets a week. Nobody marks them, the plan shows it. */
+export function keptBy(b: Block | undefined, exercises: Exercise[]): (direction?: string) => boolean {
+  if (!b?.priorities.trim()) return () => false;
+  const sets = new Map<string, number>();
+  for (const i of b.days.flatMap((d) => (d.rest ? [] : d.items))) { const dir = exercises.find((e) => e.id === i.exerciseId)?.direction; if (dir && i.role !== 'rehab') sets.set(dir, (sets.get(dir) ?? 0) + (i.protocol.sets * (i.optional ? 0.5 : 1) * 7) / Math.max(1, b.days.length)); }
+  return (dir) => !!dir && !isNamed(b, dir) && (sets.get(dir) ?? 0) < 8;
 }
+/** Without weight there is nothing to judge unless a role was picked. */
+const isJudged = (i: PlanItem, ex: Pick<Exercise, 'id' | 'weighted'> | undefined) => isWeighted(ex) || (!!i.role && i.role !== 'maintain');
+/** The role in the whole plan: what is only kept up is not expected to grow. */
+export const partOf = (i: PlanItem, ex: Exercise | undefined, kept: (direction?: string) => boolean): Role => { const role = roleOf(i); return role !== 'rehab' && (kept(ex?.direction) || !isJudged(i, ex)) ? 'maintain' : role; };
 
 /** Muscles that a day hits hard as the main ones. */
 const heavyOn = (d: Block['days'][number], exercises: Exercise[]) => new Set((d.rest ? [] : d.items).filter((i) => i.role !== 'rehab' && styleOf(i) === 'strength' && i.protocol.sets >= 3)
@@ -194,9 +200,10 @@ export function analyse(b: Block, exercises: Exercise[]): BlockAnalysis {
   }
   const perWeek = 7 / Math.max(1, b.days.length);
   const used = exercises.filter((e) => days.flat().some((i) => i.exerciseId === e.id));
+  const kept = keptBy(b, exercises);
   const mainOf = (ok: (r: Role) => boolean) => new Set(days.flat().flatMap((i) => {
     const e = used.find((x) => x.id === i.exerciseId);
-    return e && ok(roleOf(i, e, b)) ? musclesOf(e).main : [];
+    return e && ok(partOf(i, e, kept)) ? musclesOf(e).main : [];
   })), priority = mainOf(grows), bigger = mainOf((r) => r === 'size');
   const weeks = Object.fromEntries(MUSCLES.map((k): [Muscle, MuscleWeek] => {
     const raw = all.muscles[k] ?? empty();

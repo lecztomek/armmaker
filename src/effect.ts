@@ -1,5 +1,5 @@
 import type { Block, Exercise, PlanItem } from './types.ts';
-import { analyse, grows, heavySet, MUSCLES, musclesOf, repsOf, roleOf, sizeSet } from './analysis.ts';
+import { analyse, grows, heavySet, MUSCLES, musclesOf, repsOf, keptBy, partOf, roleOf, sizeSet } from './analysis.ts';
 import { chosen } from './focus.ts';
 
 /**
@@ -24,11 +24,11 @@ const massOf = (dose: number) => curve(dose, 8, 20);
 export const SESSION_CAP = 10;
 
 export function planEffect(b: Block, exercises: Exercise[]): Effect | null {
-  const week = 7 / Math.max(1, b.days.length), picked = chosen(b);
+  const week = 7 / Math.max(1, b.days.length), picked = chosen(b), kept = keptBy(b, exercises);
   const rows = b.days.flatMap((d, day) => {
     let place = 0;
     return d.rest ? [] : d.items.flatMap((i) => {
-      const ex = exercises.find((e) => e.id === i.exerciseId), role = roleOf(i, ex, b);
+      const ex = exercises.find((e) => e.id === i.exerciseId), role = partOf(i, ex, kept);
       return ex && role !== 'rehab' ? [{ day, i, ex, role, place: place++, sets: i.protocol.sets * (i.optional ? 0.5 : 1) }] : [];
     });
   });
@@ -71,8 +71,8 @@ export function bestChanges(b: Block, exercises: Exercise[], aim: Aim): Change[]
   const full = analyse(b, exercises).weeks, dirs = base.dirs;
   b.days.forEach((d, day) => !d.rest && d.items.forEach((i, n) => {
     const ex = exercises.find((e) => e.id === i.exerciseId), dir = ex?.direction ?? '';
-    if (!ex || !dirs.includes(dir) || roleOf(i, ex, b) === 'rehab') return;
-    const size = roleOf(i, ex, b) === 'size';
+    if (!ex || !dirs.includes(dir) || roleOf(i) === 'rehab') return;
+    const size = roleOf(i) === 'size';
     const put = (x: PlanItem) => (items: PlanItem[]) => items.map((y) => (y.id === i.id ? x : y));
     if (i.protocol.sets < 5) attempt(dir, `${one(day)}: ${ex.name} o 1 serię więcej`, day, put({ ...i, protocol: { ...i.protocol, sets: i.protocol.sets + 1 } }));
     if (i.protocol.type === 'reps' && aim !== 'mass' && !size && repsOf(i) > 5) attempt(dir, `${one(day)}: ${ex.name} po 5 powtórzeń zamiast ${Math.round(repsOf(i))}, ciężej`, day, put({ ...i, protocol: { ...i.protocol, reps: 5, repsMax: null } }));

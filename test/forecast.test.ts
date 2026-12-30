@@ -66,12 +66,13 @@ test('stagnation counts sessions since the last rise on any hand', () => {
   assert.equal(stagnation({ ...s, points: [30, 31, 31, 30.5, 31].map((P, i) => ({ date: `2026-01-0${i + 1}`, kg: { P } })) }), 3);
 });
 
-test('role comes from priorities unless set, and only rehab never suggests more weight', () => {
+test('role comes from the repetitions unless set, and only rehab never suggests more weight', () => {
   const [pron, , hammer] = block.days[0].items;
-  assert.equal(roleOf(pron, { id: 'x', direction: 'Pronacja' }, block), 'progress');
-  assert.equal(roleOf(hammer, { id: 'x', direction: 'Riser' }, block), 'maintain');
-  assert.equal(roleOf({ ...pron, role: 'rehab' }, { id: 'x', direction: 'Pronacja' }, block), 'rehab');
-  assert.equal(roleOf(hammer, { id: 'x', direction: 'Riser' }, { ...block, priorities: '' }), 'progress');
+  assert.equal(roleOf(pron), 'progress');
+  assert.equal(roleOf({ ...hammer, role: undefined, protocol: { ...hammer.protocol, reps: 10 } }), 'size');
+  assert.equal(roleOf({ ...hammer, role: 'maintain' }), 'progress', 'picked in an older plan: the sets tell');
+  assert.equal(roleOf({ ...pron, role: 'rehab' }), 'rehab');
+  assert.equal(roleOf(hammer), 'progress');
   assert.equal(progressionLabel({ ...pron, role: 'rehab' }), '');
   assert.equal(progressionLabel({ ...pron, role: 'maintain' }), 'do 15 s, potem +2,5%', 'maintaining is fewer sets, not a frozen weight');
   assert.equal(progressionLabel({ ...pron, role: 'progress' }), 'do 15 s, potem +2,5%');

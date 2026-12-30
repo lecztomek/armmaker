@@ -68,7 +68,7 @@ function MethodSheet({ m: first, taken, onSave, onRemove, onClose }: { m: Method
 export function PresetsMenu() {
   const s = useStore(), [edit, setEdit] = useState<Preset | null>(null), wide = useWide(), list = presets();
   const put = (next: Preset[]) => save('settings', { ...s.settings, progressions: next, offered: DEFAULT_PRESETS.map((p) => p.id) });
-  const uses = (id: string) => new Set(s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days.flatMap((d) => (d.rest ? [] : d.items.filter((i) => { const ex = s.exercises.find((e) => e.id === i.exerciseId), g = progressionOf({ ...i, role: roleOf(i, ex, b) }, ex); return g.on && g.preset === id; }).map((i) => i.exerciseId))))).size;
+  const uses = (id: string) => new Set(s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days.flatMap((d) => (d.rest ? [] : d.items.filter((i) => { const ex = s.exercises.find((e) => e.id === i.exerciseId), g = progressionOf({ ...i, role: roleOf(i) }, ex); return g.on && g.preset === id; }).map((i) => i.exerciseId))))).size;
   /** Whatever uses it keeps the rule as it is now, only without the link to the list. */
   const drop = (id: string) => {
     const keep = <T extends { progression?: Progression | null }>(x: T): T => (x.progression?.preset === id ? { ...x, progression: { ...current(x.progression), preset: undefined } } : x);
