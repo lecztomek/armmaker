@@ -262,7 +262,7 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
     items: w.items.map((was) => {
       if (was.protocol.type === 'test' || was.sets.some((s) => s.done)) return was;
       const ex = exercises.find((e) => e.id === was.exerciseId), base = was.baseSets ?? was.protocol.sets, plain: WorkoutItem = was.baseReps ? (({ baseReps: _, ...x }) => ({ ...x, protocol: asPlanned(was) }))(was) : was, way = onPath(all, w, was, ex), grown = progressionOf(way.item, way.ex), n = grown.on && grown.kind === 'sets' ? suggest(all, w, was, ex)[0]?.sets ?? base : null;
-      const it: WorkoutItem = grown.on && grown.path?.heavy?.at === way.item.at && grown.kind === 'heavy' ? { ...plain, baseReps: { reps: plain.protocol.reps, repsMax: plain.protocol.repsMax }, protocol: { ...plain.protocol, reps: grown.goal!, repsMax: null } } : n == null ? plain : { ...plain, baseSets: base, protocol: { ...plain.protocol, sets: n }, sets: Array.from({ length: n }, () => newSet(was.protocol, was.twoHanded)) };
+      const it: WorkoutItem = grown.on && grown.kind === 'heavy' && suggest(all, w, was, ex).length ? { ...plain, baseReps: { reps: plain.protocol.reps, repsMax: plain.protocol.repsMax }, protocol: { ...plain.protocol, reps: grown.goal!, repsMax: grown.top! } } : n == null ? plain : { ...plain, baseSets: base, protocol: { ...plain.protocol, sets: n }, sets: Array.from({ length: n }, () => newSet(was.protocol, was.twoHanded)) };
       const perLoc = ex?.perLocation ?? false;
       // Reps and seconds that grow from session to session start from what was reached last time.
       // What the progression says is written in at once; the training only tells what is different from the last time.
@@ -479,7 +479,7 @@ export function adherence(ws: Workout[]): Adherence {
   return { ...a, rest: avg(rest), plannedRest: avg(wanted) };
 }
 
-export const KIND_NAME: Record<ProgressionKind, string> = { feel: 'Jak ciężko poszło', weight: 'Klasyczna', double: 'Powtórzenia, potem ciężar', sets: 'Serie, potem ciężar', heavy: 'Ciężej, mniej powtórzeń', hold: 'Czas, potem ciężar', reps: 'Powtórzenia', time: 'Czas' };
+export const KIND_NAME: Record<ProgressionKind, string> = { feel: 'Jak ciężko poszło', weight: 'Klasyczna', double: 'Powtórzenia, potem ciężar', sets: 'Serie, potem ciężar', heavy: 'Ciężej od mniejszej liczby powtórzeń', hold: 'Czas, potem ciężar', reps: 'Powtórzenia', time: 'Czas' };
 /** Progressions that make sense for this kind of sets; the first one is the default. */
 export function kindsOf(item: PlanItem, ex?: Exercise): ProgressionKind[] {
   const p = item.protocol, kg = hasWeight(p, ex);
@@ -532,10 +532,9 @@ function onStep(item: PlanItem, ex: Exercise | undefined, kinds: ProgressionKind
   const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1), limit: toLimit(path), ...(Object.keys(back).length ? { back } : {}) } };
   // The path tells how much to keep in reserve, so it also tells what „only just” means.
   // Where the repetitions start again from the bottom the reserve comes back by itself, and sets to failure are always „only just”.
-  if (g.kind !== 'feel') g.spare = !toLimit(path) && g.kind !== 'double' && p.type !== 'max';
-  const heavy = steps.findIndex((x) => x.rule.kind === 'heavy');
-  if (heavy >= 0) g.path!.heavy = { at: heavy, reps: fewer(base, steps[heavy].rule) };
-  if (g.kind === 'heavy') g.goal = g.path!.heavy!.reps;
+  if (g.kind !== 'feel') g.spare = !toLimit(path) && g.kind !== 'double' && g.kind !== 'heavy' && p.type !== 'max';
+  // From fewer repetitions back up to those of the plan; when one step of weight is worth more than that, a bit higher.
+  if (g.kind === 'heavy') { g.goal = fewer(base, g); g.top = Math.max(p.repsMax ?? base, Math.min(base + MOST, Math.ceil(g.goal + j * (30 + g.goal) - 0.25))); }
   if (g.kind === 'hold') g.goal = Math.max(topSecs(g, base), base + more);
   if (p.type === 'max' && g.kind === 'weight') g.goal = base + more;
   if (g.kind === 'double') g.top = Math.max(p.repsMax ?? base + 3, base + more);
@@ -565,7 +564,7 @@ export function telling(list: { w: Workout; i: WorkoutItem }[]): { w: Workout; i
 export function placed<T extends PlanItem>(list: { w: Workout; i: WorkoutItem }[], item: T, ex: Exercise | undefined, other?: PerHand): { item: T; ex: Exercise | undefined; walk: Walk | null } {
   const told = telling(list), sized = ex && !Object.values(ex.work ?? {}).some(Boolean) ? { ...ex, work: told[0] ? lastWeights(told[0].i) : other } : ex, g = progressionOf(item, sized);
   if (!g.path || !g.on) return { item, ex, walk: null };
-  const at = walk(told.map((x) => markOf(x.w, x.i)), handsOf(!!ex?.twoHanded), isTimed(item.protocol), item.protocol.sets, g.path.of, g.path.after, g.path.back, g.path.heavy);
+  const at = walk(told.map((x) => markOf(x.w, x.i)), handsOf(!!ex?.twoHanded), isTimed(item.protocol), item.protocol.sets, g.path.of, g.path.after, g.path.back);
   return { item: { ...item, at: at.at }, ex: sized, walk: at };
 }
 /** The same for the training that comes or runs. */
@@ -615,7 +614,7 @@ export function progressionLabel(item: PlanItem, ex?: Exercise): string {
   const spare = g.spare && p.type !== 'max' && !(g.path && g.kind !== 'weight') ? ', jeśli nie ledwo' : '';
   if (g.kind === 'double') return `do ${g.top ?? p.repsMax} powt., potem ${addLabel(g)}${spare}`;
   if (g.kind === 'sets') return `do ${topSets(g, p.sets)} serii, potem ${addLabel(g)}${spare}`;
-  if (g.kind === 'heavy') return `po ${plural(g.goal ?? fewer(p.reps ?? 5, g), 'powtórzeniu', 'powtórzenia', 'powtórzeń')}, ciężej, ${addLabel(g)}${spare}`;
+  if (g.kind === 'heavy') return `ciężej, od ${g.goal ?? fewer(p.reps ?? 5, g)} do ${g.top ?? p.repsMax ?? p.reps} powt., potem ${addLabel(g)}`;
   if (g.kind === 'hold') return `do ${topSecs(g, p.secs ?? 10)} s, potem ${addLabel(g)}${spare}`;
   if (g.kind === 'feel') return `${addLabel(g)} przy zapasie 1–2, ledwo = bez zmian`;
   return `${addLabel(g)} ${after}${isKg(g.kind) ? spare : cap}`;
@@ -696,7 +695,8 @@ function tooHeavy(past: WorkoutItem[], item: PlanItem, g: Progression, ex?: Exer
  * when reps or seconds grow, what was reached the last time.
  */
 export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: Exercise): Suggestion[] {
-  const on = onPath(ws, cur, item, known), ex = on.ex, g = progressionOf(on.item, ex), q = asPlanned(item), p: Protocol = g.kind === 'heavy' ? { ...q, reps: g.goal!, repsMax: null } : q, need = g.sessions, now = { ...on.item, protocol: p };
+  const on = onPath(ws, cur, item, known), ex = on.ex, rule = progressionOf(on.item, ex), heavy = rule.kind === 'heavy', q = asPlanned(item), p: Protocol = heavy ? { ...q, reps: rule.goal!, repsMax: rule.top! } : q,
+    g: Progression = heavy ? { ...rule, kind: 'double' } : rule, need = g.sessions, now = { ...on.item, protocol: p };
   if (!progressionLabel(on.item, ex)) return [];
   const key = variantKey(item);
   const past = ws.filter((w) => w.id !== cur.id && w.status === 'done' && newestFirst(cur, w) < 0 && (!ex?.perLocation || w.location === cur.location))
@@ -713,18 +713,20 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
   };
   const pain = past[0].effort === 'pain', round = (n: number) => Math.round(n * 1000) / 1000;
   // Between the plain sets and fewer repetitions with more weight the kilograms are counted anew, as everywhere: 1 + reps / 30.
-  if (!!past[0].baseReps !== (g.kind === 'heavy') && (past[0].baseReps || !pain)) {
+  if (!!past[0].baseReps !== heavy && (past[0].baseReps || !pain)) {
     const step = stepOf(g, ex), low = (i: WorkoutItem, h: Hand) => Math.min(...i.sets.filter((s) => s.done).map((s) => s.r[h] ?? 0)), base = p.reps ?? 5;
     return handsOf(item.twoHanded).flatMap((hand): Suggestion[] => {
       const kg = lastWeights(past[0])[hand], r = low(past[0], hand);
       if (!kg) return [];
-      if (g.kind === 'heavy') {
-        const fits = Math.floor((kg * (30 + r)) / (31 + base) / step + 1e-9) * step;
-        return [{ hand, unit: 'kg', from: kg, to: r >= (q.reps ?? 5) ? Math.max(moved(kg, step, step), onGrid(fits, step)) : onGrid(fits, step) || kg, ok: 0, need, why: `teraz ciężej, po ${plural(base, 'powtórzeniu', 'powtórzenia', 'powtórzeń')}` }];
+      if (heavy) {
+        // One repetition is kept in reserve, but one step up is worth it also without any. A step that does not fit yet has to be earned with repetitions.
+        const felt = effortOf(past[0], hand), can = (kg * (30 + r + (RESERVE[felt!] ?? 0))) / (30 + base), up = moved(kg, step, step), fits = Math.floor((can * (30 + base)) / (31 + base) / step + 1e-9) * step;
+        if (up <= can * 1.005) return [{ hand, unit: 'kg', from: kg, to: Math.max(up, onGrid(fits, step)), ok: 0, need, why: `teraz ciężej, od ${base} do ${plural(p.repsMax!, 'powtórzenia', 'powtórzeń', 'powtórzeń')}` }];
+        const reps = Math.min(p.repsMax!, r + (felt === 'easy' ? 2 : 1));
+        return r >= (q.reps ?? 5) && r < p.repsMax! ? [{ hand, unit: 'powt.', from: r, to: reps, ok: 0, need, why: `${fmt(step)} kg to jeszcze za dużo, najpierw do ${plural(p.repsMax!, 'powtórzenia', 'powtórzeń', 'powtórzeń')}` }]
+          : [{ hand, unit: 'kg', from: kg, to: r >= base ? kg : onGrid(fits, step) || kg, ok: 0, need, why: `teraz od ${base} do ${plural(p.repsMax!, 'powtórzenia', 'powtórzeń', 'powtórzeń')}` }];
       }
-      // Never under what the sets before that step were worth.
-      const end = past.findIndex((i) => !i.baseReps), were = end < 0 ? past : past.slice(0, end), did = were.filter((i) => low(i, hand) >= i.protocol.reps!).map((i) => lastWeights(i)[hand] ?? 0), then = end < 0 ? undefined : past[end];
-      const top = Math.max(0, ...did) || kg, to = Math.max(onGrid((top * (30 + (past[0].protocol.reps ?? 3))) / (30 + base), step), then && low(then, hand) >= base ? onGrid(((lastWeights(then)[hand] ?? 0) * (30 + low(then, hand))) / (30 + base), step) : 0);
+      const to = onGrid((kg * (30 + Math.max(r, 1))) / (30 + base), step);
       return [{ hand, unit: 'kg', from: kg, to, ok: 0, need, why: pain ? PAIN : `wracasz do ${plural(base, 'powtórzenia', 'powtórzeń', 'powtórzeń')}` }];
     });
   }

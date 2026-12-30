@@ -21,7 +21,7 @@ export const methodFor = (p: Omit<Protocol, 'sets'>): Method | undefined => list
 
 /** Repetitions of MAX sets after which weight grows. */
 export const goalOf = (m?: Method): number => m?.goal || (m?.progression?.kind !== 'reps' && m?.progression?.goal) || 10;
-/** Repetitions left on the step with more weight; as many as before: there is nothing to take off. */
+/** Repetitions the step with more weight starts from; as many as before: there is nothing to take off. */
 export const fewer = (base: number, g: Progression): number => Math.min(base, Math.max(2, base - Math.max(1, g.by ?? 2)));
 const rule = (r: Partial<Progression>): Progression => ({ on: true, kind: 'weight', step: 0.5, pct: 2.5, sessions: 1, goal: null, ...r });
 /** Ready progressions to pick from; the first one of a kind is the usual one for sets that grow this way. */
@@ -31,7 +31,7 @@ export const DEFAULT_PRESETS: Preset[] = [
   { id: 'slow', name: 'Klasyczna wolna', rule: rule({ goal: 10, pct: null, step: 0.5, sessions: 2 }) },
   { id: 'double', name: 'Powtórzenia, potem ciężar', rule: rule({ kind: 'double' }) },
   { id: 'sets', name: 'Serie, potem ciężar', rule: rule({ kind: 'sets', goal: 5 }) },
-  { id: 'heavy', name: 'Ciężej, mniej powtórzeń', rule: rule({ kind: 'heavy', by: 2 }) },
+  { id: 'heavy', name: 'Ciężej od mniejszej liczby powtórzeń', rule: rule({ kind: 'heavy', by: 2 }) },
   { id: 'hold', name: 'Czas, potem ciężar', rule: rule({ kind: 'hold', goal: 15, by: 2 }) },
   { id: 'feel', name: 'Jak ciężko poszło', rule: rule({ kind: 'feel' }) },
   { id: 'reps', name: 'Więcej powtórzeń', rule: rule({ kind: 'reps', step: 1, pct: null }) },

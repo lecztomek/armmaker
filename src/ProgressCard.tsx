@@ -40,7 +40,7 @@ const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, 
 const maxNow = (v: View) => { const p = v.paces.filter((x) => x.why); return p.length ? `${p[0].why!.guess || v.max?.est ? 'ok. ' : ''}${v.paces.flatMap((x, i) => (x.why ? [`${tag(v.kg[i][0])}${fmt(Math.round(x.why.max * 10) / 10)}`] : [])).join(' · ')} kg` : ''; };
 /** Step by step, where the realistic weight comes from. */
 function RealWhy({ v }: { v: View }) {
-  const p = v.item.protocol, reps = p.type === 'max' ? v.g.goal ?? 10 : v.g.kind === 'heavy' ? v.g.goal ?? 3 : v.g.top ?? p.repsMax ?? p.reps ?? 5, sets = p.type === 'iso' ? `${v.g.kind === 'hold' ? topSecs(v.g, p.secs ?? 10) : p.secs ?? 10} s trzymania` : plural(reps, 'powtórzeniu', 'powtórzeniach', 'powtórzeniach');
+  const p = v.item.protocol, reps = p.type === 'max' ? v.g.goal ?? 10 : v.g.top ?? p.repsMax ?? p.reps ?? 5, sets = p.type === 'iso' ? `${v.g.kind === 'hold' ? topSecs(v.g, p.secs ?? 10) : p.secs ?? 10} s trzymania` : plural(reps, 'powtórzeniu', 'powtórzeniach', 'powtórzeniach');
   return (
     <details className="realwhy"><summary>Skąd to?</summary><div>
       {v.kg.map(([h, kg], i) => {

@@ -48,8 +48,9 @@ export function Help() {
             <li>Gdy zrobisz wszystkie serie tak, jak w planie, następnym razem jest trudniej. Gdy czegoś zabraknie, ciężar zostaje.</li>
             <li><b>Automatyczna</b> idzie po ścieżce i działa sama. Osobną mają siła, hipertrofia i iso.</li>
             <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia, a w iso sekundy.</li>
-            <li>Gdy 2 treningi z rzędu nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z ciężaru na powtórzenia. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
-            <li>W sile ostatni krok to <b>ciężej, mniej powtórzeń</b>: z 3×5 robi się 3×3 z większym ciężarem, najwyżej kilka treningów. Potem wracasz do 3×5. Jeśli ciężar przy tym nie wzrósł, apka pyta, co dalej.</li>
+            <li>Gdy 2 treningi z rzędu nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z dokładania ciężaru na budowanie powtórzeń. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
+            <li><b>Siła:</b> gdy 3×5 stanie, apka daje większy ciężar po 3/3/3. Tym samym ciężarem dochodzisz do 5/5/5, a potem znowu jest ciężej.</li>
+            <li>Wszystko zależy od tego, ile procent ciężaru to najmniejszy skok. Do 4,5% najpierw po prostu dokładasz ciężar. Gdy skok jest większy, od razu idziesz od 3 powtórzeń w górę, a przy bardzo dużym do 6 albo więcej.</li>
             <li>W hipertrofii i iso apka dokłada serie. Gdy dadzą więcej kg, wraca do powtórzeń albo sekund. Zmienisz to przy kroku ścieżki: Plan → Metody treningowe → Progresja.</li>
             <li>Apka sama ustala, ile zapasu zostawić: w sile i iso 1–2, w hipertrofii 0–1. „Ledwo” w sile znaczy: powtórz ten ciężar. „Zapas 3+” znaczy: za lekko, więc skok będzie większy, a gdy nie da się tyle dołożyć, od razu o 2–3 powtórzenia więcej.</li>
             <li>Gdy brakuje dużo powtórzeń, apka sama zmniejszy ciężar. W seriach MAX „Ledwo” niczego nie wstrzymuje, bo robisz je do końca.</li>

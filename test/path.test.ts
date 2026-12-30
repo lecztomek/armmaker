@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, addKg, makeItem, markOf, protocolLabel, variantKey, moved, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
+import { addDays, addKg, makeItem, protocolLabel, variantKey, moved, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
 import { keptBy, partOf } from '../src/analysis.ts';
 import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
-import { DEFAULT_PATHS, paths, setPaths, walk } from '../src/path.ts';
+import { DEFAULT_PATHS, paths, setPaths } from '../src/path.ts';
 import { pastHints } from '../src/hints.ts';
 import { plateaus } from '../src/plateau.ts';
 import type { Block, Effort, Exercise, PlanItem, Protocol, Workout, WorkoutItem } from '../src/types.ts';
@@ -21,9 +21,9 @@ const five = [5, 5, 5], bad = [5, 4, 4];
 test('the least step decides between weight and repetitions', () => {
   assert.equal(kind(E(0.5, 20))[0], 'weight');
   assert.equal(kind(E(1, 24))[0], 'weight');
-  assert.deepEqual(kind(E(1, 16)), ['double', 8]);
-  assert.deepEqual(kind(E(2.5, 20)), ['double', 10]);
-  assert.deepEqual(kind(E(5, 10)), ['double', 11], 'never without end');
+  assert.deepEqual(kind(E(1, 16)), ['heavy', 5]);
+  assert.deepEqual(kind(E(2.5, 20)), ['heavy', 7]);
+  assert.deepEqual(kind(E(5, 10)), ['heavy', 11], 'never without end');
   assert.deepEqual([kind(E(0.5, 30), I({ type: 'max', reps: null })), kind(E(1, 16), I({ type: 'max', reps: null }))], [['weight', 10], ['weight', 13]]);
 });
 test('strength, muscle and holds have their own paths', () => {
@@ -35,19 +35,15 @@ test('strength, muscle and holds have their own paths', () => {
 });
 test('without a typed weight the first trainings tell how big the step is', () => {
   assert.equal(next([[16, five]], I(), E(1)).on.item.at, 0);
-  assert.deepEqual([next([[16, five]], I(), E(1)).tip.unit, next([[36, five]], I(), E(1)).tip.unit], ['powt.', 'kg']);
-  assert.equal(next([[16, five]], I(), E(1)).tip.to, 6);
+  assert.deepEqual([next([[16, five]], I(), E(1)).tip.unit, next([[36, five]], I(), E(1)).tip.unit], ['kg', 'kg']);
+  assert.deepEqual([[16, 1], [36, 1]].map(([kg, step]) => next([[kg, five]], I(), E(step)).set.sets[0].r.B), [3, 5], '17 kg from three repetitions, 37 kg straight away');
 });
-test('goes on by itself: a little lighter and the next progression, already taken in the training', () => {
+test('goes on by itself: heavier and the next progression, already taken in the training', () => {
   const a = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad]]);
   assert.equal(a.on.item.at, 1);
-  assert.deepEqual([a.tip.from, a.tip.to], [32, 30.5]);
-  assert.match(a.tip.why!, /^2 treningi bez poprawy, teraz: do 8 powt\., potem/);
-  assert.deepEqual([a.set.w.B, a.set.sets[0].r.B], [30.5, 5]);
-  const b = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [30.5, five]]);
-  assert.deepEqual([b.on.item.at, b.tip.unit, b.tip.to, b.set.sets[0].r.B, b.set.w.B], [1, 'powt.', 6, 6, 30.5]);
-  const c = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [30.5, five], [30.5, [8, 8, 8]]]);
-  assert.deepEqual([c.tip.unit, c.tip.to, c.set.sets[0].r.B], ['kg', 31.5, 5]);
+  assert.deepEqual([a.tip.from, a.tip.to], [32, 32.5]);
+  assert.match(a.tip.why!, /^teraz ciężej, od 3 do 5 powtórzeń$/);
+  assert.deepEqual([a.set.w.B, a.set.sets[0].r.B], [32.5, 3]);
 });
 test('a step that works stays, a break and another plan start again', () => {
   assert.equal(next([[30, five], [31, five], [32, five], [33, five], [34, five]]).on.item.at, 0);
@@ -60,34 +56,35 @@ test('stands only at the end of the path, and each change is written down', () =
   const p = plateaus(ws.slice(0, 5), block(), [E()])[0];
   assert.deepEqual([p.state, p.stands, p.path!.at, p.moves.length], ['check', true, 1, 1]);
   const all = run([...rows, ...Array.from({ length: 5 }, (): Row => [30, bad])], I(), E()), q = plateaus(all, block(), [E()])[0];
-  assert.deepEqual([q.state, q.path!.at, q.path!.of], ['stuck', 2, 3]);
-  assert.deepEqual(pastHints(all, [block()], [E()]).map((h) => h.answer), ['Apka przeszła na „Ciężej, mniej powtórzeń”', 'Apka przeszła na „Powtórzenia, potem ciężar”']);
+  assert.deepEqual([q.state, q.path!.at, q.path!.of], ['stuck', 1, 2]);
+  assert.deepEqual(pastHints(all, [block()], [E()]).map((h) => h.answer), ['Apka przeszła na „Ciężej od mniejszej liczby powtórzeń”']);
 });
-test('strength that stands goes heavier with fewer repetitions, then back to the plain sets with more weight', () => {
-  const e = E(1.25, 40), i = I(), ws: Workout[] = [], heavy = () => ws.filter((w) => w.items[0].baseReps).length;
-  // Does what the app writes in; `reps` are the sets really done, missing: all of them.
-  const go = (reps?: number[], effort: Effort = 'ok') => {
-    const n = ws.length, w = prefill({ ...nextWorkout('b', 'Dom', addDays('2026-01-01', n * 6)), id: `w${n}`, startedAt: n, finishedAt: n, items: [makeItem(i, e)] }, ws, [e]), it = w.items[0];
-    if (!n) it.w = { B: 40 };
-    ws.push({ ...w, status: 'done', items: [{ ...it, effort, sets: it.sets.map((s, k) => ({ ...s, done: true, w: { B: it.w.B }, r: { B: reps?.[k] ?? s.r.B } })) }] });
-    return [it.w.B, it.protocol.reps, it.sets[0].r.B];
+test('strength that stands goes heavier from fewer repetitions and climbs back to those of the plan', () => {
+  const lab = (step: number, kg: number) => {
+    const e = E(step, kg), i = I(), ws: Workout[] = [];
+    // Does what the app writes in; `reps` are the sets really done, missing: all of them.
+    const go = (reps?: number[], effort: Effort = 'ok') => {
+      const n = ws.length, w = prefill({ ...nextWorkout('b', 'Dom', addDays('2026-01-01', n * 6)), id: `w${n}`, startedAt: n, finishedAt: n, items: [makeItem(i, e)] }, ws, [e]), it = w.items[0];
+      if (!n) it.w = { B: kg };
+      ws.push({ ...w, status: 'done', items: [{ ...it, effort, sets: it.sets.map((s, k) => ({ ...s, done: true, w: { B: it.w.B }, r: { B: reps?.[k] ?? s.r.B } })) }] });
+      return [it.w.B, it.sets[0].r.B];
+    };
+    return { go, ws, i, e };
   };
-  go([5, 5, 5], 'hard'); go([5, 5, 5], 'hard'); go([5, 5, 5], 'hard');
-  while (onPath(ws, { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [] }, makeItem(i, e), e).item.at !== 2) { assert.ok(ws.length < 20); go([6, 6, 6], 'hard'); }
-  assert.deepEqual(go(), [41.25, 3, 3], '40 kg for 6 is a bit over 41 kg for 3 with some reserve');
-  assert.equal(protocolLabel(ws.at(-1)!.items[0].protocol), '3×3');
-  assert.equal(variantKey(ws.at(-1)!.items[0]), variantKey(i), 'still the same sets of the plan');
-  assert.deepEqual(go(), [42.5, 3, 3]);
-  assert.deepEqual(go([3, 3, 2], 'hard'), [43.75, 3, 3]);
-  assert.deepEqual(go([3, 2, 2], 'hard'), [43.75, 3, 3]);
-  const back = go();
-  assert.deepEqual([back[1], back[2], heavy()], [5, 5, 4]);
-  assert.ok((back[0] ?? 0) >= 41.25, 'more than before that step');
-  assert.match(pastHints(ws, [block()], [e]).map((h) => h.answer).join(), /wróciła do „Powtórzenia, potem ciężar”/);
-  // Fewer repetitions that brought nothing do not go round in circles.
-  const none = run([[40, five], [40, bad], [40, bad]], i, e);
-  const w = walk([...none, ...[1, 2, 3, 4, 5, 6].map((n) => ({ ...none[0], date: `2026-03-0${n}`, items: [{ ...none[0].items[0], sets: [3, 2, 2].map((r) => ({ done: true, w: { B: 42.5 }, r: { B: r } })) }] }))].map((x) => markOf(x, x.items[0])), ['B'], false, 3, 2, 2, { 1: 0 }, { at: 1, reps: 3 });
-  assert.deepEqual([w.at, w.moves.length], [1, 1]);
+  const a = lab(1.25, 40);
+  for (let n = 0; n < 3; n++) a.go([5, 5, 5], 'hard');
+  assert.deepEqual([a.go(), a.go(), a.go(undefined, 'hard'), a.go()], [[41.25, 3], [41.25, 4], [41.25, 5], [42.5, 3]]);
+  assert.equal(protocolLabel(a.ws.at(-1)!.items[0].protocol), '3×3–5');
+  assert.equal(variantKey(a.ws.at(-1)!.items[0]), variantKey(a.i), 'still the same sets of the plan');
+  // Another plan starts from the plain sets, with what fits them.
+  const next = prefill({ ...nextWorkout('other', 'Dom', '2026-06-01'), items: [makeItem(a.i, a.e)] }, a.ws, [a.e]).items[0];
+  assert.deepEqual([next.w.B, next.sets[0].r.B, next.baseReps], [40, 5, undefined]);
+  // A big step of weight goes this way from the start, and has to be earned with more repetitions.
+  const b = lab(1.25, 20), c = lab(2.5, 25);
+  assert.deepEqual([b.go(), b.go(), b.go(), b.go(), b.go()], [[20, 5], [21.25, 3], [21.25, 4], [21.25, 5], [22.5, 3]]);
+  // 27,5 kg for 3 does not fit yet, so repetitions grow with 25 kg first.
+  assert.deepEqual([c.go(undefined, 'hard'), c.go(undefined, 'hard')], [[25, 5], [25, 6]]);
+  assert.equal(protocolLabel(c.ws.at(-1)!.items[0].protocol), '3×3–7');
 });
 test('a strength list saved before gets the new step, one saved since stays', () => {
   const old = { ...DEFAULT_PATHS[0], steps: ['classic', 'double', 'sets'] };
