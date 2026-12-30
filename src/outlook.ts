@@ -1,6 +1,6 @@
 import { adds, roleOf } from './analysis.ts';
 import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN, type Series } from './forecast.ts';
-import { addDays, addKg, fmt, hasResult, newestFirst, plural, presetsFor, progressionOf, stepOf, secsBy, topSecs, topSets, usualPct, variantKey } from './logic.ts';
+import { addDays, addKg, fmt, hasResult, moved, newestFirst, plural, presetsFor, progressionOf, stepOf, secsBy, topSecs, topSets, usualPct, variantKey } from './logic.ts';
 import type { Block, Exercise, Hand, PlanItem, Preset, Progression, Workout } from './types.ts';
 
 /** One rule of adding weight: the same sets of the same exercise count together, whatever the session. */
@@ -42,7 +42,7 @@ export function likely(kg: number, item: PlanItem, g: Progression, ex: Exercise,
 /** Weight after some weeks if every single session succeeds. */
 export function ifAllGoesWell(kg: number, item: PlanItem, g: Progression, ex: Exercise, perWeek: number, weeks: number): number {
   const climb = climbOf(item, g);
-  for (let n = Math.min(200, Math.floor((perWeek * weeks) / (climb + g.sessions) + 1e-6)); n > 0; n--) kg += addKg(kg, g, ex);
+  for (let n = Math.min(200, Math.floor((perWeek * weeks) / (climb + g.sessions) + 1e-6)); n > 0; n--) kg = moved(kg, addKg(kg, g, ex), stepOf(g, ex));
   return Math.round(kg * 100) / 100;
 }
 

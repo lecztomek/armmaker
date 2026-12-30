@@ -1,6 +1,6 @@
 import type { NextLine } from './logic.ts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { fmt, parseNum } from './logic.ts';
+import { fmt, moved, parseNum } from './logic.ts';
 import { useStore } from './store.ts';
 
 export const go = (hash: string) => { location.hash = hash; };
@@ -63,10 +63,10 @@ export function NumInput({ value, onChange, label, placeholder, className = '' }
 }
 
 /** `from`: what the first tap puts into an empty field, so nobody counts up from zero. */
-export function Stepper({ value, onChange, step, label, placeholder, from, className = '' }: {
-  value: number | null | undefined; onChange: (n: number | null) => void; step: number; label: string; placeholder?: string; from?: number | null; className?: string;
+export function Stepper({ value, onChange, step, label, placeholder, from, grid, className = '' }: {
+  value: number | null | undefined; onChange: (n: number | null) => void; step: number; label: string; placeholder?: string; from?: number | null; /** Weight: only multiples of the step can be loaded. */ grid?: boolean; className?: string;
 }) {
-  const bump = (d: number) => onChange(value == null && from ? from : Math.max(0, Math.round(((value ?? 0) + d) * 1000) / 1000));
+  const bump = (d: number) => onChange(value == null && from ? from : grid && value ? moved(value, d, step) : Math.max(0, Math.round(((value ?? 0) + d) * 1000) / 1000));
   return (
     <div className={`stepper ${className}`}>
       <button type="button" aria-label={`${label}: mniej`} onClick={() => bump(-step)}>−</button>

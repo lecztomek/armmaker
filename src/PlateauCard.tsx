@@ -121,7 +121,7 @@ function ChangeSheet({ p, start, onClose }: { p: Plateau; start: PlanItem; onClo
         <div><small>Od następnego treningu</small>{swap && <span>{ex.name}</span>}<b>{protocolLabel(next.protocol)}</b>{kg && <span>{kgText(kg, p.hands)} kg</span>}</div>
       </div>
       <div className="field"><span>Nowe serie</span><Chips label="Nowe serie" options={all.map((m) => [m, m] as const)} value={methodOf(next.protocol)} onChange={pick} /></div>
-      {kg && <div className="field"><span>Ciężar na start (kg)</span><div className="grid2">{p.hands.map((h) => <Stepper key={h} label={`Start ${h}`} value={kg[h]} step={stepOf(next.progression, ex)} onChange={(n) => setKg({ ...kg, [h]: n })} />)}</div><small>{p.hands.length > 1 ? 'Prawa i lewa. ' : ''}Policzone z najlepszego treningu, z małym zapasem.</small></div>}
+      {kg && <div className="field"><span>Ciężar na start (kg)</span><div className="grid2">{p.hands.map((h) => <Stepper key={h} label={`Start ${h}`} value={kg[h]} step={stepOf(next.progression, ex)} grid onChange={(n) => setKg({ ...kg, [h]: n })} />)}</div><small>{p.hands.length > 1 ? 'Prawa i lewa. ' : ''}Policzone z najlepszego treningu, z małym zapasem.</small></div>}
       <p className="muted">Zmieni się w każdej sesji, która ma to ćwiczenie. Dotychczasowe wyniki zostają w Sile i Historii.</p>
       <button type="button" className="primary wide" disabled={same} onClick={() => { save('blocks', answered(replaceIn(b, p, next, kg), stuckHint(p), `${swap ? `Zamiana na ${ex.name}` : 'Nowe serie'}, ${protocolLabel(next.protocol)}${kg ? `, ${kgText(kg, p.hands)}\u00a0kg` : ''}`, today())); onClose(); }}>Zmień w planie</button>
       <button type="button" className="ghost wide" onClick={onClose}>Anuluj</button>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, makeItem, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
+import { addDays, addKg, makeItem, moved, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
 import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
 import { DEFAULT_PATHS, setPaths } from '../src/path.ts';
 import { pastHints } from '../src/hints.ts';
@@ -117,6 +117,12 @@ test('the first time: tries lead to the working weight and are not work', () => 
 });
 test('weight raised during the session: the last one counts', () => {
   const go = (effort: Effort) => { const i = I({ reps: 8, repsMax: 11 }, { role: 'size' }), e = E(1.25), ws = run([[29, [8, 8, 8]]], i, e), it = ws[0].items[0]; it.sets[0].w.B = 26.5; it.sets[1].w.B = 27.5; it.effort = effort; const cur = { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
-  assert.deepEqual([go('easy').from, go('easy').to], [29, 31.5]);
+  assert.deepEqual([go('easy').from, go('easy').to], [29, 31.25]);
   assert.deepEqual([go('ok').to, go('ok').why], [29, 'najpierw wszystkie serie tym ciężarem']);
+});
+test('every new weight can be loaded, also after one that could not', () => {
+  assert.deepEqual([moved(29, 1.25, 1.25), moved(30, 1.25, 1.25), moved(29, -1.25, 1.25), moved(26.5, 0.5, 5), moved(40, 1, 0.5), moved(1, -5, 5)], [30, 31.25, 27.5, 30, 41, 0]);
+  assert.equal(rated(E(1.25), I(), [[29, five], [29, five]], 'ok').to, 30);
+  assert.equal(shifted(29, 1, E(1.25)) % 1.25, 0);
+  assert.equal(addKg(40, { on: true, step: 1, pct: 2.5, round: 0.5, sessions: 1 }, E(1.25)), 1.25, 'an old rounding is not finer than the equipment');
 });

@@ -52,11 +52,13 @@ export function better(hands: Hand[], timed: boolean, sets: number): (s: Mark) =
 export interface Walk { /** The step it is on. */ at: number; /** The last session was the one that ended the step before. */ fresh: boolean; /** Sessions without a gain on this step. */ since: number; /** When each next step began. */ moves: { date: string; at: number }[] }
 /** Goes through the sessions, oldest first: a step lasts as long as it works, then comes the next one. The last one stays. */
 export function walk(list: Mark[], hands: Hand[], timed: boolean, sets: number, of: number, after: number): Walk {
-  let at = 0, since = 0, fresh = false, is = better(hands, timed, sets);
+  let at = 0, since = 0, fresh = false, is = better(hands, timed, sets), last: Mark | null = null, eased = false;
   const moves: Walk['moves'] = [];
   for (const s of list) {
-    since = is(s) ? 0 : since + 1; fresh = false;
-    if (since >= after && at < of - 1) { at++; since = 0; fresh = true; is = better(hands, timed, sets); moves.push({ date: s.date, at }); }
+    // Taking weight off is a new start, once on each step: otherwise nothing would count until the old weight is back.
+    if (!eased && last && hands.every((h) => s.kg[h] != null && last!.kg[h] != null && s.kg[h]! < last!.kg[h]!)) { is = better(hands, timed, sets); eased = true; }
+    since = is(s) ? 0 : since + 1; fresh = false; last = s;
+    if (since >= after && at < of - 1) { at++; since = 0; fresh = true; eased = false; is = better(hands, timed, sets); moves.push({ date: s.date, at }); }
   }
   return { at, fresh, since, moves };
 }

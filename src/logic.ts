@@ -260,7 +260,7 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
       const perLoc = ex?.perLocation ?? false;
       // Reps and seconds that grow from session to session start from what was reached last time.
       // What the progression says is written in at once; the training only tells what is different from the last time.
-      const tips = suggest(all, w, it, ex), reached = Object.fromEntries(tips.filter((x) => (x.unit !== 'kg' || x.secs) && !x.total).map((x) => [x.hand, x.secs?.to ?? x.to]));
+      const tips = suggest(all, w, it, ex), reached = Object.fromEntries(tips.filter((x) => (x.unit !== 'kg' || x.secs || x.reps) && !x.total).map((x) => [x.hand, x.reps ?? x.secs?.to ?? x.to]));
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
       const { same } = hasWeight(it.protocol, ex) ? findPrevious(all, w, it, perLoc) : {};
       const first = firstWeight(all, w, it, exercises);
@@ -483,14 +483,21 @@ export function kindsOf(item: PlanItem, ex?: Exercise): ProgressionKind[] {
   return p.type === 'over' ? ['time'] : [];
 }
 /** The smallest change of weight, set with the progression in the plan. */
-export const stepOf = (g?: Progression, ex?: Exercise): number => g?.round || ex?.step || 0.5;
+export const stepOf = (g?: Progression, ex?: Exercise): number => Math.max(g?.round ?? 0, ex?.step ?? 0) || 0.5;
+/** The nearest weight the equipment allows: a multiple of the step. */
+export const onGrid = (kg: number, step: number): number => Math.round(Math.round(kg / step + 1e-9) * step * 1000) / 1000;
+/** Weight changed by some kilograms, always to one that can be loaded: 29 with a step of 1.25 goes to 30, not to 30.25. */
+export function moved(kg: number, by: number, step: number): number {
+  const to = onGrid(kg + by, step);
+  return by > 0 && to <= kg ? onGrid(to + step, step) : by < 0 && to >= kg ? Math.max(0, onGrid(to - step, step)) : Math.max(0, to);
+}
 const firstStep = (kind: ProgressionKind | undefined, ex?: Exercise) => (kind === 'reps' ? 1 : kind === 'time' ? 5 : ex?.step || 0.5);
 const isKg = (kind?: ProgressionKind) => kind !== 'reps' && kind !== 'time';
 export const DEFAULT_PCT = 2.5;
 /** Weight added next time: a share of the current weight in steps the equipment allows, always at least one step. */
 export function addKg(kg: number, g: Progression, ex?: Exercise): number {
   const step = stepOf(g, ex);
-  return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : isKg(g.kind) ? Math.max(g.step, g.round || ex?.step || 0) : g.step;
+  return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : isKg(g.kind) ? Math.max(g.step, g.round ?? 0, ex?.step ?? 0) : g.step;
 }
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
 /** The progression set in the plan. Without one the app leads it by a path; nothing for exercises without weight. */
@@ -516,7 +523,8 @@ function onStep(item: PlanItem, ex: Exercise | undefined, kinds: ProgressionKind
   const base = timed ? p.secs ?? 10 : p.type === 'max' ? goalOf(methodFor(p)) : p.reps ?? 5, need = j * ((timed ? 60 : 30) + base), more = timed ? Math.min(MOST * 2, Math.ceil(need / 2) * 2) : j > SMALL ? Math.min(MOST, Math.ceil(need)) : 0;
   const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1), limit: toLimit(path) } };
   // The path tells how much to keep in reserve, so it also tells what „only just” means.
-  if (g.kind !== 'feel') g.spare = !toLimit(path);
+  // Where the repetitions start again from the bottom the reserve comes back by itself, and sets to failure are always „only just”.
+  if (g.kind !== 'feel') g.spare = !toLimit(path) && g.kind !== 'double' && p.type !== 'max';
   if (g.kind === 'hold') g.goal = Math.max(topSecs(g, base), base + more);
   if (p.type === 'max' && g.kind === 'weight') g.goal = base + more;
   if (g.kind === 'double') g.top = Math.max(p.repsMax ?? base + 3, base + more);
@@ -593,7 +601,7 @@ export function progressionLabel(item: PlanItem, ex?: Exercise): string {
   const g = progressionOf(item, ex), p = item.protocol;
   if (!g.on || p.type === 'test' || (p.type === 'max' && g.kind === 'weight' && !g.goal)) return '';
   const after = `po ${g.sessions === 1 ? 'udanej sesji' : `${g.sessions} udanych sesjach`}`, cap = g.goal ? `, do ${fmt(g.goal)}` : '';
-  const spare = g.spare ? ', jeśli nie ledwo' : '';
+  const spare = g.spare && p.type !== 'max' && !(g.path && g.kind !== 'weight') ? ', jeśli nie ledwo' : '';
   if (g.kind === 'double') return `do ${g.top ?? p.repsMax} powt., potem ${addLabel(g)}${spare}`;
   if (g.kind === 'sets') return `do ${topSets(g, p.sets)} serii, potem ${addLabel(g)}${spare}`;
   if (g.kind === 'hold') return `do ${topSecs(g, p.secs ?? 10)} s, potem ${addLabel(g)}${spare}`;
@@ -617,9 +625,9 @@ export function effortText(i: WorkoutItem): string {
   return !i.efforts || (hands.length > 1 && hands.every((h) => effortOf(i, h) === effortOf(i, hands[0]))) ? effortName(i.effort) : hands.map((h) => `${h} ${effortName(effortOf(i, h))}`).join(' · ');
 }
 /** `total`: all repetitions of the session together, for MAX sets. */
-export interface Suggestion { hand: Hand; unit: 'kg' | 'powt.' | 's'; total?: boolean; /** How many sets to do, when their number grows. */ sets?: number; /** Seconds of each hold with the old and the new weight. */ secs?: { from: number; to: number }; /** Why, in words. */ why?: string; from: number; to: number; ok: number; need: number }
+export interface Suggestion { hand: Hand; unit: 'kg' | 'powt.' | 's'; total?: boolean; /** How many sets to do, when their number grows. */ sets?: number; /** Seconds of each hold with the old and the new weight. */ /** Repetitions or seconds kept while the sets grow. */ reps?: number; secs?: { from: number; to: number }; /** Why, in words. */ why?: string; from: number; to: number; ok: number; need: number }
 /** Weight changed at once by a share of itself, about a tenth, when a set turns out too light or too heavy; at least one step. */
-export const shifted = (kg: number, dir: 1 | -1, ex?: Exercise, pct = 10): number => Math.max(0, Math.round((kg + dir * addKg(kg, { on: true, step: ex?.step || 0.5, pct, sessions: 1 }, ex)) * 1000) / 1000);
+export const shifted = (kg: number, dir: 1 | -1, ex?: Exercise, pct = 10): number => moved(kg, dir * addKg(kg, { on: true, step: ex?.step || 0.5, pct, sessions: 1 }, ex), stepOf(undefined, ex));
 /** Looking for the working weight the first time: what a try felt like, and by how much the next one changes. */
 export const TRIES = [['Bardzo lekko', 25], ['Lekko', 10], ['W sam raz', 0], ['Za ciężko', -10]] as const;
 /** Tries stand among the warm-up sets, after the planned ones, so they do not count as work. */
@@ -636,20 +644,38 @@ export function tried(i: WorkoutItem, h: Hand, pct: number, reps: number, ex?: E
  * much weight fits the plain sets, counted as everywhere: 1 + reps / 30, or seconds / 60. When one step of weight is more than that,
  * the repetitions or seconds go up by the reserve instead of by one.
  */
-function tooLight(i: WorkoutItem, item: PlanItem, g: Progression, ex?: Exercise): Omit<Suggestion, 'ok' | 'need'>[] {
-  const p = item.protocol, timed = p.type === 'iso', max = p.type === 'max', unit = timed ? 2 : 1, div = 30 * unit;
+function tooLight(past: WorkoutItem[], item: PlanItem, g: Progression, ex?: Exercise): Omit<Suggestion, 'ok' | 'need'>[] {
+  const i = past[0], p = item.protocol, timed = p.type === 'iso', max = p.type === 'max', unit = timed ? 2 : 1, div = 30 * unit;
   if (!isKg(g.kind) || g.kind === 'feel') return [];
   const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, base) : g.top ?? (max ? base : p.repsMax ?? base);
-  // A reserve of „3 or more” is taken as 4, and some of it stays: less where sets go to the limit.
+  // A reserve of „3 or more” is taken as 4, and as more each time in a row it stays that easy; some of it is kept, less where sets go to the limit.
   const keep = g.path?.limit ?? item.role === 'size' ? 1 : 2;
   return handsOf(i.twoHanded).flatMap((hand): Omit<Suggestion, 'ok' | 'need'>[] => {
     const kg = lastWeights(i)[hand], done = i.sets.filter((s) => s.done), all = done.map((s) => s.r[hand] ?? 0), easy = effortOf(i, hand) === 'easy' && !max;
     // The weight may have grown during the session; then the last one tells.
     const r = Math.min(...done.filter((s) => s.w[hand] === kg).map((s) => s.r[hand] ?? 0));
     if (!kg || done.length < i.protocol.sets || all.some((n) => n < base) || (!easy && r < target + 3 * unit)) return [];
-    const share = Math.min(1.15, (div + r + (easy ? 4 * unit : 0)) / (div + base + (max ? 0 : (keep - 0.5) * unit))), step = stepOf(g, ex), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step;
-    if (add > 0) return [{ hand, unit: 'kg', from: kg, to: Math.round((kg + Math.max(add, addKg(kg, g, ex))) * 1000) / 1000, why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) }];
-    return easy && r < target && (g.kind === 'double' || g.kind === 'hold') ? [{ hand, unit: timed ? 's' : 'powt.', from: r, to: Math.min(target, r + (4 - keep) * unit), why: `było za lekko, ale ${fmt(step)} kg to jeszcze za dużo` }] : [];
+    const row = past.findIndex((x) => effortOf(x, hand) !== 'easy'), left = 4 + 3 * ((row < 0 ? past.length : row) - 1);
+    const share = Math.min(1.15, (div + r + (easy ? left * unit : 0)) / (div + base + (max ? 0 : (keep - 0.5) * unit))), step = stepOf(g, ex), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step;
+    if (add > 0) return [{ hand, unit: 'kg', from: kg, to: moved(kg, Math.max(add, addKg(kg, g, ex)), step), why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) }];
+    return easy && r < target && (g.kind === 'double' || g.kind === 'hold') ? [{ hand, unit: timed ? 's' : 'powt.', from: r, to: Math.min(target, r + (left - keep) * unit), why: `było za lekko, ale ${fmt(step)} kg to jeszcze za dużo` }] : [];
+  });
+}
+/**
+ * Hands for which the weight is clearly too big: a third of the repetitions missing with a weight that never went through, or a fifth
+ * twice in a row. Sets to failure have no number to miss, and „Jak ciężko poszło” has its own rule.
+ */
+function tooHeavy(past: WorkoutItem[], item: PlanItem, g: Progression, ex?: Exercise): Omit<Suggestion, 'ok' | 'need'>[] {
+  const p = item.protocol, timed = p.type === 'iso', base = (timed ? p.secs : p.reps) ?? 0, div = timed ? 60 : 30, step = stepOf(g, ex);
+  if (!isKg(g.kind) || g.kind === 'feel' || p.type === 'max' || !base) return [];
+  return handsOf(past[0].twoHanded).flatMap((hand): Omit<Suggestion, 'ok' | 'need'>[] => {
+    const kg = lastWeights(past[0])[hand];
+    if (!kg) return [];
+    const end = past.findIndex((i) => lastWeights(i)[hand] !== kg), did = (end < 0 ? past : past.slice(0, end)).map((i) => i.sets.filter((s) => s.done && s.w[hand] === kg).map((s) => s.r[hand] || (s.aim?.[hand] ?? 0)));
+    const missing = did.map((r) => (r.length < p.sets ? 0 : r.reduce((a, n) => a + Math.max(0, base - n), 0) / (base * r.length)));
+    if (!(missing[0] >= 0.33 && !did.some((r, n) => r.length >= p.sets && !missing[n])) && !(missing[0] >= 0.2 && missing[1] >= 0.2)) return [];
+    const fits = Math.floor((kg * Math.max(0.85, (div + Math.min(...did[0])) / (div + base + (timed ? 2 : 1)))) / step + 1e-9) * step, to = fits < kg ? onGrid(fits, step) : moved(kg, -step, step);
+    return to > 0 ? [{ hand, unit: 'kg', from: kg, to, why: `było za ciężko: ${did[0].join('/')}, a cel to ${base} w każdej serii`, ...(timed ? { secs: { from: base, to: base } } : {}) }] : [];
   });
 }
 /**
@@ -678,17 +704,22 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
     // A step of the path has just ended. Whoever could not do the plain sets takes a little off, and builds up again the new way.
     const least = p.type === 'max' ? 0 : p.type === 'iso' ? p.secs ?? 0 : p.reps ?? 0, why = `${plural(g.path!.after, 'trening', 'treningi', 'treningów')} bez poprawy, teraz: ${progressionLabel(on.item, ex)}`;
     const list = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg ? [{ hand, kg, low: Math.min(...past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0)) }] : []; });
-    if (list.some((x) => x.low < least)) return list.map(({ hand, kg, low }) => ({ hand, unit: 'kg', from: kg, to: low < least ? Math.max(0, round(kg - addKg(kg, { ...g, pct: 5 }, ex))) : kg, ok: 0, need, why }));
+    if (list.some((x) => x.low < least)) return list.map(({ hand, kg, low }) => ({ hand, unit: 'kg', from: kg, to: low < least ? moved(kg, -addKg(kg, { ...g, pct: 5 }, ex), stepOf(g, ex)) : kg, ok: 0, need, why }));
   }
-  const light = !pain ? tooLight(past[0], on.item, g, ex) : [];
-  if (g.kind === 'sets' && !pain && (!light.length || light.length < handsOf(item.twoHanded).length)) {
+  const light = !pain ? [...tooLight(past, on.item, g, ex), ...tooHeavy(past, on.item, g, ex)] : [];
+  if (g.kind === 'sets' && !pain && light.length < handsOf(item.twoHanded).length) {
     // Both hands move together, because they share the number of sets.
-    const base = item.baseSets ?? p.sets, most = topSets(g, base), was = Math.max(base, past[0].protocol.sets), target = p.type === 'iso' ? p.secs ?? 0 : p.repsMax ?? p.reps ?? 0;
+    const base = item.baseSets ?? p.sets, most = topSets(g, base), was = Math.max(base, past[0].protocol.sets), least = p.type === 'iso' ? p.secs ?? 0 : p.reps ?? 0;
+    // More sets keep the repetitions or seconds reached before, one step less, instead of starting from the bottom.
+    const aim = (hand: Hand, kg: number) => {
+      const end = past.findIndex((i) => lastWeights(i)[hand] !== kg), lows = (end < 0 ? past : past.slice(0, end)).flatMap((i) => { const r = i.sets.filter((s) => s.done && s.w[hand] === kg).map((s) => s.r[hand] ?? 0); return i.protocol.sets === base && r.length >= base ? [Math.min(...r)] : []; });
+      return Math.max(least, Math.min(p.repsMax ?? Infinity, Math.max(0, ...lows) - (p.type === 'iso' ? 2 : 1)));
+    };
     const kgs = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg == null ? [] : [{ hand, kg }]; });
     if (!kgs.length) return [];
-    const ok = Math.min(...kgs.map(({ hand, kg }) => streak(hand, kg, (i, r) => i.protocol.sets >= was && r.filter((n) => n >= target).length >= was))), tight = !!g.spare && past[0].effort === 'hard', won = ok >= need && !tight, up = won && was >= most;
+    const ok = Math.min(...kgs.map(({ hand, kg }) => streak(hand, kg, (i, r) => i.protocol.sets >= was && r.filter((n) => n >= aim(hand, kg)).length >= was))), tight = !!g.spare && past[0].effort === 'hard' && !(g.path && was >= most), won = ok >= need && !tight, up = won && was >= most;
     const sets = up ? base : won ? was + 1 : was, say = plural(sets, 'seria', 'serie', 'serii');
-    return kgs.map(({ hand, kg }) => ({ hand, unit: 'kg', sets, from: kg, to: up ? round(kg + addKg(kg, g, ex)) : kg, ok, need, why: up ? `było ${was} serii, wracasz do ${base}` : won ? `ale dziś ${say}` : `${tight && ok >= need ? 'komplet, ale ledwo, ' : ''}nadal ${say}` }));
+    return kgs.map(({ hand, kg }) => light.find((x) => x.hand === hand) ? { ...light.find((x) => x.hand === hand)!, sets, ok, need } : ({ hand, unit: 'kg', sets, ...(!up && aim(hand, kg) > least ? { reps: aim(hand, kg) } : {}), from: kg, to: up ? moved(kg, addKg(kg, g, ex), stepOf(g, ex)) : kg, ok, need, why: up ? `było ${was} serii, wracasz do ${base}` : won ? `ale dziś ${say}` : `${tight && ok >= need ? 'komplet, ale ledwo, ' : ''}nadal ${say}` }));
   }
   return handsOf(item.twoHanded).flatMap((hand): Suggestion[] => {
     const kg = lastWeights(past[0])[hand] ?? null, last = past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0), low = Math.min(...last);
@@ -712,8 +743,8 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
       // Seconds climb by equal steps; one short set means the same step again.
       const base = p.secs ?? 10, top = topSecs(g, base), by = secsBy(g), sets = past[0].sets.filter((s) => s.done && (s.w[hand] ?? null) === kg);
       const held = sets.length < past[0].protocol.sets ? 0 : Math.min(...sets.map(went)), from = held >= top ? top : base + Math.max(0, Math.floor((held - base) / by)) * by;
-      const ok = streak(hand, kg, (_, r) => Math.min(...r) >= from), tight = !!g.spare && felt === 'hard', won = ok >= need && !tight, why = tight && ok >= need ? { why: 'komplet, ale ledwo' } : ok ? {} : { why: `ostatnio ${shown} s, a cel to ${from} s w każdej serii` };
-      if (from >= top) return [won ? { hand, unit: 'kg', secs: { from: top, to: base }, from: kg, to: round(kg + addKg(kg, g, ex)), ok, need, why: `było ${fmt(top)} s, wracasz do ${fmt(base)} s` } : { hand, unit: 's', from: top, to: top, ok, need, ...why }];
+      const ok = streak(hand, kg, (_, r) => Math.min(...r) >= from), tight = !!g.spare && felt === 'hard' && !(g.path && from >= top), won = ok >= need && !tight, why = tight && ok >= need ? { why: 'komplet, ale ledwo' } : ok ? {} : { why: `ostatnio ${shown} s, a cel to ${from} s w każdej serii` };
+      if (from >= top) return [won ? { hand, unit: 'kg', secs: { from: top, to: base }, from: kg, to: moved(kg, addKg(kg, g, ex), stepOf(g, ex)), ok, need, why: `było ${fmt(top)} s, wracasz do ${fmt(base)} s` } : { hand, unit: 's', from: top, to: top, ok, need, ...why }];
       return [{ hand, unit: 's', from, to: won ? Math.min(top, from + by) : from, ok, need, ...why }];
     }
     const target = p.type === 'max' ? g.goal! : p.type === 'iso' ? p.secs ?? 0 : g.top ?? p.repsMax ?? p.reps ?? 0;
@@ -723,17 +754,17 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
       const missing = target * sets - r.slice(0, sets).reduce((a, b) => a + Math.min(b, target), 0);
       const say = (to: number, why: string): Suggestion[] => [{ hand, unit: 'kg', from: kg, to: round(to), ok, need: 1, why }];
       if (r.length < sets) return say(kg, 'ostatnio nie wszystkie serie');
-      if (past[0].sets.some((x) => x.done && x.aim && !x.r[hand]) ? r.every((n) => !n) : missing >= target * sets * 0.2) return say(Math.max(0, kg - addKg(kg, { ...g, pct: 5 }, ex)), 'dużo brakło, rozważ mniej');
+      if (past[0].sets.some((x) => x.done && x.aim && !x.r[hand]) ? r.every((n) => !n) : missing >= target * sets * 0.2) return say(moved(kg, -addKg(kg, { ...g, pct: 5 }, ex), stepOf(g, ex)), 'dużo brakło, rozważ mniej');
       if (missing > 0) return say(kg, 'trochę brakło, powtórz');
       if (!effort) return say(kg, 'komplet, ale bez oceny zapasu');
-      return effort === 'hard' ? say(kg, 'komplet, ale ledwo') : say(kg + addKg(kg, g, ex) * (effort === 'easy' ? 2 : 1), effort === 'easy' ? 'duży zapas' : 'zapas 1–2');
+      return effort === 'hard' ? say(kg, 'komplet, ale ledwo') : say(moved(kg, addKg(kg, g, ex) * (effort === 'easy' ? 2 : 1), stepOf(g, ex)), effort === 'easy' ? 'duży zapas' : 'zapas 1–2');
     }
-    if (g.spare && ok >= need && felt === 'hard') return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'komplet, ale ledwo' }];
+    if (g.spare && p.type !== 'max' && ok >= need && felt === 'hard') return [{ hand, ...(g.kind === 'double' ? { unit: 'powt.', from: target, to: target } : { unit: 'kg', from: kg, to: kg }), ok, need, why: 'komplet, ale ledwo' }];
     // Raised during the session: first all sets with the new weight.
     if (g.kind === 'double' && past[0].sets.some((s) => s.done && (s.w[hand] ?? kg) < kg) && low >= (p.reps ?? 0)) return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'najpierw wszystkie serie tym ciężarem' }];
     if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need }];
     const short = !ok && low < target ? { why: `ostatnio ${shown}, a cel to ${target} w każdej serii` } : {};
-    return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need, ...short }];
+    return [{ hand, unit: 'kg', from: kg, to: ok >= need ? moved(kg, addKg(kg, g, ex), stepOf(g, ex)) : kg, ok, need, ...short }];
   });
 }
 

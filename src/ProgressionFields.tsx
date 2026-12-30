@@ -32,7 +32,7 @@ export function ProgressionFields({ rule: g, onChange }: { rule: Progression; on
           {unit !== 'kg' && <Field label={`Najwyżej do (${unit})`}><NumInput label="Najwyżej do" value={g.goal} placeholder="bez limitu" onChange={(n) => setG({ goal: int(n) || null })} /></Field>}
         </div>
       )}
-      {g.on && unit === 'kg' && g.kind !== 'feel' && <Check label="Dokładaj tylko, gdy nie poszło ledwo" checked={!!g.spare} onChange={(spare) => setG({ spare })} />}
+      {g.on && unit === 'kg' && g.kind !== 'feel' && p.type !== 'max' && <Check label="Dokładaj tylko, gdy nie poszło ledwo" checked={!!g.spare} onChange={(spare) => setG({ spare })} />}
       {g.on && unit === 'kg' && (
         <div className="lines means"><b>Przykład: {protocolLabel(p)}, {from} kg</b>
           {g.kind === 'feel' ? <>
@@ -46,7 +46,7 @@ export function ProgressionFields({ rule: g, onChange }: { rule: Progression; on
           </> : <>
             <div><span>Zrobisz {goal}{often}</span><b>{to} kg</b></div><div><span>Nie zrobisz</span><b>{fmt(from)} kg</b></div>
           </>}
-          {g.spare && g.kind !== 'feel' && <div><span>Komplet, ale ledwo</span><b>to samo jeszcze raz</b></div>}
+          {g.spare && g.kind !== 'feel' && p.type !== 'max' && <div><span>Komplet, ale ledwo</span><b>to samo jeszcze raz</b></div>}
           <div><span>Ból</span><b>bez dokładania</b></div></div>
       )}
     </>

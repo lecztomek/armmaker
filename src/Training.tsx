@@ -476,7 +476,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
                   {hands.map((h) => (
                     <div key={h} className={`hand-${h}`}>
                       <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max!.kg[h])}% maksa</em>}</h4>
-                      <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
+                      <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} grid placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
                       {search && !!item.w[h] && (item.found?.[h] ? <p className="found">✓ Twój ciężar roboczy</p> : <div className="tries" role="group" aria-label={`${handName(h)}, jak poszła próba`}>{TRIES.map(([text, pct]) => <button type="button" key={text} onClick={() => onChange((i) => tried(i, h, pct, p.reps ?? p.secs ?? 8, ex))}>{text}</button>)}</div>)}
                       {fix(h)}
                       {before && <small className="was">{ago(findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, w.date)}: {handSummary(before, h)}</small>}
@@ -609,7 +609,7 @@ function Attempts({ item, step, onChange }: { item: WorkoutItem; step: number; o
             {hands.map((h) => (
               <div key={h} className={`hand-${h}`}>
                 <h4>{handName(h)} <span>kg</span></h4>
-                <Stepper label={`Próba ${n + 1}, ${handName(h)}`} value={x.w[h]} step={step} placeholder="kg" onChange={(v) => setN(n, (y) => ({ ...y, w: { ...y.w, [h]: v } }))} />
+                <Stepper label={`Próba ${n + 1}, ${handName(h)}`} value={x.w[h]} step={step} grid placeholder="kg" onChange={(v) => setN(n, (y) => ({ ...y, w: { ...y.w, [h]: v } }))} />
                 <div className="marks">
                   <button type="button" disabled={x.w[h] == null} aria-pressed={x.r[h] === 1} onClick={() => mark(n, h, 1)}>✓ zaliczone</button>
                   <button type="button" className="fail" disabled={x.w[h] == null} aria-pressed={x.r[h] === 0} onClick={() => mark(n, h, 0)}>✗</button>

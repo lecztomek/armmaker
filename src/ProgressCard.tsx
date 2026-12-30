@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
 import { adds, roleOf } from './analysis.ts';
-import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, nextWorkout, onPath, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, topSecs, today, type MaxRef } from './logic.ts';
+import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, nextWorkout, onGrid, onPath, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, stepOf, topSecs, today, type MaxRef } from './logic.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
@@ -31,8 +31,10 @@ function useRules(block: Block): { list: View[]; still: string[]; off: Off[] } {
 const guess = (v: View, i: number, w: number) => likely(v.kg[i][1], v.item, v.g, v.ex, v.perWeek, w, v.paces[i]);
 /** Never more than the rule itself gives. */
 const ahead = (v: View, i: number, w: number, end: 'mid' | 'hi') => (end === 'mid' ? guess(v, i, w).kg : Math.max(guess(v, i, w).kg, Math.min(v.kg[i][1] * v.paces[i].at(w).hi, ifAllGoesWell(v.kg[i][1], v.item, v.g, v.ex, v.perWeek, w))));
-const real = (v: View, w: number, end: 'mid' | 'hi' = 'mid') => v.kg.map(([h], i) => `${tag(h)}${half(ahead(v, i, w, end))}`).join(' · ');
-const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, kg]) => `${tag(h)}${half(ifAllGoesWell(kg, v.item, v.g, v.ex, v.perWeek, w))}`).join(' · '));
+/** Told as a weight that can be loaded. */
+const load = (v: View, kg: number) => fmt(onGrid(kg, stepOf(v.g, v.ex)));
+const real = (v: View, w: number, end: 'mid' | 'hi' = 'mid') => v.kg.map(([h], i) => `${tag(h)}${load(v, ahead(v, i, w, end))}`).join(' · ');
+const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, kg]) => `${tag(h)}${load(v, ifAllGoesWell(kg, v.item, v.g, v.ex, v.perWeek, w))}`).join(' · '));
 
 /** What the max is worth today. */
 const maxNow = (v: View) => { const p = v.paces.filter((x) => x.why); return p.length ? `${p[0].why!.guess || v.max?.est ? 'ok. ' : ''}${v.paces.flatMap((x, i) => (x.why ? [`${tag(v.kg[i][0])}${fmt(Math.round(x.why.max * 10) / 10)}`] : [])).join(' · ')} kg` : ''; };
@@ -52,7 +54,7 @@ function RealWhy({ v }: { v: View }) {
             <div><span>Pewny poziom za 8 tygodni<small>{own && !why.byRoom ? (why.stands ? 'te serie na razie stoją, więc tylko tyle' : 'z tempa Twoich treningów w tych seriach') : `${half(why.byRoom ? why.allows : kg)} kg i typowy przyrost siły${v.item.role === 'maintain' ? ', na utrzymaniu liczony w połowie, bo serii jest mało' : ''}; po kilku treningach policzę z Twoich`}</small></span><b>{half(sure)} kg</b></div>
             <div><span>Udane dokładania<small>{ruleText(v.g, v.item.protocol)}. Do pewnego poziomu uda się każde, powyżej coraz rzadziej</small></span><b>ok. {Math.round(g8.done)} z {g8.tries}</b></div>
             {g8.first && <div><span>Pierwsze dołożenie</span><b>za ok. {plural(g8.first, 'tydzień', 'tygodnie', 'tygodni')}</b></div>}
-            <div><span>Realnie za 8 tygodni<small>w dobrym wypadku do {half(ahead(v, i, 8, 'hi'))} kg</small></span><b>ok. {half(g8.kg)} kg</b></div>
+            <div><span>Realnie za 8 tygodni<small>w dobrym wypadku do {load(v, ahead(v, i, 8, 'hi'))} kg</small></span><b>ok. {load(v, g8.kg)} kg</b></div>
           </div>
         );
       })}
