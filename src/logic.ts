@@ -255,16 +255,16 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
     ...w,
     items: w.items.map((was) => {
       if (was.protocol.type === 'test' || was.sets.some((s) => s.done)) return was;
-      const ex = exercises.find((e) => e.id === was.exerciseId), base = was.baseSets ?? was.protocol.sets, way = onPath(all, w, was, ex), grown = progressionOf(way.item, way.ex), auto = !!grown.path, n = grown.on && grown.kind === 'sets' ? suggest(all, w, was, ex)[0]?.sets ?? base : null;
+      const ex = exercises.find((e) => e.id === was.exerciseId), base = was.baseSets ?? was.protocol.sets, way = onPath(all, w, was, ex), grown = progressionOf(way.item, way.ex), n = grown.on && grown.kind === 'sets' ? suggest(all, w, was, ex)[0]?.sets ?? base : null;
       const it: WorkoutItem = n == null ? was : { ...was, baseSets: base, protocol: { ...was.protocol, sets: n }, sets: Array.from({ length: n }, () => newSet(was.protocol, was.twoHanded)) };
       const perLoc = ex?.perLocation ?? false;
       // Reps and seconds that grow from session to session start from what was reached last time.
-      // On a path the app leads by itself, so its next step is already taken.
-      const tips = suggest(all, w, it, ex), end = auto ? 'to' : 'from', reached = Object.fromEntries(tips.filter((x) => (x.unit !== 'kg' || x.secs) && !x.total).map((x) => [x.hand, x.secs?.[end] ?? x[end]]));
+      // What the progression says is written in at once; the training only tells what is different from the last time.
+      const tips = suggest(all, w, it, ex), reached = Object.fromEntries(tips.filter((x) => (x.unit !== 'kg' || x.secs) && !x.total).map((x) => [x.hand, x.secs?.to ?? x.to]));
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
       const { same } = hasWeight(it.protocol, ex) ? findPrevious(all, w, it, perLoc) : {};
       const first = firstWeight(all, w, it, exercises);
-      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...(auto && same && Object.fromEntries(tips.filter((x) => x.unit === 'kg').map((x) => [x.hand, x.to]))), ...first?.kg } };
+      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...(same && Object.fromEntries(tips.filter((x) => x.unit === 'kg').map((x) => [x.hand, x.to]))), ...first?.kg } };
     }),
   };
 }

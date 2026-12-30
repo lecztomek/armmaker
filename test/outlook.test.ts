@@ -240,7 +240,7 @@ test('a hold failed by the timer repeats the same step', () => {
     return { it, s: suggest([done], cur, cur.items[0], two), next: prefill(cur, [done], [two]).items[0].sets[0].r };
   };
   const hold = run('hold');
-  assert.deepEqual(hold.next, { P: 14, L: 14 });
+  assert.deepEqual(hold.next, { P: 15, L: 14 });
   assert.ok(hold.s[0].to > 14 && hold.s[1].to === 14);
   assert.match(hold.s[1].why!, /14\/✗/);
   assert.match(handSummary(hold.it, 'L'), /14\/✗/);

@@ -135,10 +135,10 @@ test('kinds of progression: range then weight, reps, seconds, beating MAX', () =
     return [s.from, s.to, s.unit, cur.items[0].sets[0].r.B, cur.items[0].w.B];
   };
   const range: Protocol = { type: 'reps', sets: 3, reps: 8, repsMax: 12 };
-  assert.deepEqual(go(range, machine, 'double', [10, 9, 9], 40), [9, 10, 'powt.', 9, 40]);
-  assert.deepEqual(go(range, machine, 'double', [12, 12, 12], 40), [40, 41, 'kg', 8, 40]);
-  assert.deepEqual(go({ type: 'reps', sets: 3, reps: 15 }, band, 'reps', [17, 17, 17]), [17, 18, 'powt.', 17, undefined]);
-  assert.deepEqual(go({ type: 'over', sets: 2, secs: 10 }, band, 'time', [15, 15]), [15, 20, 's', 15, undefined]);
+  assert.deepEqual(go(range, machine, 'double', [10, 9, 9], 40), [9, 10, 'powt.', 10, 40]);
+  assert.deepEqual(go(range, machine, 'double', [12, 12, 12], 40), [40, 41, 'kg', 8, 41]);
+  assert.deepEqual(go({ type: 'reps', sets: 3, reps: 15 }, band, 'reps', [17, 17, 17]), [17, 18, 'powt.', 18, undefined]);
+  assert.deepEqual(go({ type: 'over', sets: 2, secs: 10 }, band, 'time', [15, 15]), [15, 20, 's', 20, undefined]);
   assert.deepEqual(go({ type: 'over', sets: 2, secs: 10 }, band, 'time', [15]), [15, 15, 's', 15, undefined], 'a set is missing');
   assert.deepEqual(go({ type: 'max', sets: 3 }, band, 'reps', [12, 9, 7]), [28, 29, 'powt.', null, undefined]);
   assert.equal(setKind({ ...make({ type: 'reps', sets: 3, reps: 5 }, machine, 'weight', null, 'x').items[0] }, 'double', machine).protocol.repsMax, 8);

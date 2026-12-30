@@ -122,8 +122,8 @@ textarea { min-height: 80px; resize: vertical; }
 .facts > div { display: flex; justify-content: space-between; gap: 12px; } .facts b { text-align: right; }
 .prev { white-space: pre-line; }
 .tips { display: grid; gap: 6px; }
-.tip { display: flex; align-items: center; gap: 6px; border: 2px solid var(--accent); border-radius: 12px; padding: 8px 14px; min-height: 52px; font-size: 18px; } .tip span { margin-left: auto; font-size: 14px; font-weight: 600; color: var(--accent); }
-.tip[aria-pressed='true'] { border-color: var(--ok); } .tip[aria-pressed='true'] span { color: var(--ok); }
+
+
 .photos { display: flex; flex-wrap: wrap; gap: 8px; } .photos button, .photos .add { position: relative; width: 88px; height: 88px; padding: 0; border-radius: 10px; overflow: hidden; background: var(--field); }
 .photos img { width: 100%; height: 100%; object-fit: cover; display: block; } .photos i { position: absolute; inset: 0 0 auto auto; width: 28px; line-height: 28px; font-style: normal; background: #000a; color: #fff; }
 .photos .add { display: grid; place-items: center; font-size: 28px; border: 1px dashed var(--line); } .photos .add input { position: absolute; inset: 0; height: 100%; opacity: 0; } .full { width: 100%; border-radius: 12px; }
@@ -185,8 +185,8 @@ main > .ghost, main > .actions > .ghost { background: var(--card); }
 .verdict.good > i, .lift .up { color: var(--ok); } .verdict.mixed > i, .verdict.stuck > i, .lift .flat { color: var(--warn); } .verdict.down > i, .lift .down { color: var(--bad); } .status .verdict b { font-size: 18px; }
 .status ul { padding-left: 18px; margin: 0; display: grid; gap: 6px; } .lift { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--line); } .lift > i { font-style: normal; } .lift em { font-style: normal; font-weight: 600; white-space: nowrap; } .lift small { color: var(--muted); } .lift span small { display: block; } .lift p { grid-column: 2 / -1; margin: 0; } .lift p small { display: block; color: var(--text); font-variant-numeric: tabular-nums; }
 .plan .ex .prog { width: 158px; font-size: 13px; min-height: 26px; padding: 0 6px; color: var(--accent); } .chips button:disabled { opacity: 1; }
-.effort { display: grid; gap: 6px; padding: 0 14px 14px; } .effort > span { font-weight: 600; } .effort .chips button { padding: 8px 12px; } .tip small { display: block; }
-.tip em { font-style: normal; text-align: left; } .tip small { font-size: 13px; color: var(--muted); }
+.effort { display: grid; gap: 6px; padding: 0 14px 14px; } .effort > span { font-weight: 600; } .effort .chips button { padding: 8px 12px; }
+
 .column { display: grid; gap: 12px; min-width: 0; } .focus .chips small { display: block; font-size: 13px; color: var(--warn); } .focus summary { padding: 8px 0; } .focus ul { padding-left: 18px; margin: 0; display: grid; gap: 6px; }
 .goal { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; } .goal > i { font-style: normal; font-weight: 700; } .goal.ok > i { color: var(--ok); } .goal.bad > i { color: var(--warn); } .goal small { display: block; color: var(--muted); } .goal .issue { color: var(--warn); }
 

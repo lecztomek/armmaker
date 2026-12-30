@@ -418,6 +418,9 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
   const before = open && !test ? findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same?.item : undefined;
   const done = item.sets.filter((x) => x.done).length;
   const complete = done === item.sets.length;
+  // A max written down in the middle of a training gives the weight that was missing.
+  const start = begin && done === 0 && hands.every((h) => !item.w[h]) ? begin.kg : null, startKey = JSON.stringify(start);
+  useEffect(() => { if (start) onChange((i) => ({ ...i, w: { ...i.w, ...start } })); }, [startKey]);
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
   const way = weighted && open ? onPath(s.workouts, w, item, ex) : null, reserve = way?.walk ? reserveText(!!progressionOf(way.item, way.ex).path?.limit) : '';
@@ -430,14 +433,11 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
   const next = w.status === 'done' ? nextTime(s.workouts, w, item, s.exercises, s.blocks) : [];
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
   const isKgTip = (t: (typeof tips)[number]) => t.unit === 'kg' && !t.total && t.to !== t.from;
-  const tipButton = (t: (typeof tips)[number]) => {
-    const pre = t.hand === 'B' ? '' : `${t.hand}: `;
-    const kg = t.unit === 'kg', taken = (kg ? item.w[t.hand] : item.sets.find((x) => !x.done)?.r[t.hand]) === t.to, next = taken ? t.from : t.to;
-    return (
-      <button type="button" key={t.hand} className="tip" aria-pressed={taken} onClick={() => onChange((i) => (kg ? { ...i, w: { ...i.w, [t.hand]: next }, ...(t.secs ? { sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: taken ? t.secs!.from : t.secs!.to } })) } : {}) } : { ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, r: { ...x.r, [t.hand]: next } })) }))}>
-        <em>{pre}{fmt(t.from)} → <b>{fmt(t.to)} {t.unit}</b>{t.why && <small>{t.why}</small>}</em><span>{taken ? '✓ przyjęte' : 'Przyjmij'}</span>
-      </button>
-    );
+  /** What is different from the last time. The change is already written in; whoever wants another one uses − and +. */
+  const changed = (t: (typeof tips)[number]) => {
+    const now = t.unit === 'kg' ? item.w[t.hand] : item.sets.find((x) => !x.done)?.r[t.hand];
+    if (now == null || (now === t.from && t.to !== t.from)) return null;
+    return <p key={t.hand} className="sincelast">{t.unit !== 'kg' && t.hand !== 'B' && `${t.hand}: `}{fmt(t.from)} → <b>{fmt(now)} {t.unit}</b>{t.why && now === t.to && <small>{t.why}</small>}</p>;
   };
   const noted = open ? lastNote(s.workouts, w, item.exerciseId) : undefined;
   const note = noting ? <textarea autoFocus aria-label="Notatka" placeholder="Jak było wykonane: chwyt, technika, odczucia" defaultValue={item.log} onChange={(e) => { const log = e.target.value; onChange((i) => ({ ...i, log })); }} onBlur={(e) => { if (!e.target.value.trim()) setNoting(false); }} />
@@ -480,8 +480,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
                       {search && !!item.w[h] && (item.found?.[h] ? <p className="found">✓ Twój ciężar roboczy</p> : <div className="tries" role="group" aria-label={`${handName(h)}, jak poszła próba`}>{TRIES.map(([text, pct]) => <button type="button" key={text} onClick={() => onChange((i) => tried(i, h, pct, p.reps ?? p.secs ?? 8, ex))}>{text}</button>)}</div>)}
                       {fix(h)}
                       {before && <small className="was">{ago(findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, w.date)}: {handSummary(before, h)}</small>}
-                      {tips.filter((t) => t.hand === h && isKgTip(t)).map(tipButton)}
-                      {begin && done === 0 && begin.kg[h] && item.w[h] !== begin.kg[h] && <button type="button" className="tip" onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>Przyjmij</span></button>}
+                      {tips.filter((t) => t.hand === h && isKgTip(t)).map(changed)}
                     </div>
                   ))}
                 </div>
@@ -498,7 +497,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
                     const pre = t.hand === 'B' ? '' : `${t.hand}: `;
                     if (t.total) return <p key={t.hand}>{pre}ostatnio razem {t.from}, dziś pobij: <b>{t.to} powt.</b></p>;
                     if (t.to === t.from) return <p key={t.hand}>{pre}zostań przy {fmt(t.from)} {t.unit} <small>({t.why ?? `udane sesje: ${t.ok} z ${t.need}`})</small></p>;
-                    return tipButton(t);
+                    return changed(t);
                   })}
                 </div>
               )}

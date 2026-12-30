@@ -30,7 +30,7 @@ h1, h2, .lead, .bignum, .midnum, .when, .grade > b, .records b, .sums b, .restba
 .card, .log, .exgroup, .plan .session { border-radius: 16px; } .card { padding: 16px; } .row { border-radius: 12px; }
 :root[data-theme='light'] .card, :root[data-theme='light'] .row { box-shadow: none; }
 .primary, .ghost, .danger { border-radius: 12px; } .top .primary, .top .ghost { border-radius: 12px; } .small { border-radius: 10px; }
-input:not([type='checkbox']), select, textarea { border-radius: 10px; } .stepper, .tick, .notice, .prev, .verdict, .proposal, .ahead, .means, .editable, .tip, .warm button, .week i, .pickrule [role='radio'], .option { border-radius: 10px; }
+input:not([type='checkbox']), select, textarea { border-radius: 10px; } .stepper, .tick, .notice, .prev, .verdict, .proposal, .ahead, .means, .editable, .warm button, .week i, .pickrule [role='radio'], .option { border-radius: 10px; }
 .sheet { background: var(--bg); } .resume { border-color: var(--line); }
 /* Chosen is always filled. */
 .chips button[aria-pressed='true'], .aimpick button[aria-pressed='true'], .dirgrid button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--card); } .chips button[aria-pressed='true'] small { color: inherit; }
@@ -99,7 +99,7 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
 .session-page > * { order: 9; } .session-page > .top, .session-page > .steps, .session-page > .card:not(.item) { order: 0; } .session-page > .section { font-size: 18px; padding: 0 6px; }
 .steps { display: flex; gap: 6px; margin-top: -6px; } .steps button { flex: 1; min-width: 0; padding: 6px 0; display: grid; gap: 5px; justify-items: center; align-content: center; } .steps i { width: 100%; height: 10px; border-radius: 5px; background: var(--card); overflow: hidden; } .steps u { display: block; height: 100%; background: var(--ok); border-radius: 5px; } .steps b { font-size: 13px; font-weight: 500; color: var(--muted); line-height: 1; } .steps [aria-current] i { outline: 2px solid var(--text); outline-offset: 1px; } .steps [aria-current] b { color: var(--text); font-weight: 750; }
 .item:has(.item-body) .item-head b { font-size: 21px; line-height: 1.15; font-stretch: 90%; }
-.hands .was { color: var(--muted); text-align: center; overflow-wrap: anywhere; } .hands .tip { display: grid; justify-items: center; gap: 0; width: 100%; padding: 8px 4px; border: 0; background: var(--accent); color: #fff; min-height: 52px; font-size: 16px; } .hands .tip em { text-align: center; } .hands .tip span { margin: 0; color: #fff; font-size: 13px; } .hands .tip small { color: #fff; } .hands .tip[aria-pressed='true'] { background: var(--field); color: var(--text); } .hands .tip[aria-pressed='true'] span, .hands .tip[aria-pressed='true'] small { color: var(--text); }
+.hands .was { color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .sethead { margin-bottom: -4px; } .sethead small { font-size: 13px !important; }
 .warm { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
 /* Plan editor */
@@ -114,7 +114,7 @@ h2 small, h1 small { font-stretch: 100%; font-weight: 400; letter-spacing: 0; }
  
 @media (max-width: 899px) { .today .lead { font-size: 36px; } }
 .hands h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .hands h4:has(.ofmax) > span { display: none; } .hands .ofmax { float: none; white-space: nowrap; font-weight: 600; }
-.hands > [class^='hand-'] { grid-template-columns: minmax(0, 1fr); align-content: start; } @media (max-width: 359px) { .hands h4 { flex-wrap: wrap; } .sethead small { font-size: 12px !important; } .hands .tip { font-size: 15px; } }
+.hands > [class^='hand-'] { grid-template-columns: minmax(0, 1fr); align-content: start; } @media (max-width: 359px) { .hands h4 { flex-wrap: wrap; } .sethead small { font-size: 12px !important; } }
 .tabs [aria-current] svg { background: var(--t4); color: var(--t7); border-radius: 10px; padding: 3px 14px; width: 52px; height: 30px; }
 body:not(.at-today) .card > .head:first-child h2, body:not(.at-today) .card > .blockline:first-child b, body:not(.at-today) .card > h2:first-child { font-size: 18px; line-height: 1.2; font-weight: 750; font-stretch: 88%; letter-spacing: -.01em; }
 @media (max-width: 359px) { .top h1:not(.edit) { overflow-wrap: normal; font-size: 24px; } .top .primary, .top .ghost { padding: 10px 11px; font-size: 14px; } }
@@ -326,3 +326,4 @@ body { --pale: color-mix(in srgb, var(--t5) 60%, var(--t4)); } .dots i.on, .bent
 .fits p small { display: block; } .fits select { margin-top: 6px; }
 .effort small { font-weight: 400; color: var(--muted); }
 .tries { display: grid; gap: 6px; margin-top: 8px; } .hands .tries small { font-weight: 400; color: var(--text); white-space: nowrap; } .hands .tries button { min-height: 44px; padding: 6px; border-radius: 10px; background: var(--field); color: var(--text); border: 0; font-size: 15px; font-weight: 600; } .found { margin: 8px 0 0; font-weight: 700; font-size: 14px; text-align: center; }
+.sincelast { margin: 6px 0 0; text-align: center; font-size: 15px; } .sincelast b { white-space: nowrap; } .sincelast small { display: block; font-size: 13px; line-height: 1.35; } .tips .sincelast { text-align: left; }
