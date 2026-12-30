@@ -14,7 +14,7 @@ import { Activity, Summary } from './DeskProgress.tsx';
 import { Fold, Header, Part, Sub, useWide } from './ui.tsx';
 
 const TABS = ['wyniki', 'aktywnosc'];
-export function Records({ tab = '' }: { tab?: string }) {
+export function Records({ tab = '', pick }: { tab?: string; /** An exercise to open in Siła. */ pick?: string }) {
   const { results } = useInsight(), wide = useWide();
   const at = tab === 'serie' ? 'aktywnosc' : TABS.includes(tab) ? tab : '';
   return (
@@ -23,7 +23,7 @@ export function Records({ tab = '' }: { tab?: string }) {
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
       {at === '' && wide && <Summary />}
       {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
-      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends /></>}
+      {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends pick={pick} /></>}
       {at === 'aktywnosc' && wide && <Activity />}
       {at === 'aktywnosc' && !wide && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>

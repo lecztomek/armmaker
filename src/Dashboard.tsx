@@ -1,3 +1,4 @@
+import { ShiftCard, StuckCard } from './PlateauCard.tsx';
 import { BodyTile } from './Body.tsx';
 import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
@@ -73,9 +74,9 @@ export function Dashboard() {
 
       {wide ? <>
         <div className="dashtop">{todayCard}<div className="dashtiles">{weekTile}{planTile}<BodyTile /></div></div>
-        {block && <PlanEnd block={block} only />}
+        <div className="standrow"><StuckCard /><ShiftCard /></div>{block && <PlanEnd block={block} only />}
         {(aims || maxesCard) && <div className={aims && maxesCard ? 'halfs even' : ''}>{aims}{maxesCard}</div>}
-      </> : <><div className="half">{todayCard}{aims}{maxesCard}</div>
+      </> : <><div className="half">{todayCard}<StuckCard /><ShiftCard />{aims}{maxesCard}</div>
       <div className="half"><div className="duo">{weekTile}{planTile}</div>{block && <PlanEnd block={block} only />}<BodyTile /></div></>}
 
       {past && <PastSheet onClose={() => setPast(false)} />}

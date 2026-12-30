@@ -54,7 +54,7 @@ function Screen({ route: [a, b, c] }: { route: string[] }) {
     case 'pomiary': return <BodyScreen />;
     case 'proporcje': return <RatiosScreen />;
     case 'cele': return <GoalsScreen />;
-    case 'postep': return b === 'cele' ? <GoalsScreen /> : <Records tab={b} />;
+    case 'postep': return b === 'cele' ? <GoalsScreen /> : <Records tab={b} pick={c} />;
     case 'raport': return <BlockEditor key={b} id={b} at="raport" />;
     case 'metody': return <MethodsScreen tab={b} />;
     // The lists used to live in the settings.

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import type { Plateau } from './plateau.ts';
 import { ProgressChart } from './Chart.tsx';
 import { AHEAD, allSeries, at, phases, stagnation, type Series } from './forecast.ts';
 import { maxOutlook } from './Builders.tsx';
@@ -7,6 +8,7 @@ import { lifts } from './insight.ts';
 import { grown, signed } from './Insight.tsx';
 import { LiftHead, LiftList } from './LiftList.tsx';
 import { addDays, fmt, fmtDate, plural, today } from './logic.ts';
+import { PlateauPanel, StateWord, usePlateaus } from './PlateauCard.tsx';
 import { useStore } from './store.ts';
 import { Chips, More, useWide } from './ui.tsx';
 
@@ -28,11 +30,13 @@ function Lift({ series, list, every, plan, inline, setKey }: { series: Series; l
   const ahead = addDays(now, AHEAD), near = forecasts.map((f) => ({ ...f, points: f.points.filter((p) => p.date <= ahead) }));
   const basis = forecasts[0]?.basis, role = current?.focus(series.direction);
   const variants = list.filter((x) => x.exerciseId === series.exerciseId), note = `${series.detail} · ${plural(series.points.length, 'sesja', 'sesje', 'sesji')} od ${fmtDate(series.points[0].date)}`;
+  const standing = usePlateaus().find((p) => p.key === series.key);
   const inside = (
     <>
         {variants.length > 1 && <Chips label="Które serie" options={variants.map((x) => [x.key, x.detail] as const)} value={series.key} onChange={setKey} />}
+        {standing && <PlateauPanel key={`stands-${series.key}`} p={standing} />}
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={{}} now={now} marks={marks} height={wide ? 380 : 250} />
-        {stuck >= 4 && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
+        {stuck >= 4 && !standing && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
         {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
         {forecasts.length > 0 && (
           <div className="facts">
@@ -59,20 +63,21 @@ function Lift({ series, list, every, plan, inline, setKey }: { series: Series; l
 }
 const kgsOf = (x: Series, first = false) => x.hands.flatMap((h) => { const v = x.points.filter((p) => p.kg[h]).at(first ? 0 : -1)?.kg[h]; return v ? [`${tag(h)}${fmt(v)}`] : []; }).join(' · ');
 /** On a phone: a row that opens under itself, the same as the records in Maksy. */
-function LiftRow({ x, ...rest }: { x: Series; list: Series[]; every: Series[]; plan: Plan }) {
-  const [open, setOpen] = useState(false), [key, setKey] = useState(x.key), series = rest.list.find((o) => o.key === key) ?? x;
+function LiftRow({ x, state, start, ...rest }: { state?: Plateau; /** Opened from another screen. */ start?: boolean; x: Series; list: Series[]; every: Series[]; plan: Plan }) {
+  const [open, setOpen] = useState(!!start), [key, setKey] = useState(state?.key ?? x.key), series = rest.list.find((o) => o.key === key) ?? x;
   return (
     <details className="maxes" open={open}>
-      <summary onClick={(e) => { e.preventDefault(); setOpen(!open); }}><span><b>{x.name}</b></span>{x.hands.map((h) => { const v = x.points.flatMap((p) => p.kg[h] ?? []), d = v.length > 1 ? v.at(-1)! - v[0] : 0; return v.length > 0 && <span key={h} className={`max-${h}`}><b>{fmt(v.at(-1))}<em> kg</em></b>{d !== 0 && <small>{d > 0 ? '+' : '−'}{fmt(Math.abs(d))} kg</small>}</span>; })}</summary>
+      <summary onClick={(e) => { e.preventDefault(); setOpen(!open); }}><span><b>{x.name}</b><StateWord p={state} /></span>{x.hands.map((h) => { const v = x.points.flatMap((p) => p.kg[h] ?? []), d = v.length > 1 ? v.at(-1)! - v[0] : 0; return v.length > 0 && <span key={h} className={`max-${h}`}><b>{fmt(v.at(-1))}<em> kg</em></b>{d !== 0 && <small>{d > 0 ? '+' : '−'}{fmt(Math.abs(d))} kg</small>}</span>; })}</summary>
       {open && <Lift inline series={series} setKey={setKey} {...rest} />}
     </details>
   );
 }
 
 /** Working weights: all exercises, or the one that was picked with its chart and forecast. */
-export function Trends() {
+export function Trends({ pick }: { pick?: string }) {
   const s = useStore(), now = today(), wide = useWide();
-  const [key, setKey] = useState('');
+  const states = usePlateaus(), stateOf = (id: string) => states.find((p) => p.exerciseId === id && p.state === 'stuck') ?? states.find((p) => p.exerciseId === id);
+  const [key, setKey] = useState((pick && stateOf(pick)?.key) || '');
   const plan = phases(s.workouts, s.blocks, s.exercises, now);
   const current = plan.find((p) => p.to >= now && p.from <= now);
   const focus = (dir: string) => current?.focus(dir) === 'progress';
@@ -84,12 +89,12 @@ export function Trends() {
   const main = [...new Set(list.map((x) => x.exerciseId))].map((id) => list.filter((x) => x.exerciseId === id).sort((a, b) => b.points.length - a.points.length)[0]);
   if (!wide) return (
     <section className="card"><h2>Ciężary robocze</h2><div className="maxtable"><div className="maxhead"><span>Ćwiczenie</span><span>Prawa</span><span>Lewa</span></div>
-      {main.map((x) => <LiftRow key={x.key} x={x} {...{ list, every, plan }} />)}</div>
+      {main.map((x) => <LiftRow key={x.key} x={x} state={stateOf(x.exerciseId)} start={x.exerciseId === pick} {...{ list, every, plan }} />)}</div>
       <small className="muted">Mała liczba to zmiana od pierwszego wyniku. Dotknij ćwiczenia, żeby zobaczyć wykres i prognozę.</small></section>
   );
   const text = (x: typeof series) => (x.points.length < 2 ? '–' : signed(grown(x))), tone = (x: typeof series) => (grown(x) > 0.05 ? 'up' : grown(x) < -0.05 ? 'down' : ''), chosen = list.find((x) => x.key === key), top = Math.max(1, ...list.map((x) => Math.abs(grown(x))));
   return (
-    <div className="master"><LiftList label="Ćwiczenia" head="zmiana" rows={main.map((x) => ({ key: x.key, name: x.name, value: text(x), direction: x.direction, tone: tone(x) }))} chosen={chosen ? main.find((x) => x.exerciseId === chosen.exerciseId)!.key : ''} onPick={setKey} />
+    <div className="master"><LiftList label="Ćwiczenia" head="zmiana" rows={main.map((x) => ({ key: x.key, name: x.name, value: text(x), direction: x.direction, tone: tone(x), state: <StateWord p={stateOf(x.exerciseId)} /> }))} chosen={chosen ? main.find((x) => x.exerciseId === chosen.exerciseId)!.key : ''} onPick={(k) => { const own = list.find((x) => x.key === k); setKey((own && stateOf(own.exerciseId)?.key) || k); }} />
       <div className="mdetail">{chosen ? <Lift series={series} {...{ list, every, plan, setKey }} /> : <section className="card liftcard"><LiftHead name="Wszystkie ćwiczenia" note="od pierwszego do ostatniego wyniku" />
         <table className="data rows allgrown"><thead><tr><th>Ćwiczenie</th><th className="r">Start</th><th className="r">Teraz</th><th colSpan={2}>Zmiana</th></tr></thead>
           <tbody>{[...list].sort((a, b) => grown(b) - grown(a)).map((x) => <tr key={x.key} className="link" onClick={() => { setKey(x.key); scrollTo(0, 0); }}><td><button type="button" className="cell">{x.name}<small>{x.detail}</small></button></td><td className="r">{kgsOf(x, true)} kg</td><td className="r"><b>{kgsOf(x)} kg</b></td><td className={`r ${tone(x)}`}>{text(x)}</td><td className="barcell"><i className={tone(x)} style={{ width: `${(Math.abs(grown(x)) / top) * 100}%` }} /></td></tr>)}</tbody></table></section>}</div></div>

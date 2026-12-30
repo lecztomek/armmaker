@@ -92,7 +92,7 @@ function useWeak() {
   const { ratios, s } = useRatios(), { weak } = weakLinks(ratios), from = s.blocks.find((b) => b.status === 'active') ?? [...s.blocks].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0];
   const make = () => {
     const dirs = [...new Set(weak.map((w) => w.exercise.direction))].slice(0, 3);
-    const copy: Block = { ...from!, id: uid(), name: `Pod proporcje: ${weak[0].exercise.name}`, priorities: dirs.join(', '), status: 'planned', pos: 0, startedAt: null, finishedAt: null, lengths: [], why: {}, order: Math.max(...s.blocks.map((b) => b.order)) + 1,
+    const copy: Block = { ...from!, id: uid(), name: `Pod proporcje: ${weak[0].exercise.name}`, priorities: dirs.join(', '), status: 'planned', pos: 0, startedAt: null, finishedAt: null, lengths: [], holds: [], stay: null, why: {}, order: Math.max(...s.blocks.map((b) => b.order)) + 1,
       tests: [...new Set([ratios!.base, ...weak.map((w) => w.exercise)].map((e) => e.id))], days: from!.days.map((d) => ({ ...d, id: uid(), items: d.items.map((i) => ({ ...i, id: uid() })) })) };
     save('blocks', withFixes(copy, s.exercises, s.workouts, ratios));
     go(`plan/${copy.id}`);
