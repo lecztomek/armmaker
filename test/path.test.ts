@@ -126,3 +126,10 @@ test('every new weight can be loaded, also after one that could not', () => {
   assert.equal(shifted(29, 1, E(1.25)) % 1.25, 0);
   assert.equal(addKg(40, { on: true, step: 1, pct: 2.5, round: 0.5, sessions: 1 }, E(1.25)), 1.25, 'an old rounding is not finer than the equipment');
 });
+test('maintaining may add weight and repetitions, never sets', () => {
+  const p = { reps: 10, repsMax: 13 }, flat: Row[] = Array.from({ length: 9 }, (): Row => [20, [11, 11, 10]]);
+  const keep = next(flat, I(p, { role: 'maintain' }), E(1.25)), grow = next(flat, I(p), E(1.25));
+  assert.deepEqual([keep.set.sets.length, progressionOf(keep.on.item, E(1.25, 20)).kind], [3, 'double']);
+  assert.equal(progressionOf(grow.on.item, E(1.25, 20)).kind, 'sets');
+  assert.equal(progressionOf(I(iso, { role: 'maintain' }), E()).path!.of, 1);
+});

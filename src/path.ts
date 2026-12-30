@@ -25,6 +25,9 @@ export function stepsOf(path: Path, i: PlanItem, kinds: string[], big: boolean):
   let out = path.steps.flatMap((id) => all.find((x) => x.id === id) ?? []).filter((x) => kinds.includes(x.rule.kind!));
   if (i.protocol.type === 'reps' && climb && i.protocol.repsMax) out = out.map((x) => (x.rule.kind === 'weight' ? climb : x));
   if (big && i.protocol.type === 'reps') { const n = out.findIndex((x) => x.rule.kind !== 'weight'); out = n > 0 ? out.slice(n) : n < 0 && climb ? [climb, ...out] : out; }
+  // Maintaining means fewer sets, so it never grows by adding them.
+  const few = i.role === 'maintain' ? out.filter((x) => x.rule.kind !== 'sets') : out;
+  if (few.length) out = few;
   return out.filter((x, n) => out.indexOf(x) === n);
 }
 
