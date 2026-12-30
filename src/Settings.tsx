@@ -4,7 +4,7 @@ import { today } from './logic.ts';
 import { getState, save, useStore } from './store.ts';
 import { Safe } from './Safe.tsx';
 import { ReportCard, saveFile } from './ReportCard.tsx';
-import { Chips, Header, initial, settingsBack, useWide } from './ui.tsx';
+import { Chips, go, Header, initial, settingsBack, useWide } from './ui.tsx';
 
 export type Theme = 'auto' | 'dark' | 'light';
 export const getTheme = () => (localStorage.getItem('armmaker-look') as Theme | null) ?? 'light';
@@ -50,6 +50,7 @@ export function SettingsScreen() {
       <Header title="Ustawienia" back={wide ? undefined : settingsBack()} />
       <div className={wide ? 'column settings' : 'halfs'}>
       <div className="column">
+      {!wide && <button type="button" className="card helplink" onClick={() => go('pomoc')}><b>Pomoc</b><span>Jak działa ArmMaker ›</span></button>}
       <section className="card">
         <h2>Konto</h2>
         <div className="account"><i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i><span><b>{s.user?.name}</b>{s.user?.email && s.user.email !== s.user.name && <small>{s.user.email}</small>}</span>

@@ -40,7 +40,7 @@ export function CycleCard() {
           <button type="button" key={k} aria-current={k === stage ? 'step' : undefined} style={{ left: `${(x / SIZE) * 100}%`, top: `${(y / SIZE) * 100}%` }} onClick={() => go(all[k].to)}><b>{all[k].name}</b>{all[k].fact && <small>{all[k].fact}</small>}</button>); })}
         <div className="mid"><b>{round}.</b><small>okrążenie</small></div>
       </nav>
-      <div className="stage"><h2>{on.title}</h2><p>{on.text}</p><button type="button" className="primary" onClick={() => go(on.next ?? on.to)}>{on.button}</button></div>
+      <div className="stage"><h2>{on.title}</h2><p>{on.text}</p><button type="button" className="primary" onClick={() => go(on.next ?? on.to)}>{on.button}</button><button type="button" className="inlink" onClick={() => go('pomoc')}>Jak to działa ›</button></div>
     </section>
   );
 }

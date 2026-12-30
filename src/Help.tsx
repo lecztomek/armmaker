@@ -1,0 +1,92 @@
+import type { ReactNode } from 'react';
+import { Fold, go, Header, useWide } from './ui.tsx';
+
+const Go = ({ to, children }: { to: string; children: ReactNode }) => <button type="button" className="inlink" onClick={() => go(to)}>{children}</button>;
+const Part = ({ title, note, children }: { title: string; note: string; children: ReactNode }) => <Fold always title={title} note={note}><div className="helptext">{children}</div></Fold>;
+
+/** How the app works, in the order of the circle from the progress screen. */
+export function Help() {
+  const wide = useWide();
+  return (
+    <main className="broad">
+      <Header title="Pomoc" back={wide ? undefined : 'ustawienia'} />
+      <div className="column help">
+        <section className="card helptext">
+          <h2>Jak działa ArmMaker</h2>
+          <p>Zapisujesz treningi, a aplikacja prowadzi ciężary i mówi, kiedy coś zmienić. To koło, które się nie kończy:</p>
+          <ol>
+            <li><Go to="proporcje">Proporcje i maksy</Go>: co masz mocne, a co odstaje.</li>
+            <li><Go to="plan">Plan</Go>: rozwija to, co odstaje.</li>
+            <li><Go to="">Treningi</Go>: robisz je po kolei, ciężary są już wpisane.</li>
+            <li><Go to="postep/wyniki">Efekty</Go>: co rośnie, a co stoi.</li>
+            <li><Go to="postep/podpowiedzi">Zmiany</Go>: poprawiasz plan albo robisz nowy i zaczynasz kolejne okrążenie.</li>
+          </ol>
+          <p>Etap, na którym teraz jesteś, pokazuje koło w <Go to="postep">Postępie</Go>.</p>
+        </section>
+        <Part title="Pierwsze kroki" note="od czego zacząć">
+          <ol>
+            <li>W <Go to="cwiczenia">Bazie ćwiczeń</Go> dodaj ćwiczenia. Wpisz mniej więcej ciężar roboczy i najmniejszy skok, a zobaczysz, jak zwiększać.</li>
+            <li>W <Go to="maksy">Maksach</Go> wpisz albo zrób test na 1 powtórzenie.</li>
+            <li>W <Go to="proporcje">Proporcjach</Go> wybierz jedno ćwiczenie jako 100% i ustal, ile mają wynosić inne.</li>
+            <li>W <Go to="plan">Planie</Go> ułóż dni i dotknij „Ustaw aktywny”. Najwygodniej na komputerze.</li>
+            <li>Na ekranie Dziś dotknij „Zacznij trening”.</li>
+          </ol>
+        </Part>
+        <Part title="Trening" note="co wpisywać">
+          <ul>
+            <li>Ciężar i powtórzenia są już wpisane. Popraw tylko to, co wyszło inaczej, i odhacz serię. Wtedy rusza przerwa.</li>
+            <li>Procent maksa liczy się z testu w tym miejscu. Gdy go nie ma, z innego miejsca albo z Twoich serii. Obok jest napisane skąd.</li>
+            <li>Na koniec ćwiczenia zaznacz, jak poszło: zapas 3+, zapas 1–2, ledwo albo ból. Każda ręka osobno.</li>
+            <li>„+ Notatka” zapisuje uwagę. Następnym razem zobaczysz ją przy tym ćwiczeniu.</li>
+            <li>Miejsce ma znaczenie, bo wyciągi się różnią. Każde ma osobną historię ciężarów.</li>
+          </ul>
+        </Part>
+        <Part title="Progresja" note="skąd bierze się następny ciężar">
+          <ul>
+            <li>Gdy zrobisz wszystkie serie tak, jak w planie, następnym razem jest trudniej. Gdy czegoś zabraknie, ciężar zostaje.</li>
+            <li><b>Dobrana do ćwiczenia:</b> gdy najmniejszy skok to mało, od razu rośnie ciężar. Gdy dużo, np. 1 kg przy 16 kg, najpierw rosną powtórzenia.</li>
+            <li><b>Iso</b> ma inną zasadę: najpierw dłuższe trzymanie, potem ciężar.</li>
+            <li>Po bólu ciężar nie rośnie.</li>
+            <li>Zasadę zmienisz w planie, w części Progresja. Co będzie następnym razem, widać też w <Go to="historia">Historii</Go>.</li>
+          </ul>
+        </Part>
+        <Part title="Rośnie, sprawdzamy, stoi" note="ocena ćwiczeń w Sile">
+          <ul>
+            <li><b>▲ rośnie:</b> najlepszy wynik był w jednym z 2 ostatnich treningów.</li>
+            <li><b>● sprawdzamy:</b> od najlepszego minęły 2 treningi. Jeszcze nic nie zmieniaj.</li>
+            <li><b>■ stoi:</b> 3 treningi bez poprawy albo 2 z rzędu słabsze. Pora coś wybrać.</li>
+            <li>Więcej kilogramów to zawsze postęp. Przy tym samym ciężarze liczą się powtórzenia.</li>
+            <li>Liczą się treningi obecnego planu, bez tych z bólem. Pierwsza ocena jest po 3.</li>
+          </ul>
+        </Part>
+        <Part title="Podpowiedzi" note="kiedy coś radzę i co wtedy">
+          <ul>
+            <li><b>Ćwiczenie stoi:</b> jeszcze 2 treningi, inne powtórzenia albo inne ćwiczenie. Zmieniaj jedną rzecz naraz, wtedy wiadomo, co pomogło.</li>
+            <li><b>Możliwe za duże zmęczenie:</b> stoi większość ćwiczeń naraz. Rada to lżejszy tydzień: te same ciężary, o połowę mniej serii.</li>
+            <li><b>Pora zmienić plan:</b> najbardziej odstaje coś, czego plan nie rozwija. Dopóki plan działa, pojawia się dopiero pod jego koniec.</li>
+            <li><b>Długość planu:</b> skrócić, gdy nie działa, albo wydłużyć, gdy dalej rośniesz.</li>
+            <li>Plan zmienia się dopiero, gdy to zatwierdzisz. Powody i to, co wybrano, są w <Go to="postep/podpowiedzi">Podpowiedziach</Go>.</li>
+          </ul>
+        </Part>
+        <Part title="Słowa i skróty" note="3×5–8, Iso10, Ch10, MAX">
+          <ul>
+            <li><b>3×5:</b> 3 serie po 5 powtórzeń. <b>3×5–8:</b> zaczynasz od 5, a ciężar rośnie po dojściu do 8.</li>
+            <li><b>Iso10:</b> trzymasz ciężar 10 s. <b>Ch10:</b> 10 s na maksa przeciw oporowi nie do ruszenia.</li>
+            <li><b>MAX:</b> tyle powtórzeń, ile się da.</li>
+            <li><b>P i L:</b> prawa i lewa ręka.</li>
+            <li><b>Siła</b> i <b>Hipertrofia:</b> to plan ma rozwijać. <b>Utrzymanie:</b> mniej serii, ale nadal ciężko. <b>Rehab:</b> lekko i bez bólu.</li>
+            <li><b>★:</b> najważniejsze ćwiczenia w sesji.</li>
+          </ul>
+        </Part>
+        <Part title="Dane i telefon" note="kopia, raport, wysyłanie planu">
+          <ul>
+            <li>Na iPhonie w Safari: Udostępnij → Do ekranu początkowego. ArmMaker otwiera się wtedy jak zwykła aplikacja.</li>
+            <li>Telefon i komputer mają te same dane, gdy zalogujesz się na to samo konto.</li>
+            <li>W <Go to="ustawienia">Ustawieniach</Go> pobierzesz kopię zapasową wszystkiego i raport: plan, treningi, podpowiedzi i następne sesje, np. do pokazania trenerowi.</li>
+            <li>„Wyślij plan” daje link z samym planem. Twoich kilogramów i wyników w nim nie ma.</li>
+          </ul>
+        </Part>
+      </div>
+    </main>
+  );
+}

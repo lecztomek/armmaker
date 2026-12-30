@@ -21,6 +21,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import './tiles.css';
 import './desk.css';
+import { Help } from './Help.tsx';
 import './columns.css';
 
 const TABS = [['', 'Dziś', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['plan', 'Plan', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['historia', 'Historia', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['postep', 'Postęp', 'M4 19h16M6 15l4-5 4 3 5-7']] as const;
@@ -59,6 +60,7 @@ function Screen({ route: [a, b, c] }: { route: string[] }) {
     case 'metody': return <MethodsScreen tab={b} />;
     // The lists used to live in the settings.
     case 'ustawienia': return b === 'rodzaje' || b === 'progresje' ? <MethodsScreen tab={b} /> : <SettingsScreen />;
+    case 'pomoc': return <Help />;
     case 'start': return <StartScreen key={b ?? ''} preset={b} />;
     default: return <Dashboard />;
   }
@@ -72,7 +74,7 @@ function App() {
   // A finished training is a record, so it belongs to the history.
   const tab = old ? 'historia' : a === 'ustawienia' && route[1] ? 'plan' : TAB_OF[a] ?? a;
   // The place sets the palette of everything on the screen, see tiles.css.
-  useLayoutEffect(() => { document.body.className = `at-${tab === '' || !s.user ? 'today' : tab}`; paintBar(); }, [tab, s.user]);
+  useLayoutEffect(() => { document.body.className = `at-${tab === '' || !s.user ? 'today' : tab === 'pomoc' ? 'ustawienia' : tab}`; paintBar(); }, [tab, s.user]);
   if (s.user === null) return <Login />;
   return (
     <>
@@ -86,6 +88,7 @@ function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}
           </button>
         ))}
+        {wide && <button type="button" className="helpbtn" title="Pomoc" aria-current={tab === 'pomoc' ? 'page' : undefined} onClick={() => go('pomoc')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.200-1.500 2.300M12 17h.01" /></svg>Pomoc</button>}
         {wide && <button type="button" className="me" aria-label="Ustawienia" title={`Zalogowano: ${s.user?.name ?? ''}`} aria-current={tab === 'ustawienia' ? 'page' : undefined} onClick={() => go('ustawienia')}>
           <i className="avatar" aria-hidden="true">{initial(s.user?.name)}</i>Ustawienia
         </button>}
