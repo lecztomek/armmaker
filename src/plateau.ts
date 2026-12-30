@@ -10,6 +10,7 @@ export type Session = Mark;
 export interface Plateau {
   /** The same key as in `allSeries`. */ key: string; exerciseId: string; name: string; item: PlanItem; place: string; hands: Hand[]; state: State;
   sessions: Session[]; /** Index of the best session. */ best: number; /** Trainings since then. */ since: number; /** This many decide. */ after: number; /** The last two were each weaker than the one before. */ falling: boolean;
+  /** No gain in the last two trainings, both only just, and the last one weaker than the best. Only just by itself is no sign: strength goes that way while it grows. */ strained: boolean;
   /** Nothing grows, whether or not the app still has another progression to try. */ stands: boolean; /** Where it is on its path of progressions. */ path?: { name: string; at: number; of: number; after: number }; /** Each change the app made on the path. */ moves: { date: string; name: string; back?: true }[];
 }
 
@@ -42,7 +43,7 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     // With another progression still to try there is nothing to decide yet.
     const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.walk || (on.walk.at === rule.path!.of - 1 && (on.walk.since >= rule.path!.after || (falling && on.walk.since >= 2)));
     const state: State = sessions.length < LEAST ? 'few' : since < 2 ? 'up' : stands && tried && !waiting ? 'stuck' : 'check';
-    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, ...(m.back ? { back: m.back } : {}), name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
+    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, strained: since >= 2 && item.protocol.type !== 'max' && list.slice(-2).every((x) => x.i.effort === 'hard') && level(sessions.at(-1)!) < level(sessions[best]) * 0.99, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, ...(m.back ? { back: m.back } : {}), name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
   }
   return out;
 }
@@ -52,7 +53,7 @@ export const mostStuck = (list: Plateau[]) => { const { stuck, judged } = standi
 /** By exercise, not by its kinds of sets: it stands only when none of them moves. */
 export const standing = (list: Plateau[]) => {
   const known = list.filter((p) => p.state !== 'few'), ids = [...new Set(known.map((p) => p.exerciseId))];
-  return { judged: ids.length, stuck: ids.flatMap((id) => { const own = known.filter((p) => p.exerciseId === id); return own.every((p) => p.stands) ? [own.find((p) => p.falling) ?? own[0]] : []; }) };
+  return { judged: ids.length, stuck: ids.flatMap((id) => { const own = known.filter((p) => p.exerciseId === id); return own.every((p) => p.stands || p.strained) ? [own.find((p) => p.falling) ?? own[0]] : []; }) };
 };
 
 /** „Two more trainings”: nothing changes and the question comes back only after them. */

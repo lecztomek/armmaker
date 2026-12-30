@@ -72,7 +72,7 @@ export function Help() {
         <Part title="Podpowiedzi" note="kiedy coś radzę i co wtedy">
           <ul>
             <li><b>Ćwiczenie stoi:</b> dopiero gdy skończy się ścieżka progresji. Do wyboru: jeszcze 2 treningi, inne powtórzenia albo inne ćwiczenie. Zmieniaj jedną rzecz naraz, wtedy wiadomo, co pomogło.</li>
-            <li><b>Możliwe za duże zmęczenie:</b> stoi większość ćwiczeń naraz. Rada to lżejszy tydzień: te same ciężary, o połowę mniej serii.</li>
+            <li><b>Możliwe za duże zmęczenie:</b> większość ćwiczeń naraz stoi albo słabnie. Rada to lżejszy tydzień: w tych ćwiczeniach ten sam ciężar i połowa serii, a to, co rośnie, normalnie. Dopóki wyniki rosną, apka tego nie proponuje, nawet gdy idzie ledwo.</li>
             <li><b>Pora zmienić plan:</b> najbardziej odstaje coś, czego plan nie rozwija. Dopóki plan działa, pojawia się dopiero pod jego koniec.</li>
             <li><b>Długość planu:</b> skrócić, gdy nie działa, albo wydłużyć, gdy dalej rośniesz.</li>
             <li>Plan zmienia się dopiero, gdy to zatwierdzisz. Powody i to, co wybrano, są w <Go to="postep/podpowiedzi">Podpowiedziach</Go>.</li>

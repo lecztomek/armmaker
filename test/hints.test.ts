@@ -33,7 +33,7 @@ test('most standing at once points at tiredness, and the answer holds two weeks'
   assert.equal(tiredHint([one, belt, up]), null);
   assert.equal(tiredHint([one, belt, curl, up, { ...up, exerciseId: 'v' }, { ...up, exerciseId: 'w' }]), null);
   const h = tiredHint([one, belt, curl, up])!;
-  assert.deepEqual([h.why[0], h.why[1], h.why[2]], ['Stoi naraz 3 z 4 ćwiczeń, które plan rozwija', 'Press, Belt, Curl', 'W tym słabnie 2 treningi z rzędu: 1']);
+  assert.deepEqual([h.why[0], h.why[1], h.why[2]], ['Stoi albo słabnie naraz 3 z 4 ćwiczeń, które plan rozwija', 'Press, Belt, Curl', 'W tym słabszy wynik mimo dużego wysiłku: 1']);
   const next = answered(b, h, NOT_TIRED, '2026-02-01');
   assert.deepEqual([restAnswer(next, '2026-02-14'), restAnswer(next, '2026-02-15')], [NOT_TIRED, undefined]);
 });

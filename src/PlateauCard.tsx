@@ -57,7 +57,7 @@ export function TiredCard({ full }: { /** With all the reasons. */ full?: boolea
     <section className="card standing">
       <h2>{tired.title}</h2>
       {full ? <ul className="reasons">{tired.why.map((x) => <li key={x}>{x}</li>)}</ul> : <p>{tired.why[0]}.</p>}
-      <p>Zrób lżejszy tydzień: te same ciężary, o połowę mniej serii. Potem zobaczysz, co ruszyło.</p>
+      <p>Zrób lżejszy tydzień. W ćwiczeniach, które stoją, ten sam ciężar i połowa serii. To, co rośnie, rób normalnie.</p>
       <div className="actions"><button type="button" className="primary" onClick={() => say(REST)}>{REST}</button><button type="button" className="ghost" onClick={() => say(NOT_TIRED)}>{NOT_TIRED}</button>{!full && <button type="button" className="ghost" onClick={() => go('postep/podpowiedzi')}>Dlaczego?</button>}</div>
     </section>
   );

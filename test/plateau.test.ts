@@ -61,6 +61,14 @@ test('other sets start lighter and change in every session', () => {
   const other = { ...item(), exerciseId: 'belt' }, swapped = replaceIn(block(), p, other, newStart(p, other, { ...ex, id: 'belt' })).days[0].items[0];
   assert.deepEqual([swapped.id, swapped.exerciseId, swapped.start, swapped.note], ['i', 'belt', null, ''], 'nothing carries over to another exercise');
 });
+test('strained: weaker in spite of the effort, not just only just', () => {
+  const hard = { effort: 'hard' as const }, up: Row[] = [[30, five, hard], [31, five, hard]], weak = [5, 4, 3];
+  const tired = (...last: Row[]) => see([...up, ...last]).strained;
+  assert.equal(tired([31, weak, hard], [31, weak, hard]), true);
+  assert.equal(tired([31, five, hard], [31, five, hard]), false, 'the same result is not weaker');
+  assert.equal(tired([31, weak, hard], [32, five, hard]), false, 'it grows');
+  assert.equal(tired([31, weak, hard], [31, weak, { effort: 'ok' }]), false);
+});
 test('most of them at once', () => {
   let n = 0;
   const p = (state: 'stuck' | 'up' | 'few', exerciseId = `e${n++}`) => ({ state, stands: state === 'stuck', exerciseId }) as never;

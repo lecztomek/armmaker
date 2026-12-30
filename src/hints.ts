@@ -22,10 +22,10 @@ export const stuckHint = (p: Plateau): Hint => ({
 /** Most lifts standing together: rest comes before changing exercises. */
 export const tiredHint = (list: Plateau[]): Hint | null => {
   if (!mostStuck(list)) return null;
-  const { stuck, judged } = standing(list), falling = stuck.filter((p) => p.falling).length;
+  const { stuck, judged } = standing(list), falling = stuck.filter((p) => p.falling || p.strained).length;
   return { key: 'tired', title: 'Możliwe za duże zmęczenie', why: [
-    `Stoi naraz ${stuck.length} z ${judged} ćwiczeń, które plan rozwija`, stuck.map((p) => p.name).join(', '),
-    ...(falling ? [`W tym słabnie 2 treningi z rzędu: ${falling}`] : []), 'Gdy stoi jedno, winne bywa ćwiczenie. Gdy stoi większość, częściej brakuje odpoczynku'] };
+    `Stoi albo słabnie naraz ${stuck.length} z ${judged} ćwiczeń, które plan rozwija`, stuck.map((p) => p.name).join(', '),
+    ...(falling ? [`W tym słabszy wynik mimo dużego wysiłku: ${falling}`] : []), 'Gdy stoi jedno, winne bywa ćwiczenie. Gdy stoi większość, częściej brakuje odpoczynku', ...(judged > stuck.length ? [`Dalej idzie: ${judged - stuck.length}, tych nie zwalniaj`] : [])] };
 };
 export const REST = 'Lżejszy tydzień', NOT_TIRED = 'To nie zmęczenie';
 /** Time to rest and see what it gave before the question comes back. */

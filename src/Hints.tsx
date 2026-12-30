@@ -17,7 +17,7 @@ export function HintLog() {
     <div className="halfs">
       <div className="column">
         <TiredCard full />
-        {resting && <section className="card standing"><h2>Lżejszy tydzień</h2><p>Te same ciężary, o połowę mniej serii. O ćwiczenia, które stoją, zapytam po 2 tygodniach.</p></section>}
+        {resting && <section className="card standing"><h2>Lżejszy tydzień</h2><p>W ćwiczeniach, które stoją, ten sam ciężar i połowa serii. To, co rośnie, rób normalnie. O te, które stoją, zapytam po 2 tygodniach.</p></section>}
         {stuck.map(({ p, hint }) => <section key={p.key} className="card standing"><h2>{hint.title}</h2><Reasons h={hint} /><button type="button" className="primary" onClick={() => go(`postep/wyniki/${p.exerciseId}`)}>Wybierz, co dalej</button></section>)}
         {shift && <section className="card standing"><h2>{shift.title}</h2><Reasons h={shift} /><button type="button" className="primary" onClick={() => go('proporcje')}>Zobacz proporcje</button></section>}
         {block && length && <PlanEnd block={block} only />}
@@ -29,7 +29,7 @@ export function HintLog() {
         </section>
         <Fold always title="Kiedy coś podpowiadam"><section className="card"><ul className="reasons">
           <li><b>Ćwiczenie stoi:</b> 3 treningi bez więcej kg i powtórzeń albo 2 z rzędu słabsze. Bez treningów z bólem i z innego miejsca.</li>
-          <li><b>Za duże zmęczenie:</b> stoją co najmniej 3 ćwiczenia i jest to więcej niż połowa. Wtedy nie pytam o każde osobno.</li>
+          <li><b>Za duże zmęczenie:</b> co najmniej 3 ćwiczenia i więcej niż połowa stoi albo słabnie (2 treningi ledwo, bez poprawy i ze słabszym wynikiem). Samo „ledwo” nie wystarczy: dopóki wyniki rosną, nic nie mówię.</li>
           <li><b>Pora zmienić plan:</b> plan nie rozwija najsłabszego miejsca wobec proporcji. Dopiero po 4 tygodniach i tylko, gdy plan przestał działać albo się kończy.</li>
           <li><b>Długość planu:</b> skrócić, gdy mimo treningów wyniki stoją. Wydłużyć, gdy pod koniec dalej rosną.</li>
         </ul></section></Fold>
