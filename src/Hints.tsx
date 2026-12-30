@@ -29,7 +29,7 @@ export function HintLog() {
         </section>
         <Fold always title="Kiedy coś podpowiadam"><section className="card"><ul className="reasons">
           <li><b>Ćwiczenie stoi:</b> 3 treningi bez więcej kg i powtórzeń albo 2 z rzędu słabsze. Bez treningów z bólem i z innego miejsca.</li>
-          <li><b>Za duże zmęczenie:</b> co najmniej 3 ćwiczenia i więcej niż połowa stoi albo słabnie (2 treningi ledwo, bez poprawy i ze słabszym wynikiem). Samo „ledwo” nie wystarczy: dopóki wyniki rosną, nic nie mówię.</li>
+          <li><b>Za duże zmęczenie:</b> co najmniej 3 ćwiczenia i więcej niż połowa stoi albo słabnie (2 treningi ledwo, bez poprawy i ze słabszym wynikiem). Samo „ledwo” nie wystarczy: dopóki wyniki rosną albo wracają po gorszym dniu, nic nie mówię.</li>
           <li><b>Pora zmienić plan:</b> plan nie rozwija najsłabszego miejsca wobec proporcji. Dopiero po 4 tygodniach i tylko, gdy plan przestał działać albo się kończy.</li>
           <li><b>Długość planu:</b> skrócić, gdy mimo treningów wyniki stoją. Wydłużyć, gdy pod koniec dalej rosną.</li>
         </ul></section></Fold>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, makeItem } from '../src/logic.ts';
-import { hold, mostStuck, newStart, plateaus, replaceIn } from '../src/plateau.ts';
+import { hold, mostStuck, newStart, plateaus, replaceIn, standing } from '../src/plateau.ts';
 import type { Block, Effort, Exercise, PlanItem, Workout } from '../src/types.ts';
 
 const ex: Exercise = { id: 'press', name: 'Press', direction: 'Cup', description: '', perLocation: true, twoHanded: true, step: 0.5 };
@@ -68,6 +68,10 @@ test('strained: weaker in spite of the effort, not just only just', () => {
   assert.equal(tired([31, five, hard], [31, five, hard]), false, 'the same result is not weaker');
   assert.equal(tired([31, weak, hard], [32, five, hard]), false, 'it grows');
   assert.equal(tired([31, weak, hard], [31, weak, { effort: 'ok' }]), false);
+});
+test('coming back after a bad day is no tiredness', () => {
+  const p = (last: number[]) => see([[30, five], [31, five], [31, [3, 3, 2]], [31, [3, 3, 2]], [31, last]]);
+  assert.deepEqual([p([4, 4, 3]), p([3, 3, 2])].map((x) => [x.stands, x.rising, standing([x]).stuck.length]), [[true, true, 0], [true, false, 1]]);
 });
 test('most of them at once', () => {
   let n = 0;
