@@ -1,7 +1,7 @@
 import type { Block, Exercise, Hand, Role, Workout, WorkoutItem } from './types.ts';
 import { grows, keptBy, partOf, styleOf } from './analysis.ts';
 import { TEST_ERROR } from './forecast.ts';
-import { blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
+import { asPlanned, blockWorkouts, daysBetween, fmt, handsOf, hasWeight, isTimed, newestFirst, plural, protocolLabel, variantKey } from './logic.ts';
 
 export type Trend = 'up' | 'flat' | 'down' | 'wait';
 export interface HandTrend { hand: Hand; trend: Trend; pct: number; from: string; to: string; /** A test changed by less than two tests of the same strength usually differ. */ unsure: boolean }
@@ -62,7 +62,7 @@ export function status(ws: Workout[], block: Block | undefined, exercises: Exerc
     const since = Math.min(...hands.map((h) => { const m = marks(h.hand); let top = m[0].score, n = 0; for (const x of m.slice(1)) { if (x.score > top * (1 + UP)) { top = x.score; n = 0; } else n++; } return n; }));
     lifts.push({
       key, name: ex?.name ?? item.name, role, star: !!item.key, test, sessions: list.length, hands, since,
-      detail: [test ? 'maks' : protocolLabel(item.protocol), place].filter(Boolean).join(' · '),
+      detail: [test ? 'maks' : protocolLabel(asPlanned(item)), place].filter(Boolean).join(' · '),
       trend: has('down') ? 'down' : has('up') ? 'up' : has('flat') ? 'flat' : 'wait',
     });
   }

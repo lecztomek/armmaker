@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, Workout } from './types.ts';
 import { keptBy, musclesOf, partOf } from './analysis.ts';
-import { addDays, blockWorkouts, daysBetween, handsOf, newestFirst, protocolLabel, topValue, variantKey } from './logic.ts';
+import { asPlanned, addDays, blockWorkouts, daysBetween, handsOf, newestFirst, protocolLabel, topValue, variantKey } from './logic.ts';
 
 export interface Point { date: string; kg: Partial<Record<Hand, number>> }
 export interface Series { key: string; exerciseId: string; name: string; detail: string; direction: string; kind: 'max' | 'work'; hands: Hand[]; points: Point[]; /** Muscles that do the lift. */ main?: string[] }
@@ -16,7 +16,7 @@ export function allSeries(ws: Workout[], exercises: Exercise[]): Series[] {
     const place = ex?.perLocation ? w.location : '', key = `${variantKey(i)}|${place}`;
     const s = map.get(key) ?? {
       key, exerciseId: i.exerciseId, name: ex?.name ?? i.name, direction: ex?.direction ?? '', main: ex ? musclesOf(ex).main : [], kind: max ? 'max' : 'work', hands, points: [],
-      detail: [max ? 'maks' : protocolLabel(i.protocol), place].filter(Boolean).join(' · '),
+      detail: [max ? 'maks' : protocolLabel(asPlanned(i)), place].filter(Boolean).join(' · '),
     } satisfies Series;
     const same = s.points.find((p) => p.date === w.date);
     if (same) for (const h of hands) same.kg[h] = Math.max(same.kg[h] ?? 0, kg[h] ?? 0) || undefined;

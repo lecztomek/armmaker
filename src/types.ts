@@ -27,14 +27,14 @@ export interface Exercise {
 }
 
 /** feel: by the result and the reserve left; weight: more kg; double: reps up to the top of the range, then more kg; sets: one more set each time up to `goal`, then more kg and the sets of the plan again; hold: `by` seconds longer each time up to `goal`, then more kg and the seconds of the plan again; reps / time: more reps or seconds. */
-export type ProgressionKind = 'feel' | 'weight' | 'double' | 'sets' | 'hold' | 'reps' | 'time';
+export type ProgressionKind = 'feel' | 'weight' | 'double' | 'sets' | 'hold' | 'heavy' | 'reps' | 'time';
 /** How the exercise went: reps left in reserve (3+, 1–2, none) or pain / lost position. */
 export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
 /**
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; /** Written for a day by an older version; means the same as no progression. */ auto?: { repsMax: number | null }; /** Worked out, never saved: the path it comes from and the step on it. */ path?: { name: string; at: number; of: number; after: number; limit: boolean; /** Where each step goes back to once the weight has grown on it. */ back?: Record<number, number> }; /** Worked out, never saved: repetitions to climb to. */ top?: number; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
+export interface Progression { on: boolean; /** Written for a day by an older version; means the same as no progression. */ auto?: { repsMax: number | null }; /** Worked out, never saved: the path it comes from and the step on it. */ path?: { name: string; at: number; of: number; after: number; limit: boolean; /** Where each step goes back to once the weight has grown on it. */ back?: Record<number, number>; /** The step with fewer repetitions: its place and how many of them. */ heavy?: { at: number; reps: number } }; /** Worked out, never saved: repetitions to climb to. */ top?: number; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
 /** Progressions one after another: when one stops working, the app goes on to the next. */
 export type PathFor = 'strength' | 'size' | 'iso';
 export interface Path { id: string; name: string; for: PathFor; /** Ids of the ready progressions. */ steps: string[]; /** Trainings without a gain that end a step. */ after: number; /** Step → an earlier one to go back to once the weight has grown; empty: stay. Missing: see backOf. */ back?: Record<string, string>; /** Sets go to the limit: a session done only just still counts. Missing: only for muscle. */ limit?: boolean }
@@ -91,7 +91,7 @@ export interface SetLog { /** Hands already timed in this set; it is done when a
 /** A copy of the plan item, so later plan edits never change history. */
 export interface WorkoutItem extends PlanItem {
   /** Sets the plan starts from, when their number grows from session to session. */
-  baseSets?: number;
+  baseSets?: number; /** Repetitions of the plan, while a step of the path does fewer of them with more weight. */ baseReps?: Pick<Protocol, 'reps' | 'repsMax'>;
   name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; /** The worse hand when they were rated apart. */ effort?: Effort; /** Present when each hand has its own rating. */ efforts?: Partial<Record<Hand, Effort>>;
   /** Warm-up sets ticked off, `n` being the step in the plan. For the history only: never counted in progress, volume or suggestions. */
   /** Hands whose working weight was found by tries, the first time. */ found?: Partial<Record<Hand, boolean>>; warm?: { n: number; reps: number; w: PerHand }[];

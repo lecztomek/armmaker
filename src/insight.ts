@@ -1,7 +1,7 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { analyse, contribution, MUSCLES, musclesOf, styleOf, total, volume, weights, type Muscle, type Split } from './analysis.ts';
 import { TEST_ERROR, type Phase, type Series } from './forecast.ts';
-import { addDays, blockWorkouts, daysBetween, handsOf, hasWeight, newestFirst, protocolLabel, variantKey } from './logic.ts';
+import { asPlanned, addDays, blockWorkouts, daysBetween, handsOf, hasWeight, newestFirst, protocolLabel, variantKey } from './logic.ts';
 import { mark } from './status.ts';
 
 const none = (): Split => ({ strength: 0, mass: 0, endurance: 0 });
@@ -38,7 +38,7 @@ export function lifts(ws: Workout[], exercises: Exercise[]): Lift[] {
     const v = Object.values(perHand);
     if (!v.length) continue;
     const key = `${variantKey(i)}|${ex?.perLocation ? w.location : ''}`;
-    const l = map.get(key) ?? { key, name: `${ex?.name ?? i.name} · ${[protocolLabel(i.protocol), ex?.perLocation && w.location].filter(Boolean).join(' · ')}`, direction: ex?.direction ?? '', main: ex ? musclesOf(ex).main : [], secondary: ex ? musclesOf(ex).secondary : [], hands: handsOf(i.twoHanded), points: [] };
+    const l = map.get(key) ?? { key, name: `${ex?.name ?? i.name} · ${[protocolLabel(asPlanned(i)), ex?.perLocation && w.location].filter(Boolean).join(' · ')}`, direction: ex?.direction ?? '', main: ex ? musclesOf(ex).main : [], secondary: ex ? musclesOf(ex).secondary : [], hands: handsOf(i.twoHanded), points: [] };
     l.points.push({ date: w.date, score: v.reduce((a, b) => a + b, 0) / v.length, perHand });
     map.set(key, l);
   }

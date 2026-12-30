@@ -347,7 +347,9 @@ function Session({ w }: { w: Workout }) {
     const items = w.items.map((i): WorkoutItem => {
       if (i.id !== p.id) return i;
       const sets = Array.from({ length: p.protocol.sets }, () => newSet(p.protocol, i.twoHanded));
-      return { ...i, ...p, sets };
+      // Other repetitions picked by hand are the user's own, no longer a step of the path.
+      const { baseReps, ...next }: WorkoutItem = { ...i, ...p, sets }, same = p.protocol.type === i.protocol.type && p.protocol.reps === i.protocol.reps && p.protocol.repsMax === i.protocol.repsMax;
+      return same && baseReps ? { ...next, baseReps } : next;
     });
     save('workouts', prefill({ ...w, items }, s.workouts, s.exercises));
   };

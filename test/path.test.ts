@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, addKg, makeItem, moved, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
+import { addDays, addKg, makeItem, markOf, protocolLabel, variantKey, moved, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
 import { keptBy, partOf } from '../src/analysis.ts';
 import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
-import { DEFAULT_PATHS, setPaths } from '../src/path.ts';
+import { DEFAULT_PATHS, paths, setPaths, walk } from '../src/path.ts';
 import { pastHints } from '../src/hints.ts';
 import { plateaus } from '../src/plateau.ts';
 import type { Block, Effort, Exercise, PlanItem, Protocol, Workout, WorkoutItem } from '../src/types.ts';
@@ -61,7 +61,37 @@ test('stands only at the end of the path, and each change is written down', () =
   assert.deepEqual([p.state, p.stands, p.path!.at, p.moves.length], ['check', true, 1, 1]);
   const all = run([...rows, ...Array.from({ length: 5 }, (): Row => [30, bad])], I(), E()), q = plateaus(all, block(), [E()])[0];
   assert.deepEqual([q.state, q.path!.at, q.path!.of], ['stuck', 2, 3]);
-  assert.deepEqual(pastHints(all, [block()], [E()]).map((h) => h.answer), ['Apka przeszła na „Serie, potem ciężar”', 'Apka przeszła na „Powtórzenia, potem ciężar”']);
+  assert.deepEqual(pastHints(all, [block()], [E()]).map((h) => h.answer), ['Apka przeszła na „Ciężej, mniej powtórzeń”', 'Apka przeszła na „Powtórzenia, potem ciężar”']);
+});
+test('strength that stands goes heavier with fewer repetitions, then back to the plain sets with more weight', () => {
+  const e = E(1.25, 40), i = I(), ws: Workout[] = [], heavy = () => ws.filter((w) => w.items[0].baseReps).length;
+  // Does what the app writes in; `reps` are the sets really done, missing: all of them.
+  const go = (reps?: number[], effort: Effort = 'ok') => {
+    const n = ws.length, w = prefill({ ...nextWorkout('b', 'Dom', addDays('2026-01-01', n * 6)), id: `w${n}`, startedAt: n, finishedAt: n, items: [makeItem(i, e)] }, ws, [e]), it = w.items[0];
+    if (!n) it.w = { B: 40 };
+    ws.push({ ...w, status: 'done', items: [{ ...it, effort, sets: it.sets.map((s, k) => ({ ...s, done: true, w: { B: it.w.B }, r: { B: reps?.[k] ?? s.r.B } })) }] });
+    return [it.w.B, it.protocol.reps, it.sets[0].r.B];
+  };
+  go([5, 5, 5], 'hard'); go([5, 5, 5], 'hard'); go([5, 5, 5], 'hard');
+  while (onPath(ws, { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [] }, makeItem(i, e), e).item.at !== 2) { assert.ok(ws.length < 20); go([6, 6, 6], 'hard'); }
+  assert.deepEqual(go(), [41.25, 3, 3], '40 kg for 6 is a bit over 41 kg for 3 with some reserve');
+  assert.equal(protocolLabel(ws.at(-1)!.items[0].protocol), '3×3');
+  assert.equal(variantKey(ws.at(-1)!.items[0]), variantKey(i), 'still the same sets of the plan');
+  assert.deepEqual(go(), [42.5, 3, 3]);
+  assert.deepEqual(go([3, 3, 2], 'hard'), [43.75, 3, 3]);
+  assert.deepEqual(go([3, 2, 2], 'hard'), [43.75, 3, 3]);
+  const back = go();
+  assert.deepEqual([back[1], back[2], heavy()], [5, 5, 4]);
+  assert.ok((back[0] ?? 0) >= 41.25, 'more than before that step');
+  assert.match(pastHints(ws, [block()], [e]).map((h) => h.answer).join(), /wróciła do „Powtórzenia, potem ciężar”/);
+  // Fewer repetitions that brought nothing do not go round in circles.
+  const none = run([[40, five], [40, bad], [40, bad]], i, e);
+  const w = walk([...none, ...[1, 2, 3, 4, 5, 6].map((n) => ({ ...none[0], date: `2026-03-0${n}`, items: [{ ...none[0].items[0], sets: [3, 2, 2].map((r) => ({ done: true, w: { B: 42.5 }, r: { B: r } })) }] }))].map((x) => markOf(x, x.items[0])), ['B'], false, 3, 2, 2, { 1: 0 }, { at: 1, reps: 3 });
+  assert.deepEqual([w.at, w.moves.length], [1, 1]);
+});
+test('a strength list saved before gets the new step, one saved since stays', () => {
+  const old = { ...DEFAULT_PATHS[0], steps: ['classic', 'double', 'sets'] };
+  try { setPaths([old]); assert.equal(paths()[0].steps.at(-1), 'heavy'); setPaths([{ ...old, back: {} }]); assert.equal(paths()[0].steps.at(-1), 'sets'); } finally { setPaths(); }
 });
 test('more weight on added sets leads back to repetitions, unless the path says otherwise', () => {
   const i = I({ reps: 8, repsMax: 11 }, { role: 'size' }), n9 = [9, 9, 9], rows: Row[] = [[20, [8, 8, 8]], [20, n9], [20, n9], [20, n9], [20, [9, 9, 9, 9, 9]], [20.5, [8, 8, 8]]];

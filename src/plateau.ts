@@ -30,9 +30,11 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     seen.add(key);
     const all = done.flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i) && i.effort !== 'pain').map((i) => ({ w, i })));
     const place = ex.perLocation ? all.at(-1)?.w.location ?? '' : '', here = ex.perLocation ? all.filter((x) => x.w.location === place) : all;
-    const list = telling(here), sessions = list.map((x) => markOf(x.w, x.i)), hands = handsOf(ex.twoHanded), timed = isTimed(item.protocol), is = better(hands, timed, item.protocol.sets);
+    const list = telling(here), sessions = list.map((x) => markOf(x.w, x.i)), hands = handsOf(ex.twoHanded), timed = isTimed(item.protocol);
     let best = 0;
-    sessions.forEach((s, n) => { if (is(s)) best = n; });
+    let is = better(hands, timed, item.protocol.sets);
+    // Fewer repetitions with more weight are another measure: each switch starts it anew.
+    sessions.forEach((s, n) => { if (n && !list[n].i.baseReps !== !list[n - 1].i.baseReps) is = better(hands, timed, item.protocol.sets); if (is(s)) best = n; });
     const level = (s: Session) => mean(hands.flatMap((h) => (s.kg[h] == null ? [] : [((s.kg[h] || 1) * worth(mean(s.reps[h]!), timed)) / ((sessions[0].kg[h] || 1) * worth(mean(sessions[0].reps[h] ?? [0]), timed))])));
     const since = Math.max(0, sessions.length - 1 - best), [x, y, z] = sessions.slice(-3).map(level), falling = since >= 2 && y < x * (1 - GAIN) && z < y * (1 - GAIN);
     // Weight that is meant to grow only after a few trainings has the right to stand that long.
