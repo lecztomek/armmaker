@@ -1,5 +1,5 @@
 import { current, goalOf, methodFor, presets } from './methods.ts';
-import { pathOf, roleOf, stepsOf, toLimit, walk, type Mark, type Walk } from './path.ts';
+import { backOf, pathOf, roleOf, stepsOf, toLimit, type Mark, type Walk, walk } from './path.ts';
 import { supersetOf } from './superset.ts';
 import { allSeries } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
@@ -521,7 +521,9 @@ function onStep(item: PlanItem, ex: Exercise | undefined, kinds: ProgressionKind
   const j = jumpOf(ex), steps = stepsOf(path, item, kinds, j > SMALL), at = Math.min(item.at ?? 0, steps.length - 1), now = steps[at];
   if (!now) return null;
   const base = timed ? p.secs ?? 10 : p.type === 'max' ? goalOf(methodFor(p)) : p.reps ?? 5, need = j * ((timed ? 60 : 30) + base), more = timed ? Math.min(MOST * 2, Math.ceil(need / 2) * 2) : j > SMALL ? Math.min(MOST, Math.ceil(need)) : 0;
-  const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1), limit: toLimit(path) } };
+  // The step to go back to may stand here in another form, see stepsOf.
+  const back = Object.fromEntries(steps.flatMap((x, n) => { const to = backOf(path, x.id), was = to ? steps.findIndex((y) => y.id === to) : -1, k = to && was < 0 ? steps.findIndex((y) => y.rule.kind === 'double') : was; return k >= 0 && k < n ? [[n, k]] : []; }));
+  const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1), limit: toLimit(path), ...(Object.keys(back).length ? { back } : {}) } };
   // The path tells how much to keep in reserve, so it also tells what „only just” means.
   // Where the repetitions start again from the bottom the reserve comes back by itself, and sets to failure are always „only just”.
   if (g.kind !== 'feel') g.spare = !toLimit(path) && g.kind !== 'double' && p.type !== 'max';
@@ -554,7 +556,7 @@ export function telling(list: { w: Workout; i: WorkoutItem }[]): { w: Workout; i
 export function placed<T extends PlanItem>(list: { w: Workout; i: WorkoutItem }[], item: T, ex: Exercise | undefined, other?: PerHand): { item: T; ex: Exercise | undefined; walk: Walk | null } {
   const told = telling(list), sized = ex && !Object.values(ex.work ?? {}).some(Boolean) ? { ...ex, work: told[0] ? lastWeights(told[0].i) : other } : ex, g = progressionOf(item, sized);
   if (!g.path || !g.on) return { item, ex, walk: null };
-  const at = walk(told.map((x) => markOf(x.w, x.i)), handsOf(!!ex?.twoHanded), isTimed(item.protocol), item.protocol.sets, g.path.of, g.path.after);
+  const at = walk(told.map((x) => markOf(x.w, x.i)), handsOf(!!ex?.twoHanded), isTimed(item.protocol), item.protocol.sets, g.path.of, g.path.after, g.path.back);
   return { item: { ...item, at: at.at }, ex: sized, walk: at };
 }
 /** The same for the training that comes or runs. */
@@ -706,6 +708,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
     const list = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg ? [{ hand, kg, low: Math.min(...past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0)) }] : []; });
     if (list.some((x) => x.low < least)) return list.map(({ hand, kg, low }) => ({ hand, unit: 'kg', from: kg, to: low < least ? moved(kg, -addKg(kg, { ...g, pct: 5 }, ex), stepOf(g, ex)) : kg, ok: 0, need, why }));
   }
+  const again = on.walk?.back ? { why: `ciężar wzrósł, teraz znowu ${g.kind === 'hold' ? 'sekundy' : 'powtórzenia'}` } : {};
   const light = !pain ? [...tooLight(past, on.item, g, ex), ...tooHeavy(past, on.item, g, ex)] : [];
   if (g.kind === 'sets' && !pain && light.length < handsOf(item.twoHanded).length) {
     // Both hands move together, because they share the number of sets.
@@ -745,7 +748,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
       const held = sets.length < past[0].protocol.sets ? 0 : Math.min(...sets.map(went)), from = held >= top ? top : base + Math.max(0, Math.floor((held - base) / by)) * by;
       const ok = streak(hand, kg, (_, r) => Math.min(...r) >= from), tight = !!g.spare && felt === 'hard' && !(g.path && from >= top), won = ok >= need && !tight, why = tight && ok >= need ? { why: 'komplet, ale ledwo' } : ok ? {} : { why: `ostatnio ${shown} s, a cel to ${from} s w każdej serii` };
       if (from >= top) return [won ? { hand, unit: 'kg', secs: { from: top, to: base }, from: kg, to: moved(kg, addKg(kg, g, ex), stepOf(g, ex)), ok, need, why: `było ${fmt(top)} s, wracasz do ${fmt(base)} s` } : { hand, unit: 's', from: top, to: top, ok, need, ...why }];
-      return [{ hand, unit: 's', from, to: won ? Math.min(top, from + by) : from, ok, need, ...why }];
+      return [{ hand, unit: 's', from, to: won ? Math.min(top, from + by) : from, ok, need, ...(won ? again : why) }];
     }
     const target = p.type === 'max' ? g.goal! : p.type === 'iso' ? p.secs ?? 0 : g.top ?? p.repsMax ?? p.reps ?? 0;
     const ok = streak(hand, kg, (_, r) => r.filter((n) => n >= target).length >= p.sets);
@@ -762,7 +765,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
     if (g.spare && p.type !== 'max' && ok >= need && felt === 'hard') return [{ hand, ...(g.kind === 'double' ? { unit: 'powt.', from: target, to: target } : { unit: 'kg', from: kg, to: kg }), ok, need, why: 'komplet, ale ledwo' }];
     // Raised during the session: first all sets with the new weight.
     if (g.kind === 'double' && past[0].sets.some((s) => s.done && (s.w[hand] ?? kg) < kg) && low >= (p.reps ?? 0)) return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'najpierw wszystkie serie tym ciężarem' }];
-    if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need }];
+    if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need, ...again }];
     const short = !ok && low < target ? { why: `ostatnio ${shown}, a cel to ${target} w każdej serii` } : {};
     return [{ hand, unit: 'kg', from: kg, to: ok >= need ? moved(kg, addKg(kg, g, ex), stepOf(g, ex)) : kg, ok, need, ...short }];
   });

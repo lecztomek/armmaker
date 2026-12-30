@@ -10,7 +10,7 @@ export type Session = Mark;
 export interface Plateau {
   /** The same key as in `allSeries`. */ key: string; exerciseId: string; name: string; item: PlanItem; place: string; hands: Hand[]; state: State;
   sessions: Session[]; /** Index of the best session. */ best: number; /** Trainings since then. */ since: number; /** This many decide. */ after: number; /** The last two were each weaker than the one before. */ falling: boolean;
-  /** Nothing grows, whether or not the app still has another progression to try. */ stands: boolean; /** Where it is on its path of progressions. */ path?: { name: string; at: number; of: number; after: number }; /** Each change the app made on the path. */ moves: { date: string; name: string }[];
+  /** Nothing grows, whether or not the app still has another progression to try. */ stands: boolean; /** Where it is on its path of progressions. */ path?: { name: string; at: number; of: number; after: number }; /** Each change the app made on the path. */ moves: { date: string; name: string; back?: true }[];
 }
 
 /** Trainings that decide; the best one also has to have something after it. */
@@ -40,7 +40,7 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     // With another progression still to try there is nothing to decide yet.
     const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.walk || (on.walk.at === rule.path!.of - 1 && (on.walk.since >= rule.path!.after || (falling && on.walk.since >= 2)));
     const state: State = sessions.length < LEAST ? 'few' : since < 2 ? 'up' : stands && tried && !waiting ? 'stuck' : 'check';
-    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
+    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, ...(m.back ? { back: m.back } : {}), name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
   }
   return out;
 }

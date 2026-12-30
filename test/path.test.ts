@@ -63,6 +63,16 @@ test('stands only at the end of the path, and each change is written down', () =
   assert.deepEqual([q.state, q.path!.at, q.path!.of], ['stuck', 2, 3]);
   assert.deepEqual(pastHints(all, [block()], [E()]).map((h) => h.answer), ['Apka przeszła na „Serie, potem ciężar”', 'Apka przeszła na „Powtórzenia, potem ciężar”']);
 });
+test('more weight on added sets leads back to repetitions, unless the path says otherwise', () => {
+  const i = I({ reps: 8, repsMax: 11 }, { role: 'size' }), n9 = [9, 9, 9], rows: Row[] = [[20, [8, 8, 8]], [20, n9], [20, n9], [20, n9], [20, [9, 9, 9, 9, 9]], [20.5, [8, 8, 8]]];
+  const at = (more: Row[] = []) => next([...rows, ...more], i).on.item.at;
+  assert.equal(next(rows.slice(0, 5), i).on.item.at, 1);
+  assert.equal(at(), 0);
+  assert.equal(at([[20.5, n9]]), 0, 'and stays there while it works');
+  assert.match(pastHints(run(rows, i, E()), [block(i)], [E()]).map((h) => h.answer).join(), /wróciła do „Powtórzenia, potem ciężar”/);
+  const size = DEFAULT_PATHS.find((p) => p.for === 'size')!, own = (back: Record<string, string>) => setPaths(DEFAULT_PATHS.map((p) => (p === size ? { ...p, back } : p)));
+  try { own({ sets: '' }); assert.equal(at(), 1); own({ sets: 'gone' }); assert.equal(at(), 0, 'a step no longer on the path: the usual way'); } finally { setPaths(); }
+});
 test('own paths: a list from the settings, one picked for an exercise, a fixed rule in the plan', () => {
   try {
     setPaths([...DEFAULT_PATHS, { id: 'my', name: 'Moja', for: 'strength', steps: ['feel', 'gone'], after: 4 }]);

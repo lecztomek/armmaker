@@ -3,7 +3,7 @@ import type { Exercise, Path, PathFor, PlanItem, ProgressionKind } from './types
 import { addKg, fmt, handsOf, jumpOf, plural, progressionOf, stepOf, typesOf, uid } from './logic.ts';
 import { presets } from './methods.ts';
 import { ruleText } from './outlook.ts';
-import { DEFAULT_PATHS, PATH_FOR, paths, stepNames, toLimit } from './path.ts';
+import { backOf, canGoBack, DEFAULT_PATHS, PATH_FOR, paths, stepNames, toLimit } from './path.ts';
 import { save, useStore } from './store.ts';
 import { Field, More, NumInput, Sheet, useWide } from './ui.tsx';
 
@@ -12,6 +12,7 @@ const FITS: Record<PathFor, ProgressionKind[]> = { strength: ['weight', 'double'
 const forName = (f: PathFor) => PATH_FOR.find(([k]) => k === f)![1];
 /** The first path of a kind is the usual one; the others have to be picked for an exercise. */
 const usual = (p: Path) => paths().find((x) => x.for === p.for)?.id === p.id;
+const nameOf = (id: string) => presets().find((x) => x.id === id)?.name ?? '';
 const has = (e: Exercise, f: PathFor) => typesOf(e).some((t) => (f === 'iso' ? t === 'iso' : t === 'reps' || t === 'max'));
 
 export function PathsMenu() {
@@ -21,11 +22,12 @@ export function PathsMenu() {
   return (
     <section className="card methods">
       <h2>Ścieżki progresji</h2>
-      <p className="muted">Apka zaczyna od pierwszej progresji i sama przechodzi do następnej, gdy ćwiczenie stoi. Pyta Cię dopiero na końcu ścieżki.</p>
+      <p className="muted">Apka zaczyna od pierwszej progresji i sama przechodzi do następnej, gdy ćwiczenie stoi. Może też wrócić, gdy ciężar wzrośnie. Pyta Cię, gdy ćwiczenie stanie na ostatniej.</p>
       <div className="pathlist">{list.map((p) => (
         <button type="button" key={p.id} onClick={() => setEdit(p)}>
           <span><b>{p.name}</b><small>{usual(p) ? `domyślna, ${plural(p.after, 'trening', 'treningi', 'treningów')} bez poprawy i dalej` : `${forName(p.for).toLowerCase()} · wybrana w ćwiczeniach: ${picked(p)}`}</small></span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em>
           <ol>{stepNames(p).map((n) => <li key={n}>{n}</li>)}</ol>
+          {p.steps.map((id) => { const to = backOf(p, id); return to && <small className="pathback" key={id}>↩ {nameOf(id)}: gdy ciężar wzrośnie, wraca do „{nameOf(to)}”</small>; })}
         </button>
       ))}</div>
       <div className="actions"><button type="button" className={wide ? 'primary' : 'ghost'} onClick={() => setEdit({ id: uid(), name: '', for: 'strength', steps: ['classic'], after: 2 })}>+ Nowa ścieżka</button>
@@ -54,7 +56,9 @@ function PathSheet({ p: first, onSave, onRemove, onClose }: { p: Path; onSave: (
         <ol className="pathsteps">{steps.map((x, n) => (
           <li key={x.id}><em aria-hidden="true">{n + 1}</em><span><b>{x.name}</b><small>{ruleText(x.rule, { type: p.for === 'iso' ? 'iso' : 'reps', sets: 3, secs: 10 }).replace('do ? powt.', 'do górnej liczby powt.')}</small></span>
             <button type="button" className="icon" aria-label={`Wyżej: ${x.name}`} disabled={!n} onClick={() => setSteps(ids.map((id, k) => (k === n - 1 ? ids[n] : k === n ? ids[n - 1] : id)))}>↑</button>
-            <button type="button" className="icon" aria-label={`Usuń ze ścieżki: ${x.name}`} disabled={steps.length === 1} onClick={() => setSteps(ids.filter((id) => id !== x.id))}>✕</button></li>
+            <button type="button" className="icon" aria-label={`Usuń ze ścieżki: ${x.name}`} disabled={steps.length === 1} onClick={() => setSteps(ids.filter((id) => id !== x.id))}>✕</button>
+            <div className="ways"><span>Gdy stoi {plural(p.after, 'trening', 'treningi', 'treningów')}: <b>{steps[n + 1] ? `dalej do „${steps[n + 1].name}”` : 'pyta Ciebie'}</b></span>
+              {canGoBack({ ...p, steps: ids }, x.id) && <label>Gdy ciężar wzrośnie: <select aria-label={`Gdy ciężar wzrośnie: ${x.name}`} value={backOf({ ...p, steps: ids }, x.id) ?? ''} onChange={(e) => setP({ ...p, back: { ...p.back, [x.id]: e.target.value } })}><option value="">zostaje tutaj</option>{steps.slice(0, n).map((y) => <option key={y.id} value={y.id}>wraca do „{y.name}”</option>)}</select></label>}</div></li>
         ))}</ol>
         {left.length > 0 && <select aria-label="Dodaj progresję" value="" onChange={(e) => e.target.value && setSteps([...ids, e.target.value])}><option value="">+ Dodaj progresję</option>{left.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
       </div>
