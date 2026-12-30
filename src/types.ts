@@ -76,7 +76,7 @@ export interface Block {
   status: 'planned' | 'active' | 'done'; order: number;
   startedAt?: string | null; finishedAt?: string | null;
   /** Exercises that stand but were left for two more trainings, see plateau.ts. */
-  holds?: { key: string; date: string }[]; /** The day a proposal of another plan was turned down, see shift.ts. */ stay?: string | null;
+  holds?: { key: string; date: string }[]; /** Advice with what was chosen, see hints.ts. */ answers?: { key: string; title: string; why: string[]; date: string; answer: string }[]; /** The day a proposal of another plan was turned down, see shift.ts. */ stay?: string | null;
   /** Reasons written next to changes of the running plan, by the key from changes.ts. */
   why?: Record<string, string>;
 }

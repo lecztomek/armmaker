@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Exercise, Hand, PerHand, PlanItem } from './types.ts';
 import { methodOf, methodsOf, switchMethod } from './analysis.ts';
+import { answered, repsText, shiftHint, stuckHint } from './hints.ts';
 import { fmt, hasWeight, isTimed, plural, protocolLabel, stepOf, today, typesOf, variantKey } from './logic.ts';
 import { useInsight } from './Insight.tsx';
 import { planSpan, proposal } from './length.ts';
@@ -36,24 +37,27 @@ export function StuckCard() {
   );
 }
 
+/** Everything the app advises about the running plan right now. */
+export function useHints() {
+  const { ratios } = useRatios(), { s, now, results } = useInsight(), block = active(s), states = usePlateaus(), span = block ? planSpan(s.workouts, block, now) : null;
+  const length = block && span ? proposal(block, span, results.find((r) => r.block.id === block.id), now) : null;
+  // A plan worth prolonging is not one to leave.
+  const x = block && length?.kind !== 'longer' ? focusShift(block, s.exercises, ratios, span, status(s.workouts, block, s.exercises, now).verdict, now) : null;
+  return { block, now, states, stuck: stuckOnes(states).map((p) => ({ p, hint: stuckHint(p) })), length, shift: block && x ? shiftHint(x, ratios!.list, block) : null };
+}
 /** Something else is the weak link now. Says so and leaves the rest to the user. */
 export function ShiftCard() {
-  const { ratios } = useRatios(), { s, now, results } = useInsight(), b = active(s), span = b ? planSpan(s.workouts, b, now) : null;
-  // A plan worth prolonging is not one to leave.
-  const longer = b && span && proposal(b, span, results.find((r) => r.block.id === b.id), now)?.kind === 'longer';
-  const x = b && !longer && focusShift(b, s.exercises, ratios, span, status(s.workouts, b, s.exercises, now).verdict, now);
-  if (!b || !x) return null;
-  const view = ratios?.list.find((v) => v.exercise.id === x.weak.exercise.id);
+  const { block, shift, now } = useHints();
+  if (!block || !shift) return null;
   return (
     <section className="card standing">
-      <h2>Pora zmienić plan</h2>
-      <p>Teraz najbardziej odstaje <b>{x.weak.exercise.name}</b>{view ? `: ${view.hands.map((h) => `${h.hand === 'B' ? '' : `${h.hand}\u00a0`}${Math.round(h.pct)}%`).join(' · ')}, a cel to ${view.target}%` : ''}. Obecny plan tego nie rozwija{x.why === 'ending' ? ' i właśnie się kończy' : ', a jego efekty przestały rosnąć'}.</p>
-      <div className="actions"><button type="button" className="primary" onClick={() => go('proporcje')}>Zobacz proporcje</button><button type="button" className="ghost" onClick={() => save('blocks', { ...b, stay: now })}>Zostaję przy tym</button></div>
+      <h2>{shift.title}</h2>
+      <p>{shift.why[0]}. Obecny plan tego nie rozwija.</p>
+      <div className="actions"><button type="button" className="primary" onClick={() => go('postep/podpowiedzi')}>Zobacz dlaczego</button><button type="button" className="ghost" onClick={() => save('blocks', answered({ ...block, stay: now }, shift, 'Zostaje obecny plan', now))}>Zostaję przy tym</button></div>
     </section>
   );
 }
 
-const repsText = (r: number[]) => (r.every((x) => x === r[0]) ? `${r.length}×${fmt(r[0])}` : r.length <= 3 ? r.map((x) => fmt(x)).join('/') : `${fmt(Math.min(...r))}–${fmt(Math.max(...r))}`);
 const MOST = 7;
 /** The trainings one by one: up to the best one, and the weaker ones after it. */
 function Bars({ p, hand }: { p: Plateau; hand: Hand }) {
@@ -77,7 +81,7 @@ export function PlateauPanel({ p }: { p: Plateau }) {
       <Bars p={p} hand={hand} />
       {!bare && best.kg[hand] !== first.kg[hand] && <p>Od {kgText(first.kg, p.hands)} do {kgText(best.kg, p.hands)} kg w {plural(p.best + 1, 'trening', 'treningi', 'treningów')}.</p>}
       <div className="standpick">
-        <button type="button" onClick={() => save('blocks', hold(b, p, today()))}><b>Jeszcze 2 treningi</b><small>Bez zmian, potem zapytam znowu</small></button>
+        <button type="button" onClick={() => save('blocks', answered(hold(b, p, today()), stuckHint(p), 'Jeszcze 2 treningi bez zmian', today()))}><b>Jeszcze 2 treningi</b><small>Bez zmian, potem zapytam znowu</small></button>
         {other && <button type="button" onClick={() => setNext(switchMethod(p.item, other))}><b>Zmień serie</b><small>To samo ćwiczenie, inne powtórzenia</small></button>}
         <button type="button" onClick={() => setPicking(true)}><b>Zamień ćwiczenie</b><small>Najlepiej na inne z tego samego kierunku</small></button>
       </div>
@@ -101,7 +105,7 @@ function ChangeSheet({ p, start, onClose }: { p: Plateau; start: PlanItem; onClo
       <div className="field"><span>Nowe serie</span><Chips label="Nowe serie" options={all.map((m) => [m, m] as const)} value={methodOf(next.protocol)} onChange={pick} /></div>
       {kg && <div className="field"><span>Ciężar na start (kg)</span><div className="grid2">{p.hands.map((h) => <Stepper key={h} label={`Start ${h}`} value={kg[h]} step={stepOf(next.progression, ex)} onChange={(n) => setKg({ ...kg, [h]: n })} />)}</div><small>{p.hands.length > 1 ? 'Prawa i lewa. ' : ''}Policzone z najlepszego treningu, z małym zapasem.</small></div>}
       <p className="muted">Zmieni się w każdej sesji, która ma to ćwiczenie. Dotychczasowe wyniki zostają w Sile i Historii.</p>
-      <button type="button" className="primary wide" disabled={same} onClick={() => { save('blocks', replaceIn(b, p, next, kg)); onClose(); }}>Zmień w planie</button>
+      <button type="button" className="primary wide" disabled={same} onClick={() => { save('blocks', answered(replaceIn(b, p, next, kg), stuckHint(p), `${swap ? `Zamiana na ${ex.name}` : 'Nowe serie'}, ${protocolLabel(next.protocol)}${kg ? `, ${kgText(kg, p.hands)}\u00a0kg` : ''}`, today())); onClose(); }}>Zmień w planie</button>
       <button type="button" className="ghost wide" onClick={onClose}>Anuluj</button>
     </Sheet>
   );

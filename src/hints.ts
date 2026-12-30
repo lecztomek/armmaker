@@ -1,0 +1,53 @@
+import type { Block, Exercise, Workout } from './types.ts';
+import { blockWorkouts, fmt, fmtDate, isTimed, plural, protocolLabel, variantKey } from './logic.ts';
+import { plateaus, stuckOnes, type Plateau, type Session } from './plateau.ts';
+import type { Shift } from './shift.ts';
+import type { RatioView } from './ratios.ts';
+
+/** A piece of advice with the numbers behind it. */
+export interface Hint { /** What it is about, the same as long as it lasts. */ key: string; title: string; why: string[] }
+export interface Past extends Hint { date: string; answer: string }
+
+const NBSP = '\u00a0';
+const keyOf = (p: Plateau) => `stuck|${variantKey(p.item)}`;
+export const kgText = (s: Session, p: Plateau) => p.hands.filter((h) => s.kg[h]).map((h) => fmt(s.kg[h])).join(`${NBSP}/${NBSP}`);
+export const repsText = (r: number[]) => (r.every((x) => x === r[0]) ? `${r.length}×${fmt(r[0])}` : r.length <= 3 ? r.map((x) => fmt(x)).join('/') : `${fmt(Math.min(...r))}–${fmt(Math.max(...r))}`);
+const said = (s: Session, p: Plateau) => { const reps = p.hands.map((h) => repsText(s.reps[h] ?? [0])), kg = kgText(s, p); return `${fmtDate(s.date)}: ${kg ? `${kg}${NBSP}kg, ` : ''}${[...new Set(reps)].join(' i ')}${isTimed(p.item.protocol) ? ' s' : ''}`; };
+
+export const stuckHint = (p: Plateau): Hint => ({
+  key: keyOf(p), title: `Stoi: ${p.name}, ${protocolLabel(p.item.protocol)}`,
+  why: [`Najlepiej ${said(p.sessions[p.best], p)}`, ...p.sessions.slice(p.best + 1).slice(-3).map((s) => `Potem ${said(s, p)}`),
+    p.falling ? 'Dwa treningi z rzędu słabsze od poprzedniego' : `${plural(p.after, 'trening', 'treningi', 'treningów')} bez więcej kg i bez więcej powtórzeń`],
+});
+export const shiftHint = (x: Shift, list: RatioView[], b: Block): Hint => {
+  const v = list.find((r) => r.exercise.id === x.weak.exercise.id);
+  return { key: 'shift', title: `Pora zmienić plan: ${x.weak.exercise.name}`, why: [
+    v ? `Jest ${v.hands.map((h) => `${h.hand === 'B' ? '' : `${h.hand}${NBSP}`}${Math.round(h.pct)}%`).join(', ')}, a cel to ${v.target}%` : `Brakuje ${Math.round(x.weak.lag)}% do celu`,
+    'To najsłabsze miejsce wobec Twoich proporcji, i było nim już 2 tygodnie temu', `Plan „${b.name}” nie rozwija tego kierunku`, x.why === 'ending' ? 'Plan się kończy, więc to dobry moment' : 'Efekty planu przestały rosnąć'] };
+};
+
+/** Keeps what was advised, why, and what was chosen. Written only together with that choice. */
+export const answered = (b: Block, h: Hint, answer: string, now: string): Block => ({ ...b, answers: [...(b.answers ?? []), { ...h, date: now, answer }] });
+
+/** Earlier advice, the newest first: choices as they were written down, and lifts of the running plan that stood and moved on their own. */
+export function pastHints(ws: Workout[], blocks: Block[], exercises: Exercise[]): Past[] {
+  const out: Past[] = blocks.flatMap((b) => [
+    ...(b.answers ?? []),
+    ...(b.lengths ?? []).filter((l) => l.why).map((l) => ({ key: 'length', date: l.date, title: 'Długość planu', why: [l.why], answer: l.from === l.to ? `Zostaje ${plural(l.to, 'tydzień', 'tygodnie', 'tygodni')}` : `${l.to > l.from ? 'Wydłużony' : 'Skrócony'} z ${l.from} do ${l.to} tygodni` })),
+  ]);
+  const b = blocks.find((x) => x.status === 'active');
+  if (b) {
+    const open = new Map<string, Hint & { from: string }>();
+    for (const day of [...new Set(blockWorkouts(ws, b).map((w) => w.date))].sort()) {
+      const all = plateaus(ws.filter((w) => w.date <= day), { ...b, holds: b.holds?.filter((h) => h.date < day) }, exercises), now = stuckOnes(all).map(stuckHint);
+      for (const [key, h] of open) if (!now.some((n) => n.key === key)) {
+        open.delete(key);
+        const moved = all.some((p) => p.state === 'up' && keyOf(p) === key);
+        if (moved && !b.answers?.some((a) => a.key === key && a.date >= h.from && a.date <= day)) out.push({ key, title: h.title, why: h.why, date: day, answer: 'Ruszyło bez zmian w planie' });
+      }
+      for (const h of now) if (!open.has(h.key)) open.set(h.key, { ...h, from: day });
+    }
+  }
+  return out.reverse().sort((a, z) => z.date.localeCompare(a.date));
+}
+

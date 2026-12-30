@@ -7,13 +7,14 @@ import { ChangesCard } from './ChangesCard.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
 import { Measures, Sure, PlanCards, RealityCard, RealityDetails, TimeCard, useInsight, WeekChart } from './Insight.tsx';
+import { HintLog } from './Hints.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
 import { WeekCards } from './Week.tsx';
 import { Activity, Summary } from './DeskProgress.tsx';
 import { Fold, Header, Part, Sub, useWide } from './ui.tsx';
 
-const TABS = ['wyniki', 'aktywnosc'];
+const TABS = ['wyniki', 'aktywnosc', 'podpowiedzi'];
 export function Records({ tab = '', pick }: { tab?: string; /** An exercise to open in Siła. */ pick?: string }) {
   const { results } = useInsight(), wide = useWide();
   const at = tab === 'serie' ? 'aktywnosc' : TABS.includes(tab) ? tab : '';
@@ -24,6 +25,7 @@ export function Records({ tab = '', pick }: { tab?: string; /** An exercise to o
       {at === '' && wide && <Summary />}
       {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
       {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends pick={pick} /></>}
+      {at === 'podpowiedzi' && <HintLog />}
       {at === 'aktywnosc' && wide && <Activity />}
       {at === 'aktywnosc' && !wide && <><WeekCards /><div className="chartpair"><WeekChart /><Fold title="Czas treningów"><TimeCard /></Fold></div></>}
     </main>

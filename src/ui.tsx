@@ -123,7 +123,7 @@ function Me() {
 export const More = ({ children, title = 'Szczegóły' }: { children: ReactNode; title?: string }) => <details className="morebox"><summary>{title}</summary><div className="column">{children}</div></details>;
 
 const SUBS = {
-  postep: [['postep', 'Podsumowanie'], ['postep/wyniki', 'Siła'], ['postep/aktywnosc', 'Aktywność'], ['proporcje', 'Proporcje'], ['cele', 'Cele'], ['pomiary', 'Pomiary ciała']],
+  postep: [['postep', 'Podsumowanie'], ['postep/wyniki', 'Siła'], ['postep/podpowiedzi', 'Podpowiedzi'], ['postep/aktywnosc', 'Aktywność'], ['proporcje', 'Proporcje'], ['cele', 'Cele'], ['pomiary', 'Pomiary ciała']],
   plan: [['plan', 'Moje plany'], ['cwiczenia', 'Baza ćwiczeń'], ['metody', 'Metody treningowe']],
 } as const;
 /** The third level: a small switch inside one screen of the second. */

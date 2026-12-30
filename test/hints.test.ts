@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { answered, pastHints, stuckHint } from '../src/hints.ts';
+import { addDays, makeItem } from '../src/logic.ts';
+import { hold, plateaus, stuckOnes } from '../src/plateau.ts';
+import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
+
+const ex: Exercise = { id: 'press', name: 'Press', direction: 'Cup', description: '', perLocation: true, twoHanded: true, step: 0.5 };
+const item: PlanItem = { id: 'i', exerciseId: 'press', protocol: { type: 'reps', sets: 3, reps: 5, repsMax: null, secs: null }, restSec: 180, optional: false, note: '', role: 'progress' };
+const b: Block = { id: 'b', name: 'B', priorities: '', pos: 0, status: 'active', order: 1, days: [{ id: 'd', name: 'D', rest: false, items: [item] }] };
+const run = (...kg: number[]): Workout[] => kg.map((k, n) => ({ id: `w${n}`, kind: 'training', blockId: 'b', blockName: 'B', dayIndex: 0, title: 'D', date: addDays('2026-01-01', n * 6), location: 'Dom', startedAt: n, finishedAt: n, status: 'done', items: [{ ...makeItem(item, ex), sets: [5, 5, 5].map((r) => ({ done: true, w: { B: k }, r: { B: r } })) }] }));
+
+test('says what was best, what came after and which rule', () => {
+  const h = stuckHint(stuckOnes(plateaus(run(30, 31, 31, 31, 31), b, [ex]))[0]);
+  assert.deepEqual([h.title, h.why.length, h.why[0], h.why.at(-1)], ['Stoi: Press, 3×5', 5, 'Najlepiej 07.01.2026: 31\u00a0kg, 3×5', '3 treningi bez więcej kg i bez więcej powtórzeń']);
+});
+test('a lift that moved on its own is remembered, one still standing is not in the past', () => {
+  assert.deepEqual(pastHints(run(30, 31, 31, 31, 31), [b], [ex]), []);
+  assert.deepEqual(pastHints(run(30, 31, 31, 31, 31, 32), [b], [ex]).map((h) => [h.date, h.answer]), [['2026-01-31', 'Ruszyło bez zmian w planie']]);
+});
+test('a choice is kept once, with its reasons, also after the plan', () => {
+  const p = stuckOnes(plateaus(run(30, 31, 31, 31, 31), b, [ex]))[0], next = answered(hold(b, p, '2026-01-25'), stuckHint(p), 'Jeszcze 2', '2026-01-25');
+  const list = pastHints(run(30, 31, 31, 31, 31, 32), [next], [ex]);
+  assert.deepEqual(list.map((h) => [h.answer, h.why.length]), [['Jeszcze 2', 5]]);
+  assert.equal(pastHints([], [{ ...next, status: 'done' }], [ex]).length, 1);
+});
+test('length: only what was advised, not changes made by hand', () => {
+  const lengths = [{ date: '2026-02-01', from: 8, to: 10, why: 'Rośnie' }, { date: '2026-02-02', from: 10, to: 10, why: 'Rośnie' }, { date: '2026-02-03', from: 10, to: 6, why: '' }];
+  assert.deepEqual(pastHints([], [{ ...b, lengths }], [ex]).map((h) => h.answer), ['Zostaje 10 tygodni', 'Wydłużony z 8 do 10 tygodni']);
+});

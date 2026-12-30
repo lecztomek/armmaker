@@ -20,7 +20,7 @@ export function PlanEnd({ block, only }: { block: Block; /** Just the proposal, 
           <b>{p.kind === 'longer' ? `Wydłużyć do ${p.weeks} tygodni?` : p.kind === 'shorter' ? `Skrócić do ${p.weeks} tygodni?` : 'Plan dobiegł końca'}</b><span>{p.why}</span>
           <div className="actions">
             {p.kind === 'over' ? <><button type="button" className="primary" onClick={() => go('maksy')}>Test maksów</button><button type="button" className="ghost" onClick={() => go('plan')}>Następny plan</button><button type="button" className="ghost" onClick={() => set(p.weeks)}>Jeszcze 2 tygodnie</button></>
-              : <><button type="button" className="primary" onClick={() => set(p.weeks, p.why)}>{p.kind === 'longer' ? 'Wydłuż' : 'Skróć'}</button><button type="button" className="ghost" onClick={() => set(span.weeks)}>Zostaw {span.weeks}</button></>}
+              : <><button type="button" className="primary" onClick={() => set(p.weeks, p.why)}>{p.kind === 'longer' ? 'Wydłuż' : 'Skróć'}</button><button type="button" className="ghost" onClick={() => set(span.weeks, p.why)}>Zostaw {span.weeks}</button></>}
           </div>
         </div>
       )}

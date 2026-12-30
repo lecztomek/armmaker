@@ -8,7 +8,7 @@ export const STATE: Record<State, [icon: string, text: string]> = { few: ['', 'z
 export interface Session { date: string; kg: PerHand; reps: Partial<Record<Hand, number[]>> }
 export interface Plateau {
   /** The same key as in `allSeries`. */ key: string; exerciseId: string; name: string; item: PlanItem; place: string; hands: Hand[]; state: State;
-  sessions: Session[]; /** Index of the best session. */ best: number; /** Trainings since then. */ since: number; /** The last two were each weaker than the one before. */ falling: boolean;
+  sessions: Session[]; /** Index of the best session. */ best: number; /** Trainings since then. */ since: number; /** This many decide. */ after: number; /** The last two were each weaker than the one before. */ falling: boolean;
 }
 
 /** Trainings that decide; the best one also has to have something after it. */
@@ -62,7 +62,7 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     // Weight that is meant to grow only after a few trainings has the right to stand that long.
     const after = Math.max(STUCK, progressionOf(item, ex).sessions + 1), asked = b.holds?.findLast((h) => h.key === key), waiting = asked && sessions.filter((s) => s.date > asked.date).length < 2;
     const state: State = sessions.length < LEAST ? 'few' : since < 2 ? 'up' : (since >= after || falling) && sessions.length > LEAST && !waiting ? 'stuck' : 'check';
-    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, falling });
+    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling });
   }
   return out;
 }
