@@ -3,7 +3,7 @@ import type { Workout, WorkoutItem } from './types.ts';
 import { Did } from './Did.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { allSeries } from './forecast.ts';
-import { fmt, fmtDate, handsOf, trainMax, newestFirst, progressionLabel, protocolLabel, variantKey } from './logic.ts';
+import { fmt, fmtDate, handsOf, trainMax, newestFirst, onPath, progressionLabel, protocolLabel, variantKey } from './logic.ts';
 import type { State } from './store.ts';
 
 /** On a computer, left of the form: the whole session, a click opens an exercise. */
@@ -27,7 +27,7 @@ export function SessionSide({ s, w, item }: { s: State; w: Workout; item: Workou
   const before = s.workouts.filter((x) => x.status === 'done' && x.id !== w.id && x.date <= w.date && here(x)).sort(newestFirst), same = (i: WorkoutItem) => variantKey(i) === variantKey(item) && !i.skipped && i.sets.some((y) => y.done);
   const past = before.flatMap((x) => x.items.filter(same).map((i) => ({ w: x, i }))).slice(0, 8);
   const line = allSeries(before.map((x) => ({ ...x, items: x.items.filter(same) })).filter((x) => x.items.length), s.exercises).find((x) => x.points.length > 1);
-  const max = test ? null : trainMax(s.workouts, w, ex, s.exercises), rule = !test && progressionLabel(item, ex);
+  const max = test ? null : trainMax(s.workouts, w, ex, s.exercises), on = onPath(s.workouts, w, item, ex), rule = !test && progressionLabel(on.item, on.ex);
   const kg = (v: Partial<Record<string, number | null>>) => hands.filter((h) => v[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(v[h])}`).join(' · ');
   return (
     <aside className="sside card">

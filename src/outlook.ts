@@ -23,7 +23,7 @@ export function rules(b: Block, exercises: Exercise[]): { list: Rule[]; still: s
 }
 
 /** Sessions spent on climbing in reps or sets before the weight grows. */
-const climbOf = (item: PlanItem, g: Progression) => { const p = item.protocol; return g.kind === 'double' && p.repsMax ? Math.max(0, p.repsMax - (p.reps ?? p.repsMax)) : g.kind === 'sets' ? (topSets(g, p.sets) - p.sets) * g.sessions : g.kind === 'hold' ? Math.ceil((topSecs(g, p.secs ?? 10) - (p.secs ?? 10)) / secsBy(g)) * g.sessions : 0; };
+const climbOf = (item: PlanItem, g: Progression) => { const p = item.protocol; const top = g.top ?? p.repsMax; return g.kind === 'double' && top ? Math.max(0, top - (p.reps ?? top)) : g.kind === 'sets' ? (topSets(g, p.sets) - p.sets) * g.sessions : g.kind === 'hold' ? Math.ceil((topSecs(g, p.secs ?? 10) - (p.secs ?? 10)) / secsBy(g)) * g.sessions : 0; };
 /**
  * Weight after some weeks, session by session: a full session adds what the rule says. Up to what the strength surely
  * allows every session succeeds, and the higher above it, the more of them fail; at the upper bound all do.
@@ -58,7 +58,7 @@ export interface Pace { /** Growth as a multiple of today's weight, weeks ahead.
 export interface PaceWhy { max: number; /** What the max is guessed from when this exercise has none: the first weights or the working sets. */ guess: 'start' | 'sets' | null; /** What it allows today on these sets. */ allows: number; /** Growth over the first 8 weeks, before the room is counted in. */ grows: number; /** The user's own sets stand still, so the room does not count. */ stands: boolean; /** The room under the max decides, not the pace of the sets. */ byRoom: boolean }
 /** Share of the max that all sets can reach with one repetition left; holds are counted in seconds, like in `mark`. */
 export function reach(item: PlanItem, g: Progression): number {
-  const p = item.protocol, reps = p.type === 'max' ? g.goal ?? 10 : p.repsMax ?? p.reps ?? 5;
+  const p = item.protocol, reps = p.type === 'max' ? g.goal ?? 10 : g.top ?? p.repsMax ?? p.reps ?? 5;
   return p.type === 'iso' ? 1 / (1 + ((g.kind === 'hold' ? topSecs(g, p.secs ?? 10) : p.secs ?? 10) + 1) / 60) : 1 / (1 + (reps + 1) / 30);
 }
 /**
@@ -101,10 +101,10 @@ export function judge(kg: number, r: Rule, pace: Pace): Judged {
   const week = Array.from({ length: 8 }, (_, i) => i + 1).find((w) => plan(g, w) > top(w)) ?? 8;
   // The fastest ready one that holds.
   const better = presetsFor(r.item, r.ex).filter((p) => p.rule.kind !== 'feel' && p.rule.kind !== 'reps' && p.rule.kind !== 'time' && (p.rule.kind !== 'double' || r.item.protocol.repsMax) && plan(p.rule, 8) <= top(8)).sort((x, y) => plan(y.rule, 8) - plan(x.rule, 8))[0];
-  return { verdict: 'fast', week, text: `Za szybka: ciężar pewnie stanie po ok. ${plural(week, 'tygodniu', 'tygodniach', 'tygodniach')}`, ...(better ? { better } : {}) };
+  return { verdict: 'fast', week, text: `Za szybka: ciężar pewnie stanie po ok. ${plural(week, 'tygodniu', 'tygodniach', 'tygodniach')}`, ...(better && !g.path ? { better } : {}) };
 }
 export const ruleText = (g: Progression, p?: { type: string; sets?: number; repsMax?: number | null; secs?: number | null }): string => {
   const kg = g.kind !== 'reps' && g.kind !== 'time', add = kg ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`;
   const after = g.sessions === 1 ? 'co udaną sesję' : `co ${g.sessions} udane sesje`.replace(/(\d+) udane sesje/, (_, n) => plural(Number(n), 'udaną sesję', 'udane sesje', 'udanych sesji'));
-  return (g.kind === 'feel' ? `${add}, zależnie jak ciężko poszło` : g.kind === 'sets' ? `do ${topSets(g, p?.sets ?? 3)} serii, potem ${add}` : g.kind === 'hold' ? `do ${topSecs(g, p?.secs ?? 10)} s, potem ${add}` : g.kind === 'double' ? `do ${p?.repsMax ?? '?'} powt., potem ${add}` : `${add} ${after}${p?.type === 'max' && kg && g.goal ? `, od ${g.goal} powt.` : ''}`) + (g.spare && g.kind !== 'feel' && kg ? ', jeśli nie ledwo' : '');
+  return (g.kind === 'feel' ? `${add}, zależnie jak ciężko poszło` : g.kind === 'sets' ? `do ${topSets(g, p?.sets ?? 3)} serii, potem ${add}` : g.kind === 'hold' ? `do ${topSecs(g, p?.secs ?? 10)} s, potem ${add}` : g.kind === 'double' ? `do ${g.top ?? p?.repsMax ?? '?'} powt., potem ${add}` : `${add} ${after}${p?.type === 'max' && kg && g.goal ? `, od ${g.goal} powt.` : ''}`) + (g.spare && g.kind !== 'feel' && kg ? ', jeśli nie ledwo' : '');
 };

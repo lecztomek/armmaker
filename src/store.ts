@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { backend, COLLECTIONS, type Col, type Doc, type User } from './backend.ts';
 import { setMethods, setPresets } from './methods.ts';
+import { setPaths } from './path.ts';
 import { modern } from './seed.ts';
 import type { Block, Exercise, Photo, Settings, Workout } from './types.ts';
 
@@ -15,7 +16,7 @@ const EMPTY = { ready: false, error: '', exercises: [], blocks: [], workouts: []
 let state: State = { user: undefined, ...EMPTY };
 const listeners = new Set<() => void>();
 function update(patch: Partial<State>) {
-  if (patch.settings) { setMethods(patch.settings.methods); setPresets(patch.settings.progressions, patch.settings.offered); }
+  if (patch.settings) { setMethods(patch.settings.methods); setPresets(patch.settings.progressions, patch.settings.offered); setPaths(patch.settings.paths); }
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 }

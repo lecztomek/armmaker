@@ -38,7 +38,7 @@ test('no plan is fine, and no ids leak', () => {
   assert.equal((make([]).plan!.dni as unknown[]).length, block.days.length);
 });
 test('says which lifts stand and what was advised, without ids', () => {
-  const ws = ['2026-02-01', '2026-02-07', '2026-02-13', '2026-02-19', '2026-02-25'].map((d) => w(d)), at = plan.id, b = { ...block, days: block.days.map((d) => ({ ...d, items: d.items.map((i) => (i.id === at ? { ...i, role: 'progress' as const, progression: undefined } : i)) })) };
+  const ws = ['2026-02-01', '2026-02-07', '2026-02-13', '2026-02-19', '2026-02-25'].map((d) => w(d)), at = plan.id, b = { ...block, days: block.days.map((d) => ({ ...d, items: d.items.map((i) => (i.id === at ? { ...i, role: 'progress' as const, progression: { on: true, kind: 'weight' as const, step: 0.5, sessions: 1, preset: 'classic' } } : i)) })) };
   const states = plateaus(ws, b, exercises).filter((p) => p.exerciseId === ex.id), h = { ...stuckHint(states[0]), key: `stuck|${ex.id}` };
   const r = report({ exercises, blocks: [b], workouts: ws, goals: [], series: [], results: [], states, hints: { now: [h], past: [{ ...h, date: '2026-02-20', answer: 'Nowe serie' }] }, now });
   const s = (r.plan as unknown as { stanCwiczen: Record<string, unknown>[] }).stanCwiczen[0], p = r.podpowiedzi as unknown as { teraz: object[]; wczesniej: Record<string, unknown>[] };

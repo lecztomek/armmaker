@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Exercise, Hand, PerHand, PlanItem } from './types.ts';
 import { methodOf, methodsOf, switchMethod } from './analysis.ts';
-import { refit } from './auto.ts';
 import { answered, NOT_TIRED, repsText, REST, restAnswer, shiftHint, stuckHint, tiredHint } from './hints.ts';
 import { fmt, hasWeight, isTimed, plural, protocolLabel, stepOf, today, typesOf, variantKey } from './logic.ts';
 import { useInsight } from './Insight.tsx';
@@ -18,7 +17,7 @@ const active = (s: ReturnType<typeof useStore>) => s.blocks.find((b) => b.status
 export function usePlateaus(): Plateau[] { const s = useStore(); return plateaus(s.workouts, active(s), s.exercises); }
 
 /** How the exercise is doing, in a word. */
-export const StateWord = ({ p }: { p?: Plateau }) => p ? <small className={`state-${p.state}`}>{STATE[p.state].join(' ').trim()}</small> : null;
+export const StateWord = ({ p }: { p?: Plateau }) => p ? <small className={`state-${p.state}`}>{STATE[p.state].join(' ').trim()}{p.path && p.path.at > 0 && ` · ${p.path.name}`}</small> : null;
 
 const why = (p: Plateau) => p.falling ? '2 treningi z rzędu słabiej' : `${plural(p.since, 'trening', 'treningi', 'treningów')} bez poprawy`;
 /** Kinds of sets worth changing to: with the weight, when the exercise has one. */
@@ -98,9 +97,10 @@ export function PlateauPanel({ p }: { p: Plateau }) {
       <p>{hand === 'P' ? 'Prawa, ' : ''}{protocolLabel(p.item.protocol)}{bare ? '' : `, kg i ${isTimed(p.item.protocol) ? 'sekundy' : 'powtórzenia'}`}</p>
       <Bars p={p} hand={hand} />
       {!bare && best.kg[hand] !== first.kg[hand] && <p>Od {kgText(first.kg, p.hands)} do {kgText(best.kg, p.hands)} kg w {plural(p.best + 1, 'trening', 'treningi', 'treningów')}.</p>}
+      {p.path && p.path.of > 1 && <p>Apka przeszła już całą ścieżkę progresji ({p.path.of} z {p.path.of}), teraz Twój ruch.</p>}
       <div className="standpick">
         <button type="button" onClick={() => save('blocks', answered(hold(b, p, today()), stuckHint(p), 'Jeszcze 2 treningi bez zmian', today()))}><b>Jeszcze 2 treningi</b><small>Bez zmian, potem zapytam znowu</small></button>
-        {other && <button type="button" onClick={() => setNext(switchMethod(p.item, other))}><b>Zmień serie</b><small>To samo ćwiczenie, inne powtórzenia</small></button>}
+        {other && <button type="button" onClick={() => setNext(switchMethod(p.item, other))}><b>Zmień powtórzenia</b><small>To samo ćwiczenie, inny rodzaj serii</small></button>}
         <button type="button" onClick={() => setPicking(true)}><b>Zamień ćwiczenie</b><small>Najlepiej na inne z tego samego kierunku</small></button>
       </div>
       {picking && <ExercisePicker find={s.exercises.some((e) => !e.archived && e.id !== ex.id && e.direction === ex.direction) ? ex.direction : ''} onClose={() => setPicking(false)} onPick={take} />}
@@ -111,11 +111,11 @@ export function PlateauPanel({ p }: { p: Plateau }) {
 
 function ChangeSheet({ p, start, onClose }: { p: Plateau; start: PlanItem; onClose: () => void }) {
   const s = useStore(), b = active(s)!, ex = s.exercises.find((e) => e.id === start.exerciseId)!, swap = ex.id !== p.exerciseId;
-  const [next, setNext] = useState(() => refit(p.item, start, ex)), [kg, setKg] = useState(() => newStart(p, start, ex));
+  const [next, setNext] = useState(start), [kg, setKg] = useState(() => newStart(p, start, ex));
   const same = variantKey(next) === variantKey(p.item), all = kinds(p.item, ex).filter((m) => swap || m !== methodOf(p.item.protocol));
-  const pick = (m: string) => { const i = refit(p.item, switchMethod(start, m), ex); setNext(i); setKg(newStart(p, i, ex)); };
+  const pick = (m: string) => { const i = switchMethod(start, m); setNext(i); setKg(newStart(p, i, ex)); };
   return (
-    <Sheet title={swap ? 'Zamień ćwiczenie' : 'Zmień serie'} onClose={onClose}>
+    <Sheet title={swap ? 'Zamień ćwiczenie' : 'Zmień powtórzenia'} onClose={onClose}>
       <div className="standswap">
         <div><small>Teraz</small>{swap && <span>{p.name}</span>}<b>{protocolLabel(p.item.protocol)}</b><span>{kgText(p.sessions.at(-1)!.kg, p.hands)} kg</span></div><i aria-hidden="true">→</i>
         <div><small>Od następnego treningu</small>{swap && <span>{ex.name}</span>}<b>{protocolLabel(next.protocol)}</b>{kg && <span>{kgText(kg, p.hands)} kg</span>}</div>

@@ -5,7 +5,7 @@ import { hold, mostStuck, newStart, plateaus, replaceIn } from '../src/plateau.t
 import type { Block, Effort, Exercise, PlanItem, Workout } from '../src/types.ts';
 
 const ex: Exercise = { id: 'press', name: 'Press', direction: 'Cup', description: '', perLocation: true, twoHanded: true, step: 0.5 };
-const item = (more: Partial<PlanItem> = {}): PlanItem => ({ id: 'i', exerciseId: 'press', protocol: { type: 'reps', sets: 3, reps: 5, repsMax: null, secs: null }, restSec: 180, optional: false, note: 'n', role: 'progress', ...more });
+const item = (more: Partial<PlanItem> = {}): PlanItem => ({ id: 'i', exerciseId: 'press', protocol: { type: 'reps', sets: 3, reps: 5, repsMax: null, secs: null }, restSec: 180, optional: false, note: 'n', role: 'progress', progression: { on: true, kind: 'weight', step: 0.5, sessions: 1, preset: 'classic' }, ...more });
 const block = (i = item()): Block => ({ id: 'b', name: 'B', priorities: '', pos: 0, status: 'active', order: 1, days: [{ id: 'd', name: 'D', rest: false, items: [i] }, { id: 'e', name: 'E', rest: false, items: [{ ...i, id: 'j' }] }] });
 type Row = [kg: number, reps: number[], more?: { place?: string; day?: number; effort?: Effort }];
 const run = (rows: Row[], i = item()): Workout[] => rows.map(([kg, reps, m], n) => ({
@@ -62,7 +62,7 @@ test('other sets start lighter and change in every session', () => {
 });
 test('most of them at once', () => {
   let n = 0;
-  const p = (state: 'stuck' | 'up' | 'few', exerciseId = `e${n++}`) => ({ state, exerciseId }) as never;
+  const p = (state: 'stuck' | 'up' | 'few', exerciseId = `e${n++}`) => ({ state, stands: state === 'stuck', exerciseId }) as never;
   assert.equal(mostStuck([p('stuck'), p('stuck'), p('stuck'), p('up'), p('few')]), true);
   assert.equal(mostStuck([p('stuck'), p('stuck'), p('up')]), false);
   assert.equal(mostStuck([p('stuck', 'a'), p('stuck', 'a'), p('stuck', 'b')]), false, 'two kinds of sets are one exercise');

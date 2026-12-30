@@ -44,24 +44,27 @@ export function Help() {
         <Part title="Progresja" note="skąd bierze się następny ciężar">
           <ul>
             <li>Gdy zrobisz wszystkie serie tak, jak w planie, następnym razem jest trudniej. Gdy czegoś zabraknie, ciężar zostaje.</li>
-            <li><b>Dobrana do ćwiczenia:</b> gdy najmniejszy skok to mało, od razu rośnie ciężar. Gdy dużo, np. 1 kg przy 16 kg, najpierw rosną powtórzenia.</li>
-            <li><b>Iso</b> ma inną zasadę: najpierw dłuższe trzymanie, potem ciężar.</li>
+            <li><b>Automatyczna</b> idzie po ścieżce i działa sama. Osobną mają siła, hipertrofia i iso.</li>
+            <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia, a w iso sekundy.</li>
+            <li>Gdy 3 treningi nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z powtórzeń na dodatkową serię. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
+            <li>Nowy ciężar i powtórzenia są już wpisane w treningu. Dotknij „✓ przyjęte”, żeby wrócić do poprzednich.</li>
+            <li>Ścieżki zmienisz w <Go to="metody/progresje">Schematach progresji</Go>. Inną dla jednego ćwiczenia wybierzesz też w Bazie.</li>
             <li>Po bólu ciężar nie rośnie.</li>
-            <li>Zasadę zmienisz w planie, w części Progresja. Co będzie następnym razem, widać też w <Go to="historia">Historii</Go>.</li>
+            <li>Stałą zasadę zamiast automatycznej ustawisz w planie, w części Progresja. Co będzie następnym razem, widać też w <Go to="historia">Historii</Go>.</li>
           </ul>
         </Part>
         <Part title="Rośnie, sprawdzamy, stoi" note="ocena ćwiczeń w Sile">
           <ul>
             <li><b>▲ rośnie:</b> najlepszy wynik był w jednym z 2 ostatnich treningów.</li>
             <li><b>● sprawdzamy:</b> od najlepszego minęły 2 treningi. Jeszcze nic nie zmieniaj.</li>
-            <li><b>■ stoi:</b> 3 treningi bez poprawy albo 2 z rzędu słabsze. Pora coś wybrać.</li>
+            <li><b>■ stoi:</b> 3 treningi bez poprawy albo 2 z rzędu słabsze, a ścieżka progresji już się skończyła. Pora coś wybrać.</li>
             <li>Więcej kilogramów to zawsze postęp. Przy tym samym ciężarze liczą się powtórzenia.</li>
             <li>Liczą się treningi obecnego planu, bez tych z bólem. Pierwsza ocena jest po 3.</li>
           </ul>
         </Part>
         <Part title="Podpowiedzi" note="kiedy coś radzę i co wtedy">
           <ul>
-            <li><b>Ćwiczenie stoi:</b> jeszcze 2 treningi, inne powtórzenia albo inne ćwiczenie. Zmieniaj jedną rzecz naraz, wtedy wiadomo, co pomogło.</li>
+            <li><b>Ćwiczenie stoi:</b> dopiero gdy skończy się ścieżka progresji. Do wyboru: jeszcze 2 treningi, inne powtórzenia albo inne ćwiczenie. Zmieniaj jedną rzecz naraz, wtedy wiadomo, co pomogło.</li>
             <li><b>Możliwe za duże zmęczenie:</b> stoi większość ćwiczeń naraz. Rada to lżejszy tydzień: te same ciężary, o połowę mniej serii.</li>
             <li><b>Pora zmienić plan:</b> najbardziej odstaje coś, czego plan nie rozwija. Dopóki plan działa, pojawia się dopiero pod jego koniec.</li>
             <li><b>Długość planu:</b> skrócić, gdy nie działa, albo wydłużyć, gdy dalej rośniesz.</li>

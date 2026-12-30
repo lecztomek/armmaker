@@ -73,8 +73,8 @@ test('role comes from priorities unless set, and only rehab never suggests more 
   assert.equal(roleOf({ ...pron, role: 'rehab' }, { id: 'x', direction: 'Pronacja' }, block), 'rehab');
   assert.equal(roleOf(hammer, { id: 'x', direction: 'Riser' }, { ...block, priorities: '' }), 'progress');
   assert.equal(progressionLabel({ ...pron, role: 'rehab' }), '');
-  assert.equal(progressionLabel({ ...pron, role: 'maintain' }), '+2,5% po udanej sesji', 'maintaining is fewer sets, not a frozen weight');
-  assert.equal(progressionLabel({ ...pron, role: 'progress' }), '+2,5% po udanej sesji');
+  assert.equal(progressionLabel({ ...pron, role: 'maintain' }), 'do 15 s, potem +2,5%', 'maintaining is fewer sets, not a frozen weight');
+  assert.equal(progressionLabel({ ...pron, role: 'progress' }), 'do 15 s, potem +2,5%');
 });
 
 test('the range allows for the error of a test, and a year brings what studies saw in trained lifters', () => {

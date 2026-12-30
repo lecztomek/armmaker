@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
 import { adds, roleOf } from './analysis.ts';
-import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, topSecs, today, type MaxRef } from './logic.ts';
+import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, nextWorkout, onPath, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, topSecs, today, type MaxRef } from './logic.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
@@ -21,8 +21,8 @@ function useRules(block: Block): { list: View[]; still: string[]; off: Off[] } {
     r.ids.push(x.id); if (!r.days.includes(n)) r.days.push(n);
     off.set(key, r);
   } });
-  return { off: [...off.values()], still: still.filter((n) => ![...off.values()].some((o) => o.ex.name === n)), list: list.map((r) => {
-    const at = placeOf(s.workouts, r.ex, s.settings.lastLocation), g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
+  return { off: [...off.values()], still: still.filter((n) => ![...off.values()].some((o) => o.ex.name === n)), list: list.map((was) => {
+    const at = placeOf(s.workouts, was.ex, s.settings.lastLocation), on = onPath(s.workouts, nextWorkout(block.id, at, now), was.item, was.ex), r = { ...was, item: on.item, ex: on.ex ?? was.ex }, g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
     const max = maxAnywhere(s.workouts, r.ex, s.exercises, at, now), near = max ? [] : maxHistory(s.workouts, s.exercises).filter((x) => x.exerciseId !== r.ex.id && s.exercises.find((e) => e.id === x.exerciseId)?.direction === r.ex.direction).map((x) => `„${x.name}”`).slice(0, 2);
     const paces = kg.map(([h, k]) => paceOf(s.workouts, s.blocks, block, r, h, s.exercises, at, now, k, max?.kg[h])), grows = g.kind !== 'reps' && g.kind !== 'time' && !!progressionLabel(r.item, r.ex);
     return { ...r, g, kg, paces, max, near, at, ...(grows && kg.length ? { judged: judge(kg[0][1], r, paces[0]) } : {}) };
@@ -38,7 +38,7 @@ const ideal = (v: View, w: number) => (v.g.kind === 'feel' ? '' : v.kg.map(([h, 
 const maxNow = (v: View) => { const p = v.paces.filter((x) => x.why); return p.length ? `${p[0].why!.guess || v.max?.est ? 'ok. ' : ''}${v.paces.flatMap((x, i) => (x.why ? [`${tag(v.kg[i][0])}${fmt(Math.round(x.why.max * 10) / 10)}`] : [])).join(' · ')} kg` : ''; };
 /** Step by step, where the realistic weight comes from. */
 function RealWhy({ v }: { v: View }) {
-  const p = v.item.protocol, reps = p.type === 'max' ? v.g.goal ?? 10 : p.repsMax ?? p.reps ?? 5, sets = p.type === 'iso' ? `${v.g.kind === 'hold' ? topSecs(v.g, p.secs ?? 10) : p.secs ?? 10} s trzymania` : plural(reps, 'powtórzeniu', 'powtórzeniach', 'powtórzeniach');
+  const p = v.item.protocol, reps = p.type === 'max' ? v.g.goal ?? 10 : v.g.top ?? p.repsMax ?? p.reps ?? 5, sets = p.type === 'iso' ? `${v.g.kind === 'hold' ? topSecs(v.g, p.secs ?? 10) : p.secs ?? 10} s trzymania` : plural(reps, 'powtórzeniu', 'powtórzeniach', 'powtórzeniach');
   return (
     <details className="realwhy"><summary>Skąd to?</summary><div>
       {v.kg.map(([h, kg], i) => {
@@ -69,13 +69,13 @@ export function ProgressCard({ block, onOpen, onStart }: { block: Block; onOpen:
   return (
     <section className={`card progresses ${known ? '' : 'bare'}`}>
       <div className="head"><h2>Progresja</h2><button type="button" onClick={() => go('metody/progresje')}>Schematy progresji ›</button></div>
-      <p className="muted">Kiedy i o ile rośnie ciężar. Jedna zasada działa we wszystkich sesjach z tymi samymi seriami. Dotknij jej, żeby wybrać inną.</p>
+      <p className="muted">Kiedy i o ile rośnie ciężar. Jedna zasada działa we wszystkich sesjach z tymi samymi seriami. Automatyczną prowadzi apka: gdy przestaje działać, sama przechodzi do następnej ze ścieżki. Dotknij, żeby wybrać inną.</p>
       {list.length > 0 && <div className="ptable">
         <div className="phead"><span>Ćwiczenie</span><span>Zasada</span>{wide && known && <span className="r">Maks teraz</span>}<span className="r">Najbliższy raz</span>{known && <><span className="r">Za 8 tyg., gdy każda sesja się uda</span><span className="r">Za 8 tyg. realnie</span></>}</div>
         {list.map((v) => (
           <div key={v.key}>
             <span><b>{v.ex.name}</b><small>{protocolLabel(v.item.protocol)} · sesje: {v.days.map((d) => d + 1).join(', ')}</small>{!wide && maxNow(v) && <small className="maxnow">Maks teraz: <b>{maxNow(v)}</b>{v.max && v.ex.perLocation && v.max.place !== v.at && ` (${v.max.place})`}</small>}</span>
-            <span><button type="button" className="rule" aria-label={`Progresja: ${v.ex.name}`} onClick={() => onOpen(v.ids)}>{progressionName(v.item, v.ex)} ✎<small>{progressionLabel(v.item, v.ex) ? ruleText(v.g, v.item.protocol) : 'brak celu powtórzeń'}</small></button></span>
+            <span><button type="button" className="rule" aria-label={`Progresja: ${v.ex.name}`} onClick={() => onOpen(v.ids)}>{progressionName(v.item, v.ex)} ✎<small>{progressionLabel(v.item, v.ex) ? `${v.g.path ? 'teraz ' : ''}${ruleText(v.g, v.item.protocol)}` : 'brak celu powtórzeń'}</small></button></span>
             {wide && known && <span className="r">{maxNow(v) || '–'}</span>}
             {!v.kg.length ? <span className="r"><button type="button" className="rule" onClick={() => onStart(v.ids)}>Podaj ciężar</button></span> : <><span className="r"><i>Najbliższy raz</i>{`${v.kg.map(([h, n]) => `${tag(h)}${fmt(n)}`).join(' · ')} kg`}</span>
             <span className="r"><i>Za 8 tyg., gdy każda sesja się uda</i><span>{v.judged ? (ideal(v, 8) ? `${ideal(v, 8)} kg` : 'zależy od zapasu') : '–'}{v.judged?.week && <small>mało realne, stanie po ok. {v.judged.week} tyg.</small>}</span></span>

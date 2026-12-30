@@ -114,10 +114,12 @@ test('progression follows the plan, per hand and per place', () => {
   assert.deepEqual(kg([a], { ...cur, location: 'Krk' }, 1), [], 'other pulley');
   const m = workout('m', '2026-01-01', 'Dom', 0, 12), now = workout('n', '2026-01-07', 'Dom', 0);
   for (const s of m.items[1].sets) s.r = { P: 10, L: 9 };
+  now.items[1].progression = { on: true, kind: 'weight', step: 0.5, sessions: 1, preset: 'classic' };
   assert.deepEqual(kg([m], now, 1), [['P', 12, 12.5, 1], ['L', 11, 11, 0]], 'the goal of MAX comes from the settings');
   now.items[1].progression = { on: true, step: 0.5, sessions: 1, goal: null };
   assert.deepEqual(kg([m], now, 1), [], 'MAX needs a goal');
   now.items[1].progression = { on: true, step: 0.5, sessions: 1, goal: 10 };
+  now.items[1].progression = { on: true, kind: 'weight', step: 0.5, sessions: 1, preset: 'classic' };
   assert.deepEqual(kg([m], now, 1), [['P', 12, 12.5, 1], ['L', 11, 11, 0]]);
 });
 
@@ -188,9 +190,9 @@ test('starting weight from the plan: a share of the max or kilograms, only for t
   const done = (w: Workout, kg: number): Workout => ({ ...w, items: w.items.map((i) => ({ ...i, sets: i.sets.map((x) => ({ ...x, done: true, r: { P: 5, L: 5 }, w: { P: kg, L: kg } })) })) });
   const old = done(now('o', 'before', '2026-01-02'), 20), first = now('a', 'b', '2026-01-05');
   assert.deepEqual(prefill(first, [tested, old], list).items[0].w, { P: 33, L: 30.5 }, 'over the history of the previous plan');
-  assert.deepEqual(prefill(now('a', 'b', '2026-01-05', { kg: { P: 25 } }), [tested, old], list).items[0].w, { P: 25, L: 20 });
-  assert.deepEqual(prefill(first, [old], list).items[0].w, { P: 20, L: 20 }, 'no max: as before');
-  assert.deepEqual(prefill(now('c', 'b', '2026-01-08'), [tested, old, done(first, 34)], list).items[0].w, { P: 34, L: 34 }, 'then the progression');
+  assert.deepEqual(prefill(now('a', 'b', '2026-01-05', { kg: { P: 25 } }), [tested, old], list).items[0].w, { P: 25, L: 20.5 }, 'the hand without a start goes on');
+  assert.deepEqual(prefill(first, [old], list).items[0].w, { P: 20.5, L: 20.5 }, 'no max: on from the last time');
+  assert.deepEqual(prefill(now('c', 'b', '2026-01-08'), [tested, old, done(first, 34)], list).items[0].w, { P: 35, L: 35 }, 'then the progression, already taken');
   const m = maxFor([tested], press, list, 'Dom', '2026-02-01')!;
   assert.equal(pctOf(34, m.kg.P), 83);
   assert.equal(maxFor([tested], belt, list, 'Dom', '2026-02-01'), null, 'a max belongs to one exercise');

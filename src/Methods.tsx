@@ -7,6 +7,7 @@ import { ruleText } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { ProgressionFields } from './ProgressionFields.tsx';
 import { TYPE_HINT, TYPES } from './PlanItemEditor.tsx';
+import { PathsMenu } from './Paths.tsx';
 import { save, useStore } from './store.ts';
 import { Chips, Field, Header, NumInput, Part, Sheet, Sub, useWide } from './ui.tsx';
 
@@ -79,7 +80,7 @@ export function PresetsMenu() {
   return (
     <section className="card methods">
       <h2>Schematy progresji</h2>
-      <p className="muted">Z tej listy wybierasz progresję przy ćwiczeniu i przy rodzaju treningu. Zmiana tutaj działa wszędzie, gdzie jest wybrana.</p>
+      <p className="muted">Z nich składasz ścieżki, a przy ćwiczeniu w planie możesz też wybrać jedną na stałe. Zmiana tutaj działa wszędzie, gdzie jest wybrana.</p>
       <div className="mtable two">
         {list.map((p) => <button type="button" key={p.id} onClick={() => setEdit(p)}><span><b>{p.name}</b>{wide && <small>{uses(p.id) ? `w planach: ${plural(uses(p.id), 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}` : 'nieużywana w planach'}</small>}</span><span className="rule">{ruleText(p.rule, { type: 'reps', repsMax: null, sets: 3 }).replace('do ? powt.', 'do górnej liczby powt.')}</span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em></button>)}
       </div>
@@ -107,5 +108,5 @@ function PresetSheet({ p: first, onSave, onRemove, onClose }: { p: Preset; onSav
 /** How to train, apart from any plan: the kinds of sets and the ways of adding weight that plans choose from. */
 export function MethodsScreen({ tab }: { tab?: string }) {
   const rules = tab === 'progresje';
-  return <main className="broad"><Header title="Plan" /><Sub of="plan" at="metody" part={rules ? 'metody/progresje' : 'metody'} /><Part of="metody" at={rules ? 'metody/progresje' : 'metody'} />{rules ? <PresetsMenu /> : <MethodsMenu />}</main>;
+  return <main className="broad"><Header title="Plan" /><Sub of="plan" at="metody" part={rules ? 'metody/progresje' : 'metody'} /><Part of="metody" at={rules ? 'metody/progresje' : 'metody'} />{rules ? <><PathsMenu /><PresetsMenu /></> : <MethodsMenu />}</main>;
 }

@@ -50,6 +50,7 @@ export function pastHints(ws: Workout[], blocks: Block[], exercises: Exercise[])
   ]);
   const b = blocks.find((x) => x.status === 'active');
   if (b) {
+    for (const p of plateaus(ws, b, exercises)) for (const m of p.moves) out.push({ key: `path|${p.key}`, date: m.date, title: `Progresja: ${p.name}, ${protocolLabel(p.item.protocol)}`, why: [`${plural(p.after, 'trening', 'treningi', 'treningów')} bez więcej kg i bez więcej powtórzeń`], answer: `Apka przeszła na „${m.name}”` });
     const open = new Map<string, Hint & { from: string }>();
     for (const day of [...new Set(blockWorkouts(ws, b).map((w) => w.date))].sort()) {
       const all = plateaus(ws.filter((w) => w.date <= day), { ...b, holds: b.holds?.filter((h) => h.date < day) }, exercises), now = stuckOnes(all).map(stuckHint);

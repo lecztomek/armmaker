@@ -6,7 +6,7 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, trainMax, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
+  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, onPath, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
@@ -538,7 +538,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
           {more && (
             <>
               {weighted && !max && <p className="muted maxref">Bez % maksa: nie ma testu ani serii do 12 powtórzeń. <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz maks</button></p>}
-              {!test && progressionLabel(item, ex) && <p className="muted maxref">Progresja w planie: {progressionLabel(item, ex)}</p>}
+              {!test && progressionLabel(item, ex) && (() => { const on = onPath(s.workouts, w, item, ex); return <p className="muted maxref">Progresja{on.walk ? ' automatyczna, teraz' : ' w planie'}: {progressionLabel(on.item, on.ex)}</p>; })()}
               <div className="actions">
                 {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}
                 {!test && !item.skipped && item.sets.length > 1 && !item.sets.at(-1)!.done && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: i.sets.slice(0, -1) }))}>− seria</button>}

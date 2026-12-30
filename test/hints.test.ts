@@ -6,7 +6,7 @@ import { hold, plateaus, stuckOnes } from '../src/plateau.ts';
 import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
 
 const ex: Exercise = { id: 'press', name: 'Press', direction: 'Cup', description: '', perLocation: true, twoHanded: true, step: 0.5 };
-const item: PlanItem = { id: 'i', exerciseId: 'press', protocol: { type: 'reps', sets: 3, reps: 5, repsMax: null, secs: null }, restSec: 180, optional: false, note: '', role: 'progress' };
+const item: PlanItem = { id: 'i', exerciseId: 'press', protocol: { type: 'reps', sets: 3, reps: 5, repsMax: null, secs: null }, restSec: 180, optional: false, note: '', role: 'progress', progression: { on: true, kind: 'weight', step: 0.5, sessions: 1, preset: 'classic' } };
 const b: Block = { id: 'b', name: 'B', priorities: '', pos: 0, status: 'active', order: 1, days: [{ id: 'd', name: 'D', rest: false, items: [item] }] };
 const run = (...kg: number[]): Workout[] => kg.map((k, n) => ({ id: `w${n}`, kind: 'training', blockId: 'b', blockName: 'B', dayIndex: 0, title: 'D', date: addDays('2026-01-01', n * 6), location: 'Dom', startedAt: n, finishedAt: n, status: 'done', items: [{ ...makeItem(item, ex), sets: [5, 5, 5].map((r) => ({ done: true, w: { B: k }, r: { B: r } })) }] }));
 
@@ -29,7 +29,7 @@ test('length: only what was advised, not changes made by hand', () => {
   assert.deepEqual(pastHints([], [{ ...b, lengths }], [ex]).map((h) => h.answer), ['Zostaje 10 tygodni', 'Wydłużony z 8 do 10 tygodni']);
 });
 test('most standing at once points at tiredness, and the answer holds two weeks', () => {
-  const one = plateaus(run(30, 31, 31, 31, 31), b, [ex])[0], up = { ...one, exerciseId: 'up', state: 'up' as const }, belt = { ...one, exerciseId: 'belt', name: 'Belt', falling: true }, curl = { ...one, exerciseId: 'curl', name: 'Curl' };
+  const one = plateaus(run(30, 31, 31, 31, 31), b, [ex])[0], up = { ...one, exerciseId: 'up', state: 'up' as const, stands: false }, belt = { ...one, exerciseId: 'belt', name: 'Belt', falling: true }, curl = { ...one, exerciseId: 'curl', name: 'Curl' };
   assert.equal(tiredHint([one, belt, up]), null);
   assert.equal(tiredHint([one, belt, curl, up, { ...up, exerciseId: 'v' }, { ...up, exerciseId: 'w' }]), null);
   const h = tiredHint([one, belt, curl, up])!;

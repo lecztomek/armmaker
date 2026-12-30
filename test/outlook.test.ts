@@ -27,7 +27,7 @@ test('where a rule leads when every session succeeds', () => {
 });
 
 test('a rule faster than people grow is told so, with one that holds', () => {
-  const [r] = rules(block, [ex]).list, pace = paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28');
+  const [auto] = rules(block, [ex]).list, r = { ...auto, item: pickPreset(auto.item, 'classic', ex) }, pace = paceOf([], [block], block, r, 'B', [ex], 'Dom', '2026-12-28');
   assert.equal(pace.own, false);
   assert.equal(Math.round(pace.at(8).mid * 1000), 1050);
   const j = judge(40, r, pace);
@@ -101,7 +101,7 @@ test('one rule written in two ways is one row', () => {
 test('a progression is picked from the list and follows it', () => {
   const picked = pickPreset(item('a'), 'sets', ex);
   assert.equal(picked.progression!.preset, 'sets');
-  assert.equal(pickPreset(picked, 'classic', ex).progression, undefined, 'the usual one is not written down');
+  assert.equal(pickPreset(picked, 'classic', ex).progression!.preset, 'classic', 'one picked for good is not the path');
   assert.equal(progressionOf(pickPreset(item('a'), null, ex), ex).on, false);
   assert.deepEqual(pickPreset(item('a'), 'double', ex).protocol.repsMax, 8);
   try {
