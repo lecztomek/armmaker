@@ -9,9 +9,12 @@ import { planSpan } from './length.ts';
 import type { ratioViews } from './ratios.ts';
 import { bodyViews } from './body.ts';
 import { minutesOf } from './review.ts';
+import { repsText, type Hint, type Past } from './hints.ts';
+import { sessionsAhead } from './ahead.ts';
+import { STATE, type Plateau } from './plateau.ts';
 
 export const REPORT_DAYS = 30, REPORT_TOP = 15;
-export interface ReportInput { exercises: Exercise[]; blocks: Block[]; workouts: Workout[]; goals: GoalView[]; series: Series[]; results: PlanResult[]; ratios?: ReturnType<typeof ratioViews>; body?: Measurement[]; now: string }
+export interface ReportInput { exercises: Exercise[]; blocks: Block[]; workouts: Workout[]; goals: GoalView[]; series: Series[]; results: PlanResult[]; ratios?: ReturnType<typeof ratioViews>; body?: Measurement[]; /** How the lifts of the plan are doing. */ states?: Plateau[]; /** Advice of today and the earlier one with what was chosen. */ /** Where the next trainings are taken to be. */ place?: string; hints?: { now: Pick<Hint, 'title' | 'why'>[]; past: Past[] }; now: string }
 
 const KEY: Record<Hand, string> = { P: 'prawa', L: 'lewa', B: 'oburacz' };
 const KIND: Record<Workout['kind'], string> = { training: 'z planu', free: 'wolny', sparring: 'sparing', test: 'test maksa' };
@@ -32,7 +35,7 @@ function setsOf(i: WorkoutItem, hand: Hand): string {
 const itemOf = (i: WorkoutItem) => slim({ cwiczenie: i.name, cel: protocolLabel(i.protocol), ...(i.skipped ? { pominiete: true } : Object.fromEntries(handsOf(i.twoHanded).map((h) => [KEY[h], setsOf(i, h)]))), odczucie: i.skipped ? '' : effortText(i), notatka: i.log });
 
 /** A short summary to read or to hand over: the running plan, the last month, latest goals and maxes. No name, e-mail or ids. */
-export function report({ exercises, blocks, workouts, goals, series, results, ratios, body = [], now }: ReportInput) {
+export function report({ exercises, blocks, workouts, goals, series, results, ratios, body = [], states = [], hints, place = '', now }: ReportInput) {
   const block = blocks.find((b) => b.status === 'active'), from = addDays(now, -REPORT_DAYS), named = (id: string) => exercises.find((e) => e.id === id);
   const span = block && planSpan(workouts, block, now), res = block && results.find((r) => r.block.id === block.id);
   return {
@@ -43,14 +46,20 @@ export function report({ exercises, blocks, workouts, goals, series, results, ra
       start: span?.from, tydzien: span?.week, tygodni: span?.weeks, treningi: blockWorkouts(workouts, block).length,
       ocena: res && slim({ tekst: res.text, wzrostProc: res.gain == null ? null : Math.round(res.gain * 10) / 10, pewnosc: ['', 'mała', 'średnia', 'duża'][res.sure] }),
       cwiczeniaTestujace: (block.tests ?? []).flatMap((id) => named(id)?.name ?? []),
+      stanCwiczen: states.map((p) => { const best = p.sessions[p.best]; return slim({ cwiczenie: p.name, serie: protocolLabel(p.item.protocol), miejsce: p.place, stan: STATE[p.state][1], treningow: p.sessions.length,
+        najlepiej: best && slim({ data: best.date, ...Object.fromEntries(p.hands.flatMap((h) => (best.reps[h] ? [[KEY[h], `${best.kg[h] ? `${best.kg[h]} kg, ` : ''}${repsText(best.reps[h]!)}`]] : []))) }), odTegoCzasuTreningow: p.since || null, slabnie: p.falling }); }),
       dni: block.days.map((d, n) => (d.rest ? { dzien: n + 1, wolne: true } : slim({ dzien: n + 1, nazwa: d.name, cwiczenia: d.items.map((i) => {
         const ex = named(i.exerciseId), role = roleOf(i, ex, block);
         return slim({ cwiczenie: ex?.name ?? '?', serie: protocolLabel(i.protocol), przerwaSek: i.restSec, rola: ROLES.find(([r]) => r === role)?.[1], progresja: progressionLabel(i, ex), glowne: i.key, opcjonalne: i.optional, superseria: i.group && d.items.filter((x) => x.group === i.group && x.id !== i.id).map((x) => named(x.exerciseId)?.name ?? '?').join(', '), notatka: i.note });
       }) }))),
     }) : null,
+    ...(block && { nastepneTreningi: { miejsce: place, opis: 'Każda sesja planu, gdy przyjdzie jej kolej, od najbliższej. Ciężary po dotychczasowych wynikach.', lista: sessionsAhead(workouts, block, exercises, place, now).map((d) => slim({
+      dzien: d.day + 1, nazwa: d.name, cwiczenia: d.items.map((x) => slim({ cwiczenie: x.exercise?.name ?? '?', serie: protocolLabel(x.item.protocol), kg: x.kg && perHand(x.kg), zmiana: x.change.join(', '), opcjonalne: x.item.optional })),
+    })) } }),
     treningi: { od: from, do: now, lista: workouts.filter((w) => w.status === 'done' && w.date >= from && w.date <= now).sort(newestFirst).map((w) => slim({
       data: w.date, rodzaj: KIND[w.kind], dzien: w.title, miejsce: w.location, minuty: minutesOf(w), cwiczenia: w.items.map(itemOf), notatka: w.log,
     })) },
+    ...(hints && (hints.now.length || hints.past.length) && { podpowiedzi: slim({ teraz: hints.now.map((h) => ({ co: h.title, dlaczego: h.why })), wczesniej: hints.past.slice(0, REPORT_TOP).map((h) => ({ data: h.date, co: h.title, dlaczego: h.why, wybrano: h.answer })) }) }),
     cele: goals.map((g) => ({ g, at: [g.exercise.goalInfo?.since ?? '', ...g.hands.map((h) => h.reached ?? '')].sort().at(-1)! })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, REPORT_TOP).map(({ g }) => {
       const of = (k: 'goal' | 'start' | 'last' | 'today') => perHand(Object.fromEntries(g.hands.map((h) => [h.hand, h[k]])));
       return slim({ cwiczenie: g.exercise.name, cel: of('goal'), ustawiony: g.exercise.goalInfo?.since, termin: g.by, start: of('start'), ostatniMaks: of('last'), szacunekDzis: of('today'), osiagniety: g.state === 'reached' });
