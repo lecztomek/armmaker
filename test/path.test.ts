@@ -89,6 +89,9 @@ test('too light: a bigger step, as big as the reserve allows', () => {
   assert.deepEqual(rated(E(), I(iso), [[40, [10, 10, 10]]], 'easy').secs, { from: 10, to: 10 });
   assert.equal(rated(E(), pickPreset(I(), 'classic', E()), [[40, five]], 'easy').to, 41, 'a fixed rule stays as it is');
 });
+test('a fixed step in kilograms is never smaller than the equipment allows', () => {
+  assert.equal(rated(E(1.25), pickPreset(I(), 'slow', E(1.25)), [[40, five], [40, five]], 'ok').to, 41.25);
+});
 test('during the training the weight changes by about a tenth, at least one step', () => {
   assert.deepEqual([shifted(40, 1, E()), shifted(40, -1, E()), shifted(8, 1, E(2)), shifted(1, -1, E(2))], [44, 36, 10, 0]);
 });

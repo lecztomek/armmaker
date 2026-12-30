@@ -487,10 +487,10 @@ export const stepOf = (g?: Progression, ex?: Exercise): number => g?.round || ex
 const firstStep = (kind: ProgressionKind | undefined, ex?: Exercise) => (kind === 'reps' ? 1 : kind === 'time' ? 5 : ex?.step || 0.5);
 const isKg = (kind?: ProgressionKind) => kind !== 'reps' && kind !== 'time';
 export const DEFAULT_PCT = 2.5;
-/** Weight added next time: a share of the current weight in steps the equipment allows, at least one step. */
+/** Weight added next time: a share of the current weight in steps the equipment allows, always at least one step. */
 export function addKg(kg: number, g: Progression, ex?: Exercise): number {
   const step = stepOf(g, ex);
-  return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : g.step;
+  return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : isKg(g.kind) ? Math.max(g.step, g.round || ex?.step || 0) : g.step;
 }
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
 /** The progression set in the plan. Without one the app leads it by a path; nothing for exercises without weight. */
