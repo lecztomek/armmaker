@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, WorkoutItem } from './types.ts';
 import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
-  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, maxFor, pctOf, stepOf, newSet,
+  blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, trainMax, pctOf, stepOf, newSet,
   nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
@@ -412,7 +412,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
   useEffect(() => { setNoting(false); if (!open) setMore(false); }, [open]);
   const ex = s.exercises.find((e) => e.id === item.exerciseId);
   const hands = handsOf(item.twoHanded), step = stepOf(progressionOf(item, ex), ex), p = item.protocol, test = p.type === 'test';
-  const weighted = !test && hasWeight(p, ex), max = weighted && open ? maxFor(s.workouts, ex, s.exercises, w.location, w.date) : null;
+  const weighted = !test && hasWeight(p, ex), max = weighted && open ? trainMax(s.workouts, w, ex, s.exercises) : null;
   const begin = weighted && open ? firstWeight(s.workouts, w, item, s.exercises) : null;
   const before = open && !test ? findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same?.item : undefined;
   const done = item.sets.filter((x) => x.done).length;
@@ -466,7 +466,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
                 <div className={`hands n${hands.length}`}>
                   {hands.map((h) => (
                     <div key={h} className={`hand-${h}`}>
-                      <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max?.kg[h])}% maksa</em>}</h4>
+                      <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max!.kg[h])}% maksa</em>}</h4>
                       <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
                       {before && <small className="was">{ago(findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, w.date)}: {handSummary(before, h)}</small>}
                       {tips.filter((t) => t.hand === h && isKgTip(t)).map(tipButton)}
@@ -475,12 +475,13 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
                   ))}
                 </div>
               )}
+              {max && <p className="muted maxref">Maks {max.from === 'sets' ? <>ok. {perHand(max.kg)} kg · <b>wyliczony z serii</b></> : <>{perHand(max.tested)} kg · {max.place ? <><b>{max.place}</b>, </> : 'test '}{fmtDate(max.date)}{max.est && ` · dziś ok. ${perHand(max.kg)} kg`}</>}</p>}
               {begin && done === 0 && (
                 <div className="tips">
                   <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}</> : 'Ciężar na start z planu'}</p>
                 </div>
               )}
-              {weighted && !begin && !max && !w.past && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani serii tego ćwiczenia{ex?.perLocation && ` w miejscu ${w.location}`}. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
+              {weighted && !begin && max?.from !== 'test' && !w.past && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani serii tego ćwiczenia{ex?.perLocation && ` w miejscu ${w.location}`}. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
               {tips.some((t) => !isKgTip(t)) && (
                 <div className="tips">
                   {tips.filter((t) => !isKgTip(t)).map((t) => {
@@ -536,7 +537,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
           </div>
           {more && (
             <>
-              {max && <p className="muted maxref">Maks {perHand(max.tested)} kg z {fmtDate(max.date)}{max.est && `, dziś ok. ${perHand(max.kg)} kg`}</p>}
+              {weighted && !max && <p className="muted maxref">Bez % maksa: nie ma testu ani serii do 12 powtórzeń. <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz maks</button></p>}
               {!test && progressionLabel(item, ex) && <p className="muted maxref">Progresja w planie: {progressionLabel(item, ex)}</p>}
               <div className="actions">
                 {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}

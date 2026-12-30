@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adherence, blockReport, findPrevious, firstWeight, lastNote, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, warmText, warmupKg } from '../src/logic.ts';
+import { adherence, blockReport, findPrevious, firstWeight, lastNote, lastTrained, addKg, makeItem, maxFor, maxHistory, pctOf, maxWorkout, nextDay, nextTrainingDay, parseNum, plural, prefill, protocolLabel, records, recoveryUntil, setKind, suggest, summary, trainMax, warmText, warmupKg } from '../src/logic.ts';
 import { starterPlan } from '../src/seed.ts';
 import type { Effort, Exercise, PlanItem, ProgressionKind, Protocol, Workout } from '../src/types.ts';
 
@@ -234,4 +234,22 @@ test('the newest note of an exercise is there for the next time', () => {
   assert.deepEqual(lastNote(all, cur, id), { date: '2026-01-05', text: 'chwyt niżej' });
   assert.equal(lastNote(all, all[1], id)!.text, 'stara', 'own and later notes do not count');
   assert.equal(lastNote(all, cur, cur.items[1].exerciseId), undefined);
+});
+
+test('the weight of a training is compared with a max from the same equipment', () => {
+  const pull: Exercise = { ...exercises[0], id: 'pull', name: 'Pull', perLocation: true, twoHanded: false }, list = [pull];
+  const item = (protocol: Protocol, kg: number, r: number, effort?: Effort) => ({ ...makeItem({ id: 'p', exerciseId: 'pull', protocol, restSec: 60, optional: false, note: '' }, pull), effort, sets: [{ done: true, r: { P: r, L: r }, w: { P: kg, L: kg - 5 } }] });
+  const at = (id: string, date: string, location: string, items: Workout['items'] = []): Workout => ({ id, kind: 'training', blockId: null, blockName: '', dayIndex: null, title: '', date, location, startedAt: 0, finishedAt: 0, status: 'done', items });
+  const five: Protocol = { type: 'reps', sets: 1, reps: 5 }, cur = at('now', '2026-02-01', 'Dom'), away: Workout = { ...maxWorkout(pull, '2026-01-10', 'Krk', { P: 44, L: 40 }), id: 'k' };
+  assert.equal(trainMax([], cur, pull, list), null);
+  const krk = trainMax([away, at('a', '2026-01-20', 'Dom', [item(five, 30, 5)])], cur, pull, list)!;
+  assert.deepEqual([krk.from, krk.place, krk.kg.P], ['away', 'Krk', 44], 'a real test goes before a count from sets');
+  const home = trainMax([at('a', '2026-01-20', 'Dom', [item(five, 30, 5)]), at('b', '2026-01-21', 'Krk', [item(five, 60, 5)])], cur, pull, list)!;
+  assert.deepEqual([home.from, home.kg], ['sets', { P: 35, L: 29.2 }]);
+  assert.equal(trainMax([at('a', '2026-01-20', 'Dom', [item(five, 30, 5, 'easy')])], cur, pull, list)!.kg.P, 38, 'reps in reserve count');
+  assert.equal(trainMax([at('a', '2026-01-20', 'Dom', [item({ type: 'max', sets: 1 }, 15, 40), item({ type: 'iso', sets: 1, secs: 8 }, 10, 8)])], cur, pull, list), null, 'long sets and holds tell nothing');
+  assert.equal(trainMax([at('a', '2025-11-01', 'Dom', [item(five, 30, 5)])], cur, pull, list), null, 'too old');
+  assert.equal(trainMax([{ ...away, location: 'Dom' }, at('a', '2026-01-20', 'Dom', [item(five, 30, 5)])], cur, pull, list)!.from, 'test');
+  const free = { ...pull, perLocation: false }, any = trainMax([away], cur, free, [free])!;
+  assert.deepEqual([any.from, any.place, any.kg.P], ['test', '', 44], 'the place is not told where it does not matter');
 });

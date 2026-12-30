@@ -162,6 +162,25 @@ export function maxAnywhere(ws: Workout[], ex: Exercise, exercises: Exercise[], 
   const place = maxHistory(ws.filter((w) => w.date <= date), exercises).find((x) => x.exerciseId === ex.id)?.location, there = place != null ? maxFor(ws, ex, exercises, place, date) : null;
   return there && { ...there, place: place! };
 }
+const RESERVE: Partial<Record<Effort, number>> = { easy: 3, ok: 1.5 };
+/**
+ * What the weight of a training is compared with: the max tested here, else in another place, else one worked out from the sets of the last 8 weeks
+ * on the same equipment. Long sets and holds say too little about a max, so they are left out.
+ */
+export function trainMax(ws: Workout[], cur: Workout, ex: Exercise | undefined, exercises: Exercise[]): (MaxRef & { from: 'test' | 'sets' | 'away'; place: string }) | null {
+  const max = ex && maxAnywhere(ws, ex, exercises, cur.location, cur.date);
+  if (!ex || max) return max ? { ...max, from: max.place === cur.location ? 'test' : 'away', place: ex.perLocation ? max.place : '' } : null;
+  const kg: PerHand = {};
+  let date = '';
+  for (const w of ws) {
+    if (w.id === cur.id || w.status !== 'done' || newestFirst(cur, w) >= 0 || daysBetween(w.date, cur.date) > 56 || (ex.perLocation && w.location !== cur.location)) continue;
+    for (const i of w.items) if (i.exerciseId === ex.id && !i.skipped && (i.protocol.type === 'reps' || i.protocol.type === 'max')) for (const h of handsOf(i.twoHanded)) for (const s of i.sets) {
+      const reps = s.r[h] ?? 0, v = s.done && s.w[h] && reps > 0 && reps <= 12 ? (reps === 1 && !RESERVE[effortOf(i, h)!] ? s.w[h]! : s.w[h]! * (1 + (reps + (RESERVE[effortOf(i, h)!] ?? 0)) / 30)) : 0;
+      if (v > (kg[h] ?? 0)) { kg[h] = Math.round(v * 10) / 10; if (w.date > date) date = w.date; }
+    }
+  }
+  return date ? { date, kg, tested: kg, est: true, from: 'sets', place: cur.location } : null;
+}
 export const pctOf = (kg: number | null | undefined, max: number | null | undefined): number | null => (kg && max ? Math.round((kg / max) * 100) : null);
 /** Starting weights set in the plan, in steps the equipment allows. */
 export function startKg(item: PlanItem, ex: Exercise | undefined, max: MaxRef | null): PerHand | null {
