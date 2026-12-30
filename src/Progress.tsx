@@ -7,6 +7,7 @@ import { ChangesCard } from './ChangesCard.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { VERDICT } from './status.ts';
 import { Measures, Sure, PlanCards, RealityCard, RealityDetails, TimeCard, useInsight, WeekChart } from './Insight.tsx';
+import { CycleCard } from './Cycle.tsx';
 import { HintLog } from './Hints.tsx';
 import { Trends } from './Trends.tsx';
 import { useStore } from './store.ts';
@@ -22,6 +23,7 @@ export function Records({ tab = '', pick }: { tab?: string; /** An exercise to o
     <main className="broad">
       <Header title="Postęp" />
       <Sub of="postep" at={at ? `postep/${at}` : 'postep'} part={at === 'wyniki' ? 'postep/wyniki' : undefined} />
+      {at === '' && <CycleCard />}
       {at === '' && wide && <Summary />}
       {at === '' && !wide && <div className="halfs"><StatusCard /><div className="column"><PlanCards results={results} /><ChangesCard /></div></div>}
       {at === 'wyniki' && <><Part of="sila" at="postep/wyniki" /><Trends pick={pick} /></>}
