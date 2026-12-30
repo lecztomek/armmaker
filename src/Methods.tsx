@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import type { Method, PlanItem, Preset, Progression, ProtocolType } from './types.ts';
-import { current, DEFAULT_METHODS, DEFAULT_PRESETS, methodName, methods, presets } from './methods.ts';
-import { fmt, hasWeight, kindsOf, plural, progressionName, progressionOf, uid } from './logic.ts';
+import { current, DEFAULT_METHODS, DEFAULT_PRESETS, goalOf, methodName, methods, presets } from './methods.ts';
+import { fmt, hasWeight, kindsOf, plural, progressionOf, uid } from './logic.ts';
 import { roleOf } from './analysis.ts';
 import { ruleText } from './outlook.ts';
-import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { ProgressionFields } from './ProgressionFields.tsx';
 import { TYPE_HINT, TYPES } from './PlanItemEditor.tsx';
 import { PathsMenu } from './Paths.tsx';
@@ -14,7 +13,6 @@ import { Chips, Field, Header, NumInput, Part, Sheet, Sub, useWide } from './ui.
 const LONG = (m: Method) => (m.type === 'reps' ? `${methodName(m)} powtórzeń` : m.type === 'max' ? 'MAX: do upadku' : m.type === 'iso' ? `Iso${m.secs ?? '?'}: trzymanie ${m.secs ?? '?'} s` : m.type === 'over' ? `Ch${m.secs ?? '?'}: overcoming ${m.secs ?? '?'} s` : 'Same serie');
 /** The kind of sets as if it stood in a plan, so that the same rules apply. */
 const asItem = (m: Method): PlanItem => ({ id: m.id, exerciseId: '', protocol: { type: m.type, sets: 3, reps: m.reps ?? null, repsMax: m.repsMax ?? null, secs: m.secs ?? null }, restSec: m.restSec, optional: false, note: '', ...(m.progression ? { progression: m.progression } : {}) });
-const ruleOf = (m: Method) => { const i = asItem(m), g = progressionOf(i); return !kindsOf(i).length || !g.on ? 'bez progresji' : g.preset ? progressionName(i) : ruleText(g, m); };
 
 /** Kinds of sets with their rest, starting weight and progression: the general rules every plan takes. */
 export function MethodsMenu() {
@@ -23,19 +21,19 @@ export function MethodsMenu() {
   const inPlans = (m: Method) => s.blocks.filter((b) => b.status !== 'done').flatMap((b) => b.days).flatMap((d) => (d.rest ? [] : d.items)).filter((i) => methodName(i.protocol) === methodName(m));
   return (
     <section className="card methods">
-      <h2>Rodzaje treningu</h2>
-      <p className="muted">Z tej listy wybierasz serie w planie. Przerwa, ciężar na start i progresja działają we wszystkich planach, chyba że przy ćwiczeniu ustawisz inaczej.</p>
+      <h2>Serie i przerwy</h2>
+      <p className="muted">Z tej listy wybierasz serie w planie. Przerwa i ciężar na start działają we wszystkich planach, chyba że przy ćwiczeniu ustawisz inaczej. Progresję prowadzą ścieżki.</p>
       <div className="mtable">
-        <div className="phead"><span>Rodzaj</span><span>Przerwa</span><span>Start</span><span>Progresja</span></div>
-        {list.map((m) => { const used = inPlans(m), own = used.filter((i) => i.progression).length; return (
+        <div className="phead"><span>Rodzaj</span><span>Przerwa</span><span>Start</span><span>Dokładasz</span></div>
+        {list.map((m) => { const used = inPlans(m); return (
           <button type="button" key={m.id} onClick={() => setEdit(m)}>
-            <span><b>{LONG(m)}</b><small>{used.length ? `w planach: ${used.length}${own ? `, własna zasada: ${own}` : ''}` : 'nieużywany'}</small></span>
-            <span><i>Przerwa</i>{m.restSec} s</span><span><i>Start</i>{hasWeight(asItem(m).protocol) && m.pct ? `${fmt(m.pct)}% maksa` : '–'}</span><span className="rule"><i>Progresja</i>{ruleOf(m)}</span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em>
+            <span><b>{LONG(m)}</b><small>{used.length ? `w planach: ${used.length}` : 'nieużywany'}</small></span>
+            <span><i>Przerwa</i>{m.restSec} s</span><span><i>Start</i>{hasWeight(asItem(m).protocol) && m.pct ? `${fmt(m.pct)}% maksa` : '–'}</span><span><i>Dokładasz</i>{m.type === 'max' ? `od ${goalOf(m)} powt.` : kindsOf(asItem(m)).includes('weight') ? 'po ścieżce' : '–'}</span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em>
           </button>
         ); })}
       </div>
       <div className="actions"><button type="button" className={wide ? 'primary' : 'ghost'} onClick={() => setEdit({ id: uid(), type: 'reps', reps: 6, repsMax: null, secs: null, restSec: 120, pct: 75 })}>+ Nowy rodzaj</button>
-        {s.settings.methods && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić listę początkową? Twoje rodzaje i zasady ogólne znikną, plany zostaną.')) put(DEFAULT_METHODS); }}>Przywróć początkowe</button>}</div>
+        {s.settings.methods && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić listę początkową? Twoje rodzaje serii znikną, plany zostaną.')) put(DEFAULT_METHODS); }}>Przywróć początkowe</button>}</div>
       {edit && <MethodSheet m={edit} taken={(x) => list.some((o) => o.id !== x.id && methodName(o) === methodName(x))} onClose={() => setEdit(null)}
         onSave={(m) => { put(list.some((x) => x.id === m.id) ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]); setEdit(null); }}
         onRemove={list.length > 1 && list.some((x) => x.id === edit.id) ? () => { put(list.filter((x) => x.id !== edit.id)); setEdit(null); } : undefined} />}
@@ -56,9 +54,9 @@ function MethodSheet({ m: first, taken, onSave, onRemove, onClose }: { m: Method
         {m.type === 'reps' && <Field label="Do (opcjonalnie)"><NumInput label="Powtórzenia do" value={m.repsMax} placeholder="–" onChange={(n) => setM({ ...m, repsMax: int(n) })} /></Field>}
         <Field label="Przerwa (s)"><NumInput label="Przerwa" value={m.restSec} onChange={(n) => setM({ ...m, restSec: Math.round(n ?? 0) })} /></Field>
         {hasWeight(asItem(m).protocol) && <Field label="Start (% maksa)"><NumInput label="Start, % maksa" value={m.pct} onChange={(n) => setM({ ...m, pct: n })} /></Field>}
+        {m.type === 'max' && <Field label="Dokładaj ciężar od (powt.)"><NumInput label="Dokładaj od" value={goalOf(m)} onChange={(n) => setM({ ...m, goal: int(n) })} /></Field>}
       </div>
       <h2>Progresja</h2>
-      <ProgressionPicker item={asItem(m)} usualName="zwykła dla takich serii" onChange={(i) => setM({ ...m, repsMax: i.protocol.repsMax ?? null, progression: i.progression ?? null })} />
       {taken(m) && <p className="error">Taki rodzaj już jest na liście.</p>}
       <div className="actions"><button type="button" className="primary" disabled={missing || taken(m)} onClick={() => onSave(m)}>Zapisz</button>{onRemove && <button type="button" className="danger" onClick={onRemove}>Usuń z listy</button>}</div>
       <small className="muted">Usunięcie albo zmiana liczby powtórzeń nie rusza ćwiczeń, które już są w planach.</small>
@@ -79,7 +77,7 @@ export function PresetsMenu() {
   };
   return (
     <section className="card methods">
-      <h2>Schematy progresji</h2>
+      <h2>Rodzaje progresji</h2>
       <p className="muted">Z nich składasz ścieżki, a przy ćwiczeniu w planie możesz też wybrać jedną na stałe. Zmiana tutaj działa wszędzie, gdzie jest wybrana.</p>
       <div className="mtable two">
         {list.map((p) => <button type="button" key={p.id} onClick={() => setEdit(p)}><span><b>{p.name}</b>{wide && <small>{uses(p.id) ? `w planach: ${plural(uses(p.id), 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}` : 'nieużywana w planach'}</small>}</span><span className="rule">{ruleText(p.rule, { type: 'reps', repsMax: null, sets: 3 }).replace('do ? powt.', 'do górnej liczby powt.')}</span><em aria-hidden="true">{wide ? 'Edytuj' : '✎'}</em></button>)}

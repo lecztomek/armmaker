@@ -3,7 +3,7 @@ import type { Exercise, Path, PathFor, PlanItem, ProgressionKind } from './types
 import { addKg, fmt, handsOf, jumpOf, plural, progressionOf, stepOf, typesOf, uid } from './logic.ts';
 import { presets } from './methods.ts';
 import { ruleText } from './outlook.ts';
-import { DEFAULT_PATHS, PATH_FOR, paths, stepNames } from './path.ts';
+import { DEFAULT_PATHS, PATH_FOR, paths, stepNames, toLimit } from './path.ts';
 import { save, useStore } from './store.ts';
 import { Field, More, NumInput, Sheet, useWide } from './ui.tsx';
 
@@ -59,6 +59,7 @@ function PathSheet({ p: first, onSave, onRemove, onClose }: { p: Path; onSave: (
         {left.length > 0 && <select aria-label="Dodaj progresję" value="" onChange={(e) => e.target.value && setSteps([...ids, e.target.value])}><option value="">+ Dodaj progresję</option>{left.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
       </div>
       <Field label="Przejdź dalej po ilu treningach bez poprawy"><NumInput label="Treningi bez poprawy" value={p.after} onChange={(n) => n && setP({ ...p, after: Math.min(10, Math.max(2, Math.round(n))) })} /></Field>
+      <Field label="Zapas w serii" hint={toLimit(p) ? 'Po „Ledwo” ciężar rośnie dalej' : 'Po „Ledwo” ciężar czeka do następnego razu'}><select value={toLimit(p) ? 'limit' : 'spare'} onChange={(e) => setP({ ...p, limit: e.target.value === 'limit' })}><option value="spare">1–2 powtórzenia</option><option value="limit">0–1, prawie do upadku</option></select></Field>
       {base ? <p className="muted">To domyślna ścieżka dla: {forName(p.for)}. Mają ją wszystkie ćwiczenia, przy których nie wybierzesz innej.</p>
         : <More title={`Ćwiczenia (${on.size})`}><div className="chips">{s.exercises.filter((e) => !e.archived && has(e, p.for)).map((e) => <button type="button" key={e.id} aria-pressed={on.has(e.id)} onClick={() => { const next = new Set(on); if (!next.delete(e.id)) next.add(e.id); setOn(next); }}>{e.name}</button>)}</div></More>}
       <div className="actions"><button type="button" className="primary" disabled={!steps.length} onClick={commit}>Zapisz</button>{onRemove && <button type="button" className="danger" onClick={() => confirm('Usunąć ścieżkę? Ćwiczenia z nią wrócą do domyślnej.') && onRemove()}>Usuń</button>}</div>

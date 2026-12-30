@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, makeItem, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, suggest } from '../src/logic.ts';
+import { addDays, makeItem, nextWorkout, onPath, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
+import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
 import { DEFAULT_PATHS, setPaths } from '../src/path.ts';
 import { pastHints } from '../src/hints.ts';
 import { plateaus } from '../src/plateau.ts';
-import type { Block, Exercise, PlanItem, Protocol, Workout } from '../src/types.ts';
+import type { Block, Effort, Exercise, PlanItem, Protocol, Workout, WorkoutItem } from '../src/types.ts';
 
 const E = (step = 0.5, work?: number): Exercise => ({ id: 'e', name: 'E', direction: 'Cup', description: '', perLocation: false, twoHanded: true, step, ...(work ? { work: { B: work } } : {}) });
 const I = (p: Partial<Protocol> = {}, more: Partial<PlanItem> = {}): PlanItem => ({ id: 'i', exerciseId: 'e', protocol: { type: 'reps', sets: 3, reps: 5, repsMax: null, secs: null, ...p }, restSec: 180, optional: false, note: '', role: 'progress', ...more });
@@ -65,11 +66,47 @@ test('own paths: a list from the settings, one picked for an exercise, a fixed r
   try {
     setPaths([...DEFAULT_PATHS, { id: 'my', name: 'Moja', for: 'strength', steps: ['feel', 'gone'], after: 4 }]);
     const g = progressionOf(I(), { ...E(), paths: { strength: 'my' } });
-    assert.deepEqual([g.kind, g.path], ['feel', { name: 'Moja', at: 0, of: 1, after: 4 }]);
+    assert.deepEqual([g.kind, g.path], ['feel', { name: 'Moja', at: 0, of: 1, after: 4, limit: false }]);
     assert.equal(progressionOf(I(), E()).path!.name, 'Siła');
   } finally { setPaths(); }
   const fixed = pickPreset(I(), 'classic', E()), off = pickPreset(I(), null, E());
   assert.deepEqual([progressionName(I(), E()), progressionName(fixed, E()), progressionName(off, E())], ['Automatyczna', 'Klasyczna', 'Bez progresji']);
   assert.ok(!JSON.stringify([fixed, off]).includes('path'), 'only the choice is saved');
   assert.equal(progressionName(I({}, { progression: { on: true, step: 1, sessions: 1, kind: 'double', auto: { repsMax: null } } }), E()), 'Automatyczna');
+});
+const rated = (e: Exercise, i: PlanItem, rows: Row[], effort: Effort) => { const ws = run(rows, i, e); ws.at(-1)!.items[0].effort = effort; const cur = { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
+test('only just: strength waits, muscle goes on', () => {
+  assert.equal(rated(E(), I(), [[40, five]], 'hard').to, 40);
+  assert.equal(rated(E(), I({}, { role: 'size' }), [[40, [8, 8, 8]]], 'hard').to, 41);
+  assert.equal(rated(E(), I(), [[40, five]], 'ok').to, 41);
+  assert.match(progressionLabel(I(), E()), /jeśli nie ledwo$/);
+  assert.doesNotMatch(progressionLabel(I({}, { role: 'size' }), E()), /ledwo/);
+});
+test('too light: a bigger step, as big as the reserve allows', () => {
+  assert.deepEqual([rated(E(), I(), [[40, five]], 'easy').to, rated(E(), I(), [[40, [10, 10, 10]]], 'ok').to], [42.5, 43.5]);
+  assert.match(rated(E(), I(), [[40, five]], 'easy').why!, /za lekko/);
+  assert.equal(rated(E(5), I(), [[20, five]], 'easy').unit, 'powt.', 'one step is more than the reserve');
+  assert.deepEqual(rated(E(), I(iso), [[40, [10, 10, 10]]], 'easy').secs, { from: 10, to: 10 });
+  assert.equal(rated(E(), pickPreset(I(), 'classic', E()), [[40, five]], 'easy').to, 41, 'a fixed rule stays as it is');
+});
+test('during the training the weight changes by about a tenth, at least one step', () => {
+  assert.deepEqual([shifted(40, 1, E()), shifted(40, -1, E()), shifted(8, 1, E(2)), shifted(1, -1, E(2))], [44, 36, 10, 0]);
+});
+test('MAX sets add weight from the number set for them, also one set before the paths', () => {
+  const max = I({ type: 'max', reps: null });
+  try {
+    setMethods(DEFAULT_METHODS.map((m) => (m.type === 'max' ? { ...m, progression: { on: true, kind: 'weight', step: 0.5, sessions: 1, goal: 20 } } : m)));
+    assert.equal(progressionOf(max, E()).goal, 20);
+    setMethods(DEFAULT_METHODS.map((m) => (m.type === 'max' ? { ...m, goal: 15 } : m)));
+    assert.equal(progressionOf(max, E()).goal, 15);
+  } finally { setMethods(); }
+});
+test('the first time: tries lead to the working weight and are not work', () => {
+  let i = { ...makeItem(I(), E()), w: { B: 20 } } as WorkoutItem;
+  i = tried(i, 'B', 25, 5, E()); assert.equal(i.w.B, 25);
+  i = tried(i, 'B', 10, 5, E()); assert.equal(i.w.B, 27.5);
+  i = tried(i, 'B', 0, 5, E());
+  assert.deepEqual([i.w.B, i.found, warmText(i), i.sets.some((s) => s.done)], [27.5, { B: true }, '20/25/27,5 kg', false]);
+  const two = tried(tried({ ...makeItem(I(), { ...E(), twoHanded: false }), w: { P: 20, L: 10 } } as WorkoutItem, 'P', 25, 5, E()), 'L', -10, 5, E());
+  assert.deepEqual([two.warm!.length, two.w, two.found, warmText(two)], [1, { P: 25, L: 9 }, { L: true }, 'P 20 · L 10 kg']);
 });

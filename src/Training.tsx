@@ -1,4 +1,5 @@
 import { History } from './History.tsx';
+import { reserveText } from './path.ts';
 import { testAdvice, planTests } from './advice.ts';
 import { joinedNext, linkNext, nextInSuperset, supersetOf } from './superset.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -6,7 +7,7 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, trainMax, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, onPath, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
+  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, onPath, shifted, tried, TRIES, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
@@ -419,6 +420,13 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
   const complete = done === item.sets.length;
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
+  const way = weighted && open ? onPath(s.workouts, w, item, ex) : null, reserve = way?.walk ? reserveText(!!progressionOf(way.item, way.ex).path?.limit) : '';
+  // Too light or too heavy shows in the first sets, so the rest of them can change at once.
+const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, unsure = !last || daysBetween(last, w.date) >= 21;
+  const fixing = weighted && !w.past && w.status === 'active' && !item.skipped && done > 0 && !complete && (unsure || more);
+  const fix = (h: Hand) => fixing && !!item.w[h] && <div className="tries" role="group" aria-label={`${handName(h)}, kolejne serie`}>{([[1, 'Za lekko'], [-1, 'Za ciężko']] as const).map(([dir, text]) => { const to = shifted(item.w[h]!, dir, ex); return <button type="button" key={dir} onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: to } }))}>{text} <small>→ {fmt(to)}</small></button>; })}</div>;
+  // Nothing tells the first weight: the hands look for it one try after another, before the planned sets.
+  const search = weighted && open && !w.past && w.status === 'active' && !item.skipped && !before && !begin && max?.from !== 'test' && done === 0, each = p.type === 'iso' ? `${p.secs ?? 10} s` : `${p.reps ?? 8} powt.`;
   const next = w.status === 'done' ? nextTime(s.workouts, w, item, s.exercises, s.blocks) : [];
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
   const isKgTip = (t: (typeof tips)[number]) => t.unit === 'kg' && !t.total && t.to !== t.from;
@@ -448,7 +456,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
       </button>
       {next.length > 0 && <NextTime lines={next} />}
       {rate && (open || !isRated(item)) && (
-        <div className="effort"><span>Jak poszło?</span>
+        <div className="effort"><span>Jak poszło?{reserve && p.type !== 'max' && <small> Cel: zapas {reserve}</small>}</span>
           {(item.efforts ? hands : [null]).map((h) => <div key={h ?? ''} className="felt">{h && <b>{handName(h)}</b>}<div className="chips" role="group" aria-label={`Jak poszło${h ? `, ${handName(h)}` : ''}`}>{EFFORT.map(([k, text]) => { const on = (h ? item.efforts?.[h] : item.effort) === k; return <button type="button" key={k} aria-pressed={on} onClick={() => onChange((i) => (h ? rateHand(i, h, on ? undefined : k) : { ...i, effort: on ? undefined : k }))}>{text}</button>; })}</div></div>)}
           {hands.length > 1 && <button type="button" className="inlink" onClick={() => onChange((i) => { const { efforts, ...rest } = i; return efforts ? rest : { ...i, efforts: i.effort ? Object.fromEntries(hands.map((h) => [h, i.effort])) : {} }; })}>{item.efforts ? 'Oceń obie razem' : 'Każda ręka inaczej?'}</button>}
         </div>
@@ -462,12 +470,15 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
           {noted && <p className="prev"><span>Notatka · {ago(noted.date, w.date)}</span>{noted.text}</p>}
           {!item.skipped && (test ? <Attempts item={item} step={step} onChange={onChange} /> : (
             <>
+              {search && <p className="notice">{hands.every((h) => item.found?.[h]) ? <>Gotowe. Teraz zrób tym ciężarem serie z planu, od niego ruszy progresja.</> : <><b>Szukamy ciężaru roboczego.</b> {hands.some((h) => item.w[h]) ? `Zrób ${each} i powiedz, jak było. Następny ciężar ustawię sam.` : 'Wpisz lekki ciężar na pierwszą próbę.'}{!hands.some((h) => item.w[h]) && <> Znasz maks? <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz go</button>, a policzę ciężar od razu.</>}</>}</p>}
               {hasWeight(p, ex) && (
                 <div className={`hands n${hands.length}`}>
                   {hands.map((h) => (
                     <div key={h} className={`hand-${h}`}>
                       <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max!.kg[h])}% maksa</em>}</h4>
                       <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
+                      {search && !!item.w[h] && (item.found?.[h] ? <p className="found">✓ Twój ciężar roboczy</p> : <div className="tries" role="group" aria-label={`${handName(h)}, jak poszła próba`}>{TRIES.map(([text, pct]) => <button type="button" key={text} onClick={() => onChange((i) => tried(i, h, pct, p.reps ?? p.secs ?? 8, ex))}>{text}</button>)}</div>)}
+                      {fix(h)}
                       {before && <small className="was">{ago(findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, w.date)}: {handSummary(before, h)}</small>}
                       {tips.filter((t) => t.hand === h && isKgTip(t)).map(tipButton)}
                       {begin && done === 0 && begin.kg[h] && item.w[h] !== begin.kg[h] && <button type="button" className="tip" onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: begin.kg[h] } }))}><em>{h === 'B' ? '' : `${h}: `}<b>{fmt(begin.kg[h])} kg</b></em><span>Przyjmij</span></button>}
@@ -481,7 +492,6 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
                   <p className="muted">{begin.from ? <>Pierwszy raz: {fmt(begin.pct)}% {begin.from}</> : 'Ciężar na start z planu'}</p>
                 </div>
               )}
-              {weighted && !begin && max?.from !== 'test' && !w.past && done === 0 && hands.every((h) => !item.w[h]) && <p className="notice">Nie podpowiem ciężaru: nie ma maksa ani serii tego ćwiczenia{ex?.perLocation && ` w miejscu ${w.location}`}. Wpisz ciężar albo <button type="button" className="inlink" onClick={() => go('maksy')}>dopisz maks</button>.</p>}
               {tips.some((t) => !isKgTip(t)) && (
                 <div className="tips">
                   {tips.filter((t) => !isKgTip(t)).map((t) => {
@@ -492,7 +502,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
                   })}
                 </div>
               )}
-              {done === 0 && warmupOf(item, ex).length > 0 && hands.some((h) => item.w[h]) && (
+              {done === 0 && !search && warmupOf(item, ex).length > 0 && hands.some((h) => item.w[h]) && (
                 <div className="warm">
                   <h3>Rozgrzewka: dotknij, gdy zrobisz</h3>
                   {warmupOf(item, ex).map((x, n) => {

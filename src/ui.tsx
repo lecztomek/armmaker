@@ -129,7 +129,7 @@ const SUBS = {
 /** The third level: a small switch inside one screen of the second. */
 const PARTS = {
   sila: [['postep/wyniki', 'Wyniki robocze'], ['maksy', 'Maksy']],
-  metody: [['metody', 'Rodzaje treningu'], ['metody/progresje', 'Schematy progresji']],
+  metody: [['metody', 'Serie i przerwy'], ['metody/progresje', 'Progresja']],
 } as const;
 /** One row of choices that scrolls sideways when it does not fit; the chosen one is always in sight, arrows show and open the rest. */
 export function Strip({ className, label, children }: { className: string; label: string; children: ReactNode }) {

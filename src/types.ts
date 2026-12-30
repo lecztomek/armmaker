@@ -34,10 +34,10 @@ export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; /** Written for a day by an older version; means the same as no progression. */ auto?: { repsMax: number | null }; /** Worked out, never saved: the path it comes from and the step on it. */ path?: { name: string; at: number; of: number; after: number }; /** Worked out, never saved: repetitions to climb to. */ top?: number; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
+export interface Progression { on: boolean; /** Written for a day by an older version; means the same as no progression. */ auto?: { repsMax: number | null }; /** Worked out, never saved: the path it comes from and the step on it. */ path?: { name: string; at: number; of: number; after: number; limit: boolean }; /** Worked out, never saved: repetitions to climb to. */ top?: number; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
 /** Progressions one after another: when one stops working, the app goes on to the next. */
 export type PathFor = 'strength' | 'size' | 'iso';
-export interface Path { id: string; name: string; for: PathFor; /** Ids of the ready progressions. */ steps: string[]; /** Trainings without a gain that end a step. */ after: number }
+export interface Path { id: string; name: string; for: PathFor; /** Ids of the ready progressions. */ steps: string[]; /** Trainings without a gain that end a step. */ after: number; /** Sets go to the limit: a session done only just still counts. Missing: only for muscle. */ limit?: boolean }
 /** A named rule on the list to pick from. */
 export interface Preset { id: string; name: string; rule: Progression }
 
@@ -94,7 +94,7 @@ export interface WorkoutItem extends PlanItem {
   baseSets?: number;
   name: string; twoHanded: boolean; skipped: boolean; w: PerHand; sets: SetLog[]; log: string; /** The worse hand when they were rated apart. */ effort?: Effort; /** Present when each hand has its own rating. */ efforts?: Partial<Record<Hand, Effort>>;
   /** Warm-up sets ticked off, `n` being the step in the plan. For the history only: never counted in progress, volume or suggestions. */
-  warm?: { n: number; reps: number; w: PerHand }[];
+  /** Hands whose working weight was found by tries, the first time. */ found?: Partial<Record<Hand, boolean>>; warm?: { n: number; reps: number; w: PerHand }[];
 }
 /** Only `training` comes from the cycle and moves it. The others still belong to the running block. */
 export interface Workout {
@@ -109,7 +109,7 @@ export interface Workout {
   recoveryDays?: number; log?: string;
 }
 /** A kind of sets, e.g. 5, 8–12, Iso10 or Ch10, with everything a plan takes from it unless the exercise says otherwise. */
-export interface Method extends Omit<Protocol, 'sets'> { id: string; restSec: number; /** Weight for the first time, % of the max. */ pct: number | null; /** Missing: the usual one for this kind. */ progression?: Progression | null }
+export interface Method extends Omit<Protocol, 'sets'> { id: string; restSec: number; /** Weight for the first time, % of the max. */ pct: number | null; /** MAX sets: repetitions in every set after which weight grows. */ goal?: number | null; /** From before the paths; only the goal of MAX sets is still read from it. */ progression?: Progression | null }
 /** Numbers by the part from PARTS; `B` where there is only one. */
 export interface Measurement { date: string; v: Record<string, PerHand> }
 export interface Settings { id: 'main'; /** Missing: DEFAULT_PATHS. */ paths?: Path[]; locations: string[]; lastLocation: string; /** Body weight and girths, see body.ts. */ body?: Measurement[]; /** Wanted maxes as % of the max of `base`; without `pct` only watched. */ ratios?: { base: string; items: { id: string; pct: number | null }[] }; methods?: Method[]; progressions?: Preset[]; /** Ready progressions that were on offer when the list was saved; later ones are added to it. */ offered?: string[] }

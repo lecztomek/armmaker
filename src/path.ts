@@ -15,6 +15,9 @@ export const paths = (): Path[] => list;
 export const purposeOf = (i: PlanItem): PathFor => (i.protocol.type === 'iso' ? 'iso' : i.role === 'size' ? 'size' : 'strength');
 /** The path picked for the exercise, else the first one for this purpose. */
 export const pathOf = (i: PlanItem, picked?: Partial<Record<PathFor, string>>): Path | undefined => { const f = purposeOf(i), own = list.filter((p) => p.for === f); return own.find((p) => p.id === picked?.[f]) ?? own[0]; };
+export const toLimit = (p: Path) => p.limit ?? p.for === 'size';
+/** Repetitions to keep in reserve in every set. */
+export const reserveText = (limit: boolean) => (limit ? '0–1' : '1–2');
 export const stepNames = (p: Path): string[] => p.steps.flatMap((id) => presets().find((x) => x.id === id)?.name ?? []);
 /** Its steps that make sense for these sets. A range of repetitions has its climb built in; a big step of weight has to be earned first. */
 export function stepsOf(path: Path, i: PlanItem, kinds: string[], big: boolean): Preset[] {

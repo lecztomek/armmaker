@@ -47,7 +47,7 @@ test('words of a rule', () => {
 test('general rules from the settings reach every plan, but not exercises with a rule of their own', () => {
   try {
     setMethods(DEFAULT_METHODS.map((m) => (m.id === 'r5' ? { ...m, restSec: 240, pct: 85, progression: { ...g, step: 2 } } : m)));
-    assert.equal(progressionOf(item('a'), ex).step, 2);
+    assert.equal(progressionOf(item('a'), ex).path!.name, 'Siła', 'a rule kept there from before the paths is not used');
     assert.equal(progressionOf(item('a', 5, { progression: g }), ex).step, 1);
     assert.equal(progressionOf(item('a', 5, { role: 'rehab' }), ex).on, false);
     assert.equal(usualPct(item('a').protocol), 85);
@@ -92,8 +92,8 @@ test('sets far below the max have room to grow fast, sets at its limit do not', 
 });
 
 test('one rule written in two ways is one row', () => {
-  const p = (progression: Progression) => ({ ...block, days: [day('1', [item('a')]), day('2', [item('b', 5, { progression })])] });
-  const { preset: _, ...same } = progressionOf(item('a'), ex);
+  const p = (progression: Progression) => ({ ...block, days: [day('1', [pickPreset(item('a'), 'classic', ex)]), day('2', [item('b', 5, { progression })])] });
+  const { preset: _, ...same } = progressionOf(pickPreset(item('a'), 'classic', ex), ex);
   assert.equal(rules(p({ ...same, round: 0.5, spare: false }), [ex]).list.length, 1);
   assert.equal(rules(p({ ...same, sessions: 3 }), [ex]).list.length, 2);
 });

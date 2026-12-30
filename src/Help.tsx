@@ -36,6 +36,8 @@ export function Help() {
           <ul>
             <li>Ciężar i powtórzenia są już wpisane. Popraw tylko to, co wyszło inaczej, i odhacz serię. Wtedy rusza przerwa.</li>
             <li>Procent maksa liczy się z testu w tym miejscu. Gdy go nie ma, z innego miejsca albo z Twoich serii. Obok jest napisane skąd.</li>
+            <li>Pierwszy raz i nie znasz ciężaru? Wpisz lekki, zrób próbę i dotknij: Bardzo lekko, Lekko, W sam raz albo Za ciężko. Apka ustawia następny, aż znajdzie ciężar roboczy. Dopiero wtedy robisz serie z planu.</li>
+            <li>Ciężar policzony ze starego maksa albo z innego miejsca może nie pasować. Dlatego za pierwszym razem w danym miejscu i po 3 tygodniach przerwy pod ręką są przyciski „Za lekko” i „Za ciężko”: zmieniają ciężar kolejnych serii o ok. 10%. W innych treningach są pod „Więcej”.</li>
             <li>Na koniec ćwiczenia zaznacz, jak poszło: zapas 3+, zapas 1–2, ledwo albo ból. Każda ręka osobno.</li>
             <li>„+ Notatka” zapisuje uwagę. Następnym razem zobaczysz ją przy tym ćwiczeniu.</li>
             <li>Miejsce ma znaczenie, bo wyciągi się różnią. Każde ma osobną historię ciężarów.</li>
@@ -47,8 +49,9 @@ export function Help() {
             <li><b>Automatyczna</b> idzie po ścieżce i działa sama. Osobną mają siła, hipertrofia i iso.</li>
             <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia, a w iso sekundy.</li>
             <li>Gdy 2 treningi z rzędu nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z powtórzeń na dodatkową serię. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
+            <li>Apka sama ustala, ile zapasu zostawić: w sile i iso 1–2, w hipertrofii 0–1. „Ledwo” w sile znaczy: powtórz ten ciężar. „Zapas 3+” znaczy: za lekko, więc skok będzie większy.</li>
             <li>Nowy ciężar i powtórzenia są już wpisane w treningu. Dotknij „✓ przyjęte”, żeby wrócić do poprzednich.</li>
-            <li>Ścieżki zmienisz w <Go to="metody/progresje">Schematach progresji</Go>. Inną dla jednego ćwiczenia wybierzesz też w Bazie.</li>
+            <li>Ścieżki zmienisz w <Go to="metody/progresje">Metodach treningowych</Go>, w części Progresja. Inną dla jednego ćwiczenia wybierzesz też w Bazie.</li>
             <li>Po bólu ciężar nie rośnie.</li>
             <li>Stałą zasadę zamiast automatycznej ustawisz w planie, w części Progresja. Co będzie następnym razem, widać też w <Go to="historia">Historii</Go>.</li>
           </ul>

@@ -19,6 +19,8 @@ export const setMethods = (own?: Method[] | null) => { list = own?.length ? own 
 export const methods = (): Method[] => list;
 export const methodFor = (p: Omit<Protocol, 'sets'>): Method | undefined => list.find((m) => methodName(m) === methodName(p));
 
+/** Repetitions of MAX sets after which weight grows. */
+export const goalOf = (m?: Method): number => m?.goal || (m?.progression?.kind !== 'reps' && m?.progression?.goal) || 10;
 const rule = (r: Partial<Progression>): Progression => ({ on: true, kind: 'weight', step: 0.5, pct: 2.5, sessions: 1, goal: null, ...r });
 /** Ready progressions to pick from; the first one of a kind is the usual one for sets that grow this way. */
 export const DEFAULT_PRESETS: Preset[] = [

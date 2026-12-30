@@ -1,5 +1,5 @@
-import { current, methodFor, presets } from './methods.ts';
-import { pathOf, stepsOf, walk, type Mark, type Walk } from './path.ts';
+import { current, goalOf, methodFor, presets } from './methods.ts';
+import { pathOf, stepsOf, toLimit, walk, type Mark, type Walk } from './path.ts';
 import { supersetOf } from './superset.ts';
 import { allSeries } from './forecast.ts';
 import { estimateMax, lifts } from './insight.ts';
@@ -272,7 +272,7 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
 /** Warm-up as it was done, e.g. „15/21/25,5 kg”; older ones could differ between hands: „P 15/21 · L 14/19,5 kg”. */
 export function warmText(item: WorkoutItem): string {
   const list = [...(item.warm ?? [])].sort((a, b) => a.n - b.n);
-  const hands = handsOf(item.twoHanded).filter((h) => list.some((x) => x.w[h])), line = (h: Hand) => list.map((x) => fmt(x.w[h])).join('/'), one = hands.every((h) => line(h) === line(hands[0]));
+  const hands = handsOf(item.twoHanded).filter((h) => list.some((x) => x.w[h])), line = (h: Hand) => list.filter((x) => x.w[h]).map((x) => fmt(x.w[h])).join('/'), one = hands.every((h) => line(h) === line(hands[0]));
   return !hands.length ? '' : `${one ? line(hands[0]) : hands.map((h) => `${h} ${line(h)}`).join(' · ')} kg`;
 }
 /** What one hand did: „36 kg × 5/5/4”. Empty when nothing was done or there is nothing to tell about a hand. */
@@ -493,15 +493,14 @@ export function addKg(kg: number, g: Progression, ex?: Exercise): number {
   return g.pct ? Math.max(step, Math.round((kg * g.pct) / 100 / step) * step) : g.step;
 }
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
-/** The progression set in the plan. Without one: from the settings of this kind of sets, else the default kind, but nothing for exercises without weight. */
+/** The progression set in the plan. Without one the app leads it by a path; nothing for exercises without weight. */
 export function progressionOf(item: PlanItem, ex?: Exercise): Progression {
   const kinds = kindsOf(item, ex), can = kinds.length > 0 && item.role !== 'rehab';
   const full = (g: Progression) => { const c = current(g); return { ...c, kind: c.kind ?? (item.protocol.repsMax ? 'double' : 'weight') }; };
-  const set = item.progression?.auto ? undefined : item.progression, g = set && full(set), own = methodFor(item.protocol)?.progression, usual = own && full(own);
+  const set = item.progression?.auto ? undefined : item.progression, g = set && full(set);
   if (g && kinds.includes(g.kind)) return { ...g, on: g.on && can };
   const path = g ? null : onStep(item, ex, kinds);
-  if (path && (ex?.paths || !usual || !kinds.includes(usual.kind))) return { ...path, on: can };
-  if (!g && usual && kinds.includes(usual.kind)) return { ...usual, on: usual.on && can };
+  if (path) return { ...path, on: can };
   const on = can && (g?.on ?? hasWeight(item.protocol, ex)), first = presets().find((p) => p.rule.kind === kinds[0]);
   if (first) return { ...first.rule, on, preset: first.id };
   return { on, kind: kinds[0], step: firstStep(kinds[0], ex), pct: isKg(kinds[0]) ? DEFAULT_PCT : null, sessions: 1, goal: null };
@@ -514,10 +513,12 @@ function onStep(item: PlanItem, ex: Exercise | undefined, kinds: ProgressionKind
   if (!path) return null;
   const j = jumpOf(ex), steps = stepsOf(path, item, kinds, j > SMALL), at = Math.min(item.at ?? 0, steps.length - 1), now = steps[at];
   if (!now) return null;
-  const base = timed ? p.secs ?? 10 : p.type === 'max' ? 10 : p.reps ?? 5, need = j * ((timed ? 60 : 30) + base), more = timed ? Math.min(MOST * 2, Math.ceil(need / 2) * 2) : j > SMALL ? Math.min(MOST, Math.ceil(need)) : 0;
-  const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1) } };
+  const base = timed ? p.secs ?? 10 : p.type === 'max' ? goalOf(methodFor(p)) : p.reps ?? 5, need = j * ((timed ? 60 : 30) + base), more = timed ? Math.min(MOST * 2, Math.ceil(need / 2) * 2) : j > SMALL ? Math.min(MOST, Math.ceil(need)) : 0;
+  const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1), limit: toLimit(path) } };
+  // The path tells how much to keep in reserve, so it also tells what „only just” means.
+  if (g.kind !== 'feel') g.spare = !toLimit(path);
   if (g.kind === 'hold') g.goal = Math.max(topSecs(g, base), base + more);
-  if (p.type === 'max' && g.kind === 'weight') g.goal = (g.goal ?? base) + more;
+  if (p.type === 'max' && g.kind === 'weight') g.goal = base + more;
   if (g.kind === 'double') g.top = Math.max(p.repsMax ?? base + 3, base + more);
   return g;
 }
@@ -566,7 +567,7 @@ export const presetName = (g: Progression): string => presets().find((p) => p.id
 export const progressionName = (item: PlanItem, ex?: Exercise): string => { const g = progressionOf(item, ex); return !g.on ? 'Bez progresji' : g.path ? 'Automatyczna' : presetName(g); };
 /** Picks a ready progression, or none. The usual one is not written down, so it follows the settings. */
 export function pickPreset(item: PlanItem, id: string | null, ex?: Exercise): PlanItem {
-  const p = presets().find((x) => x.id === id), usual = usualRule(item, ex), { progression: _, ...rest } = item, { path, top: _top, ...plain } = usual;
+  const p = presets().find((x) => x.id === id), usual = usualRule(item, ex), { progression: _, ...rest } = item, { path, top: _top, spare: _spare, ...plain } = usual;
   if (!p) return usual.on ? { ...rest, progression: { ...plain, on: false } } : rest;
   if (usual.on && usual.preset === p.id && !path) return rest;
   const q = item.protocol, range = p.rule.kind === 'double' && q.type === 'reps' && !q.repsMax;
@@ -579,7 +580,7 @@ export const topSecs = (g: Progression, base: number) => (g.goal && g.goal > bas
 export const secsBy = (g: Progression) => Math.max(1, g.by ?? 2);
 /** Switches the kind of progression in the plan; null turns it off. */
 export function setKind(item: PlanItem, kind: ProgressionKind | null, ex?: Exercise): PlanItem {
-  const { preset: _, ...g } = progressionOf(item, ex);
+  const { preset: _, path, top: _top, ...own } = progressionOf(item, ex), g = path ? { ...own, spare: undefined } : own;
   if (!kind) return { ...item, progression: { ...g, on: false } };
   const p = item.protocol, goal = kind === 'sets' ? p.sets + 2 : kind === 'hold' ? (p.secs ?? 10) + 5 : null, by = kind === 'hold' ? 2 : undefined, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
   return {
@@ -617,6 +618,34 @@ export function effortText(i: WorkoutItem): string {
 }
 /** `total`: all repetitions of the session together, for MAX sets. */
 export interface Suggestion { hand: Hand; unit: 'kg' | 'powt.' | 's'; total?: boolean; /** How many sets to do, when their number grows. */ sets?: number; /** Seconds of each hold with the old and the new weight. */ secs?: { from: number; to: number }; /** Why, in words. */ why?: string; from: number; to: number; ok: number; need: number }
+/** Weight changed at once by a share of itself, about a tenth, when a set turns out too light or too heavy; at least one step. */
+export const shifted = (kg: number, dir: 1 | -1, ex?: Exercise, pct = 10): number => Math.max(0, Math.round((kg + dir * addKg(kg, { on: true, step: ex?.step || 0.5, pct, sessions: 1 }, ex)) * 1000) / 1000);
+/** Looking for the working weight the first time: what a try felt like, and by how much the next one changes. */
+export const TRIES = [['Bardzo lekko', 25], ['Lekko', 10], ['W sam raz', 0], ['Za ciężko', -10]] as const;
+/** Tries stand among the warm-up sets, after the planned ones, so they do not count as work. */
+const TRY = 100;
+/** Writes a try down and sets the next weight; a weight that fits, or the one under a too heavy one, is the working weight. */
+export function tried(i: WorkoutItem, h: Hand, pct: number, reps: number, ex?: Exercise): WorkoutItem {
+  const kg = i.w[h];
+  if (!kg) return i;
+  const n = Math.max(TRY - 1, ...(i.warm ?? []).filter((x) => x.w[h]).map((x) => x.n)) + 1, warm = i.warm ?? [], at = warm.find((x) => x.n === n), next = pct ? shifted(kg, pct > 0 ? 1 : -1, ex, Math.abs(pct)) : kg;
+  return { ...i, w: { ...i.w, [h]: next }, warm: at ? warm.map((x) => (x === at ? { ...x, w: { ...x.w, [h]: kg } } : x)) : [...warm, { n, reps, w: { [h]: kg } }], ...(pct > 0 ? {} : { found: { ...i.found, [h]: true } }) };
+}
+/**
+ * Hands for which the last session was too light: rated so, or done with clearly more repetitions than planned. The reserve tells how
+ * much weight fits the plain sets, counted as everywhere: 1 + reps / 30, or seconds / 60. Nothing when one step is more than that.
+ */
+function tooLight(i: WorkoutItem, item: PlanItem, g: Progression, ex?: Exercise): Omit<Suggestion, 'ok' | 'need'>[] {
+  const p = item.protocol, timed = p.type === 'iso', max = p.type === 'max', unit = timed ? 2 : 1, div = 30 * unit;
+  const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, base) : g.top ?? (max ? base : p.repsMax ?? base);
+  return handsOf(i.twoHanded).flatMap((hand) => {
+    const kg = lastWeights(i)[hand], done = i.sets.filter((s) => s.done), r = Math.min(...done.map((s) => s.r[hand] ?? 0)), easy = effortOf(i, hand) === 'easy' && !max;
+    if (!kg || done.length < i.protocol.sets || r < base || done.some((s) => s.w[hand] !== kg) || (!easy && r < target + 3 * unit)) return [];
+    // A reserve of „3 or more” is taken as 4, and one or two of them stay.
+    const share = Math.min(1.15, (div + r + (easy ? 4 * unit : 0)) / (div + base + (max ? 0 : 1.5 * unit))), step = stepOf(g, ex), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step;
+    return add <= 0 ? [] : [{ hand, unit: 'kg' as const, from: kg, to: Math.round((kg + Math.max(add, addKg(kg, g, ex))) * 1000) / 1000, why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) }];
+  });
+}
 /**
  * What to do next per hand, by the progression set in the plan. A session succeeds when every planned
  * set was done with the same weight and reached the target: the top of a rep range, the MAX goal or,
@@ -645,7 +674,8 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
     const list = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg ? [{ hand, kg, low: Math.min(...past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0)) }] : []; });
     if (list.some((x) => x.low < least)) return list.map(({ hand, kg, low }) => ({ hand, unit: 'kg', from: kg, to: low < least ? Math.max(0, round(kg - addKg(kg, { ...g, pct: 5 }, ex))) : kg, ok: 0, need, why }));
   }
-  if (g.kind === 'sets' && !pain) {
+  const light = g.path && !pain ? tooLight(past[0], on.item, g, ex) : [];
+  if (g.kind === 'sets' && !pain && (!light.length || light.length < handsOf(item.twoHanded).length)) {
     // Both hands move together, because they share the number of sets.
     const base = item.baseSets ?? p.sets, most = topSets(g, base), was = Math.max(base, past[0].protocol.sets), target = p.type === 'iso' ? p.secs ?? 0 : p.repsMax ?? p.reps ?? 0;
     const kgs = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg == null ? [] : [{ hand, kg }]; });
@@ -670,6 +700,8 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
       return [{ hand, unit, ...(total ? { total } : {}), from, to, ok, need }];
     }
     if (kg == null) return [];
+    const more = light.find((x) => x.hand === hand);
+    if (more) return [{ ...more, ok: need, need }];
     if (g.kind === 'hold') {
       // Seconds climb by equal steps; one short set means the same step again.
       const base = p.secs ?? 10, top = topSecs(g, base), by = secsBy(g), sets = past[0].sets.filter((s) => s.done && (s.w[hand] ?? null) === kg);
