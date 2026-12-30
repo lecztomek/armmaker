@@ -61,7 +61,10 @@ test('other sets start lighter and change in every session', () => {
   assert.deepEqual([swapped.id, swapped.exerciseId, swapped.start, swapped.note], ['i', 'belt', null, ''], 'nothing carries over to another exercise');
 });
 test('most of them at once', () => {
-  const p = (state: 'stuck' | 'up' | 'few') => ({ state }) as never;
+  let n = 0;
+  const p = (state: 'stuck' | 'up' | 'few', exerciseId = `e${n++}`) => ({ state, exerciseId }) as never;
   assert.equal(mostStuck([p('stuck'), p('stuck'), p('stuck'), p('up'), p('few')]), true);
   assert.equal(mostStuck([p('stuck'), p('stuck'), p('up')]), false);
+  assert.equal(mostStuck([p('stuck', 'a'), p('stuck', 'a'), p('stuck', 'b')]), false, 'two kinds of sets are one exercise');
+  assert.equal(mostStuck([p('stuck', 'a'), p('up', 'a'), p('stuck', 'b'), p('stuck', 'c')]), false, 'one of its kinds moves');
 });

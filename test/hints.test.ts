@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, pastHints, stuckHint } from '../src/hints.ts';
+import { answered, NOT_TIRED, pastHints, restAnswer, stuckHint, tiredHint } from '../src/hints.ts';
 import { addDays, makeItem } from '../src/logic.ts';
 import { hold, plateaus, stuckOnes } from '../src/plateau.ts';
 import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
@@ -27,4 +27,13 @@ test('a choice is kept once, with its reasons, also after the plan', () => {
 test('length: only what was advised, not changes made by hand', () => {
   const lengths = [{ date: '2026-02-01', from: 8, to: 10, why: 'Rośnie' }, { date: '2026-02-02', from: 10, to: 10, why: 'Rośnie' }, { date: '2026-02-03', from: 10, to: 6, why: '' }];
   assert.deepEqual(pastHints([], [{ ...b, lengths }], [ex]).map((h) => h.answer), ['Zostaje 10 tygodni', 'Wydłużony z 8 do 10 tygodni']);
+});
+test('most standing at once points at tiredness, and the answer holds two weeks', () => {
+  const one = plateaus(run(30, 31, 31, 31, 31), b, [ex])[0], up = { ...one, exerciseId: 'up', state: 'up' as const }, belt = { ...one, exerciseId: 'belt', name: 'Belt', falling: true }, curl = { ...one, exerciseId: 'curl', name: 'Curl' };
+  assert.equal(tiredHint([one, belt, up]), null);
+  assert.equal(tiredHint([one, belt, curl, up, { ...up, exerciseId: 'v' }, { ...up, exerciseId: 'w' }]), null);
+  const h = tiredHint([one, belt, curl, up])!;
+  assert.deepEqual([h.why[0], h.why[1], h.why[2]], ['Stoi naraz 3 z 4 ćwiczeń, które plan rozwija', 'Press, Belt, Curl', 'W tym słabnie 2 treningi z rzędu: 1']);
+  const next = answered(b, h, NOT_TIRED, '2026-02-01');
+  assert.deepEqual([restAnswer(next, '2026-02-14'), restAnswer(next, '2026-02-15')], [NOT_TIRED, undefined]);
 });

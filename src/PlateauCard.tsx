@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Exercise, Hand, PerHand, PlanItem } from './types.ts';
 import { methodOf, methodsOf, switchMethod } from './analysis.ts';
-import { answered, repsText, shiftHint, stuckHint } from './hints.ts';
+import { answered, NOT_TIRED, repsText, REST, restAnswer, shiftHint, stuckHint, tiredHint } from './hints.ts';
 import { fmt, hasWeight, isTimed, plural, protocolLabel, stepOf, today, typesOf, variantKey } from './logic.ts';
 import { useInsight } from './Insight.tsx';
 import { planSpan, proposal } from './length.ts';
-import { hold, mostStuck, newStart, plateaus, replaceIn, STATE, stuckOnes, type Plateau, type Session } from './plateau.ts';
+import { hold, newStart, plateaus, replaceIn, STATE, stuckOnes, type Plateau, type Session } from './plateau.ts';
 import { useRatios } from './Ratios.tsx';
 import { focusShift } from './shift.ts';
 import { status } from './status.ts';
@@ -25,12 +25,12 @@ const kinds = (i: PlanItem, ex: Exercise) => methodsOf(ex, i.protocol).filter((m
 const kgText = (kg: PerHand, hands: Hand[]) => hands.filter((h) => kg[h]).map((h) => fmt(kg[h])).join('\u00a0/\u00a0');
 /** On the first screen, only when there is something to decide. */
 export function StuckCard() {
-  const list = usePlateaus(), stuck = stuckOnes(list);
+  const { stuck: list, tired } = useHints(), stuck = list.map((x) => x.p);
+  if (tired) return <TiredCard />;
   if (!stuck.length) return null;
   return (
     <section className="card standing">
       <h2>{stuck.length === 1 ? `Stoi: ${stuck[0].name}` : `${plural(stuck.length, 'ćwiczenie stoi', 'ćwiczenia stoją', 'ćwiczeń stoi')}`}</h2>
-      {mostStuck(list) && <p>Stoi większość naraz. To częściej zmęczenie niż złe ćwiczenia, więc najpierw odpocznij.</p>}
       {stuck.length === 1 ? <><p>{[why(stuck[0]), kgText(stuck[0].sessions[stuck[0].best].kg, stuck[0].hands) && `najlepiej ${kgText(stuck[0].sessions[stuck[0].best].kg, stuck[0].hands)}\u00a0kg`].filter(Boolean).join(', ')}.</p><button type="button" className="primary wide" onClick={() => go(`postep/wyniki/${stuck[0].exerciseId}`)}>Wybierz, co dalej</button></>
         : <div className="standlist">{stuck.map((p) => <button type="button" key={p.key} onClick={() => go(`postep/wyniki/${p.exerciseId}`)}><span><b>{p.name}</b><small>{why(p)}</small></span><b>Wybierz ›</b></button>)}</div>}
     </section>
@@ -43,7 +43,24 @@ export function useHints() {
   const length = block && span ? proposal(block, span, results.find((r) => r.block.id === block.id), now) : null;
   // A plan worth prolonging is not one to leave.
   const x = block && length?.kind !== 'longer' ? focusShift(block, s.exercises, ratios, span, status(s.workouts, block, s.exercises, now).verdict, now) : null;
-  return { block, now, states, stuck: stuckOnes(states).map((p) => ({ p, hint: stuckHint(p) })), length, shift: block && x ? shiftHint(x, ratios!.list, block) : null };
+  // One question at a time: single exercises wait until tiredness is ruled out.
+  const said = block && restAnswer(block, now), tired = said ? null : tiredHint(states);
+  return { block, now, states, tired, resting: said === REST, stuck: (tired || said === REST ? [] : stuckOnes(states)).map((p) => ({ p, hint: stuckHint(p) })), length, // Results that stopped may only mean tiredness; the end of the plan does not.
+    shift: block && x && !tired && !(said === REST && x.why === 'stopped') ? shiftHint(x, ratios!.list, block) : null };
+}
+/** Most lifts stand at once. */
+export function TiredCard({ full }: { /** With all the reasons. */ full?: boolean }) {
+  const { block, tired, now } = useHints();
+  if (!block || !tired) return null;
+  const say = (answer: string) => save('blocks', answered(block, tired, answer, now));
+  return (
+    <section className="card standing">
+      <h2>{tired.title}</h2>
+      {full ? <ul className="reasons">{tired.why.map((x) => <li key={x}>{x}</li>)}</ul> : <p>{tired.why[0]}.</p>}
+      <p>Zrób lżejszy tydzień: te same ciężary, o połowę mniej serii. Potem zobaczysz, co ruszyło.</p>
+      <div className="actions"><button type="button" className="primary" onClick={() => say(REST)}>{REST}</button><button type="button" className="ghost" onClick={() => say(NOT_TIRED)}>{NOT_TIRED}</button>{!full && <button type="button" className="ghost" onClick={() => go('postep/podpowiedzi')}>Dlaczego?</button>}</div>
+    </section>
+  );
 }
 /** Something else is the weak link now. Says so and leaves the rest to the user. */
 export function ShiftCard() {

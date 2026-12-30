@@ -1,6 +1,6 @@
 import type { Block, Exercise, Workout } from './types.ts';
-import { blockWorkouts, fmt, fmtDate, isTimed, plural, protocolLabel, variantKey } from './logic.ts';
-import { plateaus, stuckOnes, type Plateau, type Session } from './plateau.ts';
+import { blockWorkouts, daysBetween, fmt, fmtDate, isTimed, plural, protocolLabel, variantKey } from './logic.ts';
+import { mostStuck, plateaus, standing, stuckOnes, type Plateau, type Session } from './plateau.ts';
 import type { Shift } from './shift.ts';
 import type { RatioView } from './ratios.ts';
 
@@ -19,6 +19,19 @@ export const stuckHint = (p: Plateau): Hint => ({
   why: [`Najlepiej ${said(p.sessions[p.best], p)}`, ...p.sessions.slice(p.best + 1).slice(-3).map((s) => `Potem ${said(s, p)}`),
     p.falling ? 'Dwa treningi z rzędu słabsze od poprzedniego' : `${plural(p.after, 'trening', 'treningi', 'treningów')} bez więcej kg i bez więcej powtórzeń`],
 });
+/** Most lifts standing together: rest comes before changing exercises. */
+export const tiredHint = (list: Plateau[]): Hint | null => {
+  if (!mostStuck(list)) return null;
+  const { stuck, judged } = standing(list), falling = stuck.filter((p) => p.falling).length;
+  return { key: 'tired', title: 'Możliwe za duże zmęczenie', why: [
+    `Stoi naraz ${stuck.length} z ${judged} ćwiczeń, które plan rozwija`, stuck.map((p) => p.name).join(', '),
+    ...(falling ? [`W tym słabnie 2 treningi z rzędu: ${falling}`] : []), 'Gdy stoi jedno, winne bywa ćwiczenie. Gdy stoi większość, częściej brakuje odpoczynku'] };
+};
+export const REST = 'Lżejszy tydzień', NOT_TIRED = 'To nie zmęczenie';
+/** Time to rest and see what it gave before the question comes back. */
+const RESTING = 14;
+/** What was said about tiredness lately, if anything. */
+export const restAnswer = (b: Block, now: string) => b.answers?.findLast((a) => a.key === 'tired' && daysBetween(a.date, now) < RESTING)?.answer;
 export const shiftHint = (x: Shift, list: RatioView[], b: Block): Hint => {
   const v = list.find((r) => r.exercise.id === x.weak.exercise.id);
   return { key: 'shift', title: `Pora zmienić plan: ${x.weak.exercise.name}`, why: [

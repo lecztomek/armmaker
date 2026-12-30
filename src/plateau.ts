@@ -68,7 +68,12 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
 }
 export const stuckOnes = (list: Plateau[]) => list.filter((p) => p.state === 'stuck');
 /** Most of the plan standing at once points at tiredness more than at the exercises. */
-export const mostStuck = (list: Plateau[]) => { const n = stuckOnes(list).length, judged = list.filter((p) => p.state !== 'few').length; return n >= 3 && n * 2 > judged; };
+export const mostStuck = (list: Plateau[]) => { const { stuck, judged } = standing(list); return stuck.length >= 3 && stuck.length * 2 > judged; };
+/** By exercise, not by its kinds of sets: it stands only when none of them moves. */
+export const standing = (list: Plateau[]) => {
+  const known = list.filter((p) => p.state !== 'few'), ids = [...new Set(known.map((p) => p.exerciseId))];
+  return { judged: ids.length, stuck: ids.flatMap((id) => { const own = known.filter((p) => p.exerciseId === id); return own.every((p) => p.state === 'stuck') ? [own.find((p) => p.falling) ?? own[0]] : []; }) };
+};
 
 /** „Two more trainings”: nothing changes and the question comes back only after them. */
 export const hold = (b: Block, p: Plateau, now: string): Block => ({ ...b, holds: [...(b.holds ?? []), { key: variantKey(p.item), date: now }] });
