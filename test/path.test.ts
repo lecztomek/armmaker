@@ -37,14 +37,14 @@ test('without a typed weight the first trainings tell how big the step is', () =
   assert.equal(next([[16, five]], I(), E(1)).tip.to, 6);
 });
 test('goes on by itself: a little lighter and the next progression, already taken in the training', () => {
-  const a = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [32, bad]]);
+  const a = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad]]);
   assert.equal(a.on.item.at, 1);
   assert.deepEqual([a.tip.from, a.tip.to], [32, 30.5]);
-  assert.match(a.tip.why!, /^3 treningi bez poprawy, teraz: do 8 powt\., potem/);
+  assert.match(a.tip.why!, /^2 treningi bez poprawy, teraz: do 8 powt\., potem/);
   assert.deepEqual([a.set.w.B, a.set.sets[0].r.B], [30.5, 5]);
-  const b = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [32, bad], [30.5, five]]);
+  const b = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [30.5, five]]);
   assert.deepEqual([b.on.item.at, b.tip.unit, b.tip.to, b.set.sets[0].r.B, b.set.w.B], [1, 'powt.', 6, 6, 30.5]);
-  const c = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [32, bad], [30.5, five], [30.5, [8, 8, 8]]]);
+  const c = next([[30, five], [31, five], [32, bad], [32, bad], [32, bad], [30.5, five], [30.5, [8, 8, 8]]]);
   assert.deepEqual([c.tip.unit, c.tip.to, c.set.sets[0].r.B], ['kg', 31.5, 5]);
 });
 test('a step that works stays, a break and another plan start again', () => {

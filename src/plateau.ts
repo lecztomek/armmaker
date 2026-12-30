@@ -10,7 +10,7 @@ export type Session = Mark;
 export interface Plateau {
   /** The same key as in `allSeries`. */ key: string; exerciseId: string; name: string; item: PlanItem; place: string; hands: Hand[]; state: State;
   sessions: Session[]; /** Index of the best session. */ best: number; /** Trainings since then. */ since: number; /** This many decide. */ after: number; /** The last two were each weaker than the one before. */ falling: boolean;
-  /** Nothing grows, whether or not the app still has another progression to try. */ stands: boolean; /** Where it is on its path of progressions. */ path?: { name: string; at: number; of: number }; /** Each change the app made on the path. */ moves: { date: string; name: string }[];
+  /** Nothing grows, whether or not the app still has another progression to try. */ stands: boolean; /** Where it is on its path of progressions. */ path?: { name: string; at: number; of: number; after: number }; /** Each change the app made on the path. */ moves: { date: string; name: string }[];
 }
 
 /** Trainings that decide; the best one also has to have something after it. */
@@ -36,11 +36,11 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     const level = (s: Session) => mean(hands.flatMap((h) => (s.kg[h] == null ? [] : [((s.kg[h] || 1) * worth(mean(s.reps[h]!), timed)) / ((sessions[0].kg[h] || 1) * worth(mean(sessions[0].reps[h] ?? [0]), timed))])));
     const since = Math.max(0, sessions.length - 1 - best), [x, y, z] = sessions.slice(-3).map(level), falling = since >= 2 && y < x * (1 - GAIN) && z < y * (1 - GAIN);
     // Weight that is meant to grow only after a few trainings has the right to stand that long.
-    const own = { ...item, role: roleOf(item, ex, b) }, on = placed(here, own, ex), rule = progressionOf(on.item, on.ex), after = Math.max(STUCK, rule.path?.after ?? rule.sessions + 1), asked = b.holds?.findLast((h) => h.key === key), waiting = asked && sessions.filter((s) => s.date > asked.date).length < 2;
+    const own = { ...item, role: roleOf(item, ex, b) }, on = placed(here, own, ex), rule = progressionOf(on.item, on.ex), after = Math.max(STUCK, rule.sessions + 1), asked = b.holds?.findLast((h) => h.key === key), waiting = asked && sessions.filter((s) => s.date > asked.date).length < 2;
     // With another progression still to try there is nothing to decide yet.
-    const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.walk || (on.walk.at === rule.path!.of - 1 && (on.walk.since >= after || (falling && on.walk.since >= 2)));
+    const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.walk || (on.walk.at === rule.path!.of - 1 && (on.walk.since >= rule.path!.after || (falling && on.walk.since >= 2)));
     const state: State = sessions.length < LEAST ? 'few' : since < 2 ? 'up' : stands && tried && !waiting ? 'stuck' : 'check';
-    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, name: presetName(progressionOf({ ...own, at: m.at }, on.ex)) })) });
+    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, name: presetName(progressionOf({ ...own, at: m.at }, on.ex)) })) });
   }
   return out;
 }

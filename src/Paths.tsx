@@ -28,7 +28,7 @@ export function PathsMenu() {
           <ol>{stepNames(p).map((n) => <li key={n}>{n}</li>)}</ol>
         </button>
       ))}</div>
-      <div className="actions"><button type="button" className={wide ? 'primary' : 'ghost'} onClick={() => setEdit({ id: uid(), name: '', for: 'strength', steps: ['classic'], after: 3 })}>+ Nowa ścieżka</button>
+      <div className="actions"><button type="button" className={wide ? 'primary' : 'ghost'} onClick={() => setEdit({ id: uid(), name: '', for: 'strength', steps: ['classic'], after: 2 })}>+ Nowa ścieżka</button>
         {s.settings.paths && <button type="button" className="ghost" onClick={() => { if (confirm('Przywrócić początkowe ścieżki? Twoje zmiany znikną.')) put(DEFAULT_PATHS); }}>Przywróć początkowe</button>}</div>
       {edit && <PathSheet p={edit} onClose={() => setEdit(null)}
         onSave={(p) => { put(list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]); setEdit(null); }}

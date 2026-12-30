@@ -46,7 +46,7 @@ export function Help() {
             <li>Gdy zrobisz wszystkie serie tak, jak w planie, następnym razem jest trudniej. Gdy czegoś zabraknie, ciężar zostaje.</li>
             <li><b>Automatyczna</b> idzie po ścieżce i działa sama. Osobną mają siła, hipertrofia i iso.</li>
             <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia, a w iso sekundy.</li>
-            <li>Gdy 3 treningi nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z powtórzeń na dodatkową serię. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
+            <li>Gdy 2 treningi z rzędu nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z powtórzeń na dodatkową serię. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
             <li>Nowy ciężar i powtórzenia są już wpisane w treningu. Dotknij „✓ przyjęte”, żeby wrócić do poprzednich.</li>
             <li>Ścieżki zmienisz w <Go to="metody/progresje">Schematach progresji</Go>. Inną dla jednego ćwiczenia wybierzesz też w Bazie.</li>
             <li>Po bólu ciężar nie rośnie.</li>

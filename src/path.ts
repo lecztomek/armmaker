@@ -4,9 +4,9 @@ import type { Hand, Path, PathFor, PerHand, PlanItem, Preset } from './types.ts'
 /** What a path is for; every lift takes the one for its own purpose. */
 export const PATH_FOR: [PathFor, string][] = [['strength', 'Siła'], ['size', 'Hipertrofia'], ['iso', 'Iso']];
 export const DEFAULT_PATHS: Path[] = [
-  { id: 'strength', name: 'Siła', for: 'strength', steps: ['classic', 'double', 'sets'], after: 3 },
-  { id: 'size', name: 'Hipertrofia', for: 'size', steps: ['double', 'sets'], after: 3 },
-  { id: 'iso', name: 'Iso', for: 'iso', steps: ['hold', 'sets'], after: 3 },
+  { id: 'strength', name: 'Siła', for: 'strength', steps: ['classic', 'double', 'sets'], after: 2 },
+  { id: 'size', name: 'Hipertrofia', for: 'size', steps: ['double', 'sets'], after: 2 },
+  { id: 'iso', name: 'Iso', for: 'iso', steps: ['hold', 'sets'], after: 2 },
 ];
 let list = DEFAULT_PATHS;
 /** The store puts the user's own list here. */
