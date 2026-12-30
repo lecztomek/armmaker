@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Exercise } from './types.ts';
 import { dirClass, DirIcon, Photo } from './Dir.tsx';
-import { fmt, isTestable, isWeighted, typesOf, uid } from './logic.ts';
+import { fmt, handsOf, isTestable, isWeighted, typesOf, uid } from './logic.ts';
 import { MUSCLES, musclesOf, withDirection, type Muscle } from './analysis.ts';
 import type { Series } from './forecast.ts';
 import { lastOf } from './goals.ts';
@@ -10,8 +10,24 @@ import { BACK, DIRECTIONS } from './seed.ts';
 import { remove, save, useStore } from './store.ts';
 import { shrink } from './photos.tsx';
 import { TYPES } from './PlanItemEditor.tsx';
-import { Check, Chips, Field, Header, Sheet, Sub, useWide } from './ui.tsx';
+import { autoFit } from './auto.ts';
+import { Check, Chips, Field, Header, NumInput, Sheet, Sub, useWide } from './ui.tsx';
 
+/** A rough weight and the least step: enough to tell how to add weight here. */
+function FitFields({ e, set }: { e: Exercise; set: (e: Exercise) => void }) {
+  const types = typesOf(e), sets = ([['reps', { reps: 5, secs: null }], ['iso', { reps: null, secs: 10 }], ['max', { reps: null, secs: null }]] as const).filter(([t]) => types.includes(t));
+  const fits = sets.flatMap(([type, p]) => { const f = autoFit({ id: '', exerciseId: e.id, protocol: { type, sets: 3, repsMax: null, ...p }, restSec: 0, optional: false, note: '', role: 'progress' }, e); return f ? [{ type, f }] : []; });
+  return (
+    <div className="field"><span>Jak zwiększać ciężar</span>
+      <div className="fitgrid">
+        {handsOf(e.twoHanded).map((h) => <Field key={h} label={`${h === 'P' ? 'Prawa' : h === 'L' ? 'Lewa' : 'Robocze'} (kg)`}><NumInput label={`Ciężar roboczy ${h}`} value={e.work?.[h]} placeholder="–" onChange={(n) => set({ ...e, work: { ...e.work, [h]: n } })} /></Field>)}
+        <Field label="Skok (kg)"><NumInput label="Najmniejszy skok" value={e.step} onChange={(n) => set({ ...e, step: n || 0.5 })} /></Field>
+      </div>
+      <small>Mniej więcej, ile robisz w seriach, i ile najmniej da się dołożyć. Tylko do doboru progresji.</small>
+      {fits.length > 0 && <div className="fits">{fits.map(({ type, f }) => <p key={type}><b>{{ reps: 'Powtórzenia', iso: 'Iso', max: 'Do upadku' }[type]}:</b> {f.how}.</p>)}<small>{fits[0].f.why}</small></div>}
+    </div>
+  );
+}
 export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial<Exercise>; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [e, set] = useState<Exercise>({
     id: uid(), name: '', direction: DIRECTIONS[0], description: '', perLocation: true, twoHanded: false, step: 0.5, ...initial,
@@ -42,6 +58,7 @@ export function ExerciseEditor({ initial, onClose, onSaved }: { initial: Partial
     <Sheet title={initial.id ? 'Ćwiczenie' : 'Nowe ćwiczenie'} onClose={onClose}>
       <Field label="Nazwa"><input value={e.name} onChange={(v) => set({ ...e, name: v.target.value })} /></Field>
       <Field label="Kierunek siły"><select value={e.direction} onChange={(v) => set(withDirection(e, v.target.value))}>{DIRECTIONS.map((d) => <option key={d}>{d}</option>)}</select></Field>
+      {weighted && <FitFields e={e} set={set} />}
       <div className="field"><span>Mięśnie: 1. dotknięcie = główny, 2. = poboczny, 3. = brak</span>
         <div className="chips muscles">
           {MUSCLES.map((k) => {

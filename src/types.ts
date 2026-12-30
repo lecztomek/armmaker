@@ -8,8 +8,8 @@ export interface Exercise {
   /** Weight is only comparable within one location (different pulley). */
   perLocation: boolean;
   twoHanded: boolean;
-  /** Only a fallback from before rounding moved to the plan's progression. */
-  step: number; archived?: boolean;
+  /** The least weight that can be added on the equipment. */
+  step: number; /** Roughly what is lifted in working sets. Only for picking a progression, see auto.ts; trainings never use it. */ work?: PerHand; archived?: boolean;
   /** Was „Backpressure” before it was divided; the user has not said yet which half it trains. */
   split?: boolean;
   /** Muscles from MUSCLES; both missing: defaults by direction. */
@@ -34,7 +34,7 @@ export type Effort = 'easy' | 'ok' | 'hard' | 'pain';
  * Add `step` (kg, reps or seconds) after `sessions` successful sessions in a row. `goal`: the reps
  * needed in every MAX set when adding weight, otherwise the ceiling for reps or seconds.
  */
-export interface Progression { on: boolean; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
+export interface Progression { on: boolean; /** Picked by the step and weight of the exercise, see auto.ts; keeps the range the sets had before. */ auto?: { repsMax: number | null }; kind?: ProgressionKind; step: number; /** Weight added in % of the current one, rounded to the exercise's step; replaces `step`. */ pct?: number | null; /** kg the equipment allows to add, e.g. a stack every 5 kg; missing: 0.5. */ round?: number | null; sessions: number; goal?: number | null; /** Seconds added before the weight grows. */ by?: number | null; /** Nothing is added after a session that went through only just. */ spare?: boolean; /** Picked from the list in the settings; its current version counts, the rest is a copy for plans sent to others. */ preset?: string }
 /** A named rule on the list to pick from. */
 export interface Preset { id: string; name: string; rule: Progression }
 

@@ -507,7 +507,7 @@ export const usualRule = (item: PlanItem, ex?: Exercise): Progression => { const
 /** Ready progressions that make sense for these sets. */
 export const presetsFor = (item: PlanItem, ex?: Exercise): Preset[] => presets().filter((p) => kindsOf(item, ex).includes(p.rule.kind!));
 /** Its name on the list. */
-export const progressionName = (item: PlanItem, ex?: Exercise): string => { const g = progressionOf(item, ex); return !g.on ? 'Bez progresji' : presets().find((p) => p.id === g.preset)?.name ?? 'Ustawiona ręcznie'; };
+export const progressionName = (item: PlanItem, ex?: Exercise): string => { const g = progressionOf(item, ex); return !g.on ? 'Bez progresji' : item.progression?.auto ? 'Dobrana do ćwiczenia' : presets().find((p) => p.id === g.preset)?.name ?? 'Ustawiona ręcznie'; };
 /** Picks a ready progression, or none. The usual one is not written down, so it follows the settings. */
 export function pickPreset(item: PlanItem, id: string | null, ex?: Exercise): PlanItem {
   const p = presets().find((x) => x.id === id), usual = usualRule(item, ex), { progression: _, ...rest } = item;

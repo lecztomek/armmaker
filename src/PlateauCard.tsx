@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Exercise, Hand, PerHand, PlanItem } from './types.ts';
 import { methodOf, methodsOf, switchMethod } from './analysis.ts';
+import { refit } from './auto.ts';
 import { answered, NOT_TIRED, repsText, REST, restAnswer, shiftHint, stuckHint, tiredHint } from './hints.ts';
 import { fmt, hasWeight, isTimed, plural, protocolLabel, stepOf, today, typesOf, variantKey } from './logic.ts';
 import { useInsight } from './Insight.tsx';
@@ -110,9 +111,9 @@ export function PlateauPanel({ p }: { p: Plateau }) {
 
 function ChangeSheet({ p, start, onClose }: { p: Plateau; start: PlanItem; onClose: () => void }) {
   const s = useStore(), b = active(s)!, ex = s.exercises.find((e) => e.id === start.exerciseId)!, swap = ex.id !== p.exerciseId;
-  const [next, setNext] = useState(start), [kg, setKg] = useState(() => newStart(p, start, ex));
+  const [next, setNext] = useState(() => refit(p.item, start, ex)), [kg, setKg] = useState(() => newStart(p, start, ex));
   const same = variantKey(next) === variantKey(p.item), all = kinds(p.item, ex).filter((m) => swap || m !== methodOf(p.item.protocol));
-  const pick = (m: string) => { const i = switchMethod(start, m); setNext(i); setKg(newStart(p, i, ex)); };
+  const pick = (m: string) => { const i = refit(p.item, switchMethod(start, m), ex); setNext(i); setKg(newStart(p, i, ex)); };
   return (
     <Sheet title={swap ? 'Zamień ćwiczenie' : 'Zmień serie'} onClose={onClose}>
       <div className="standswap">

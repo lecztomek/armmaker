@@ -14,6 +14,7 @@ import { Analysis, PlanTable, SessionSummary, type TableActions } from './PlanTa
 import { encodePlan } from './share.ts';
 import { ProgressCard, ProgressSheet, StartSheet } from './ProgressCard.tsx';
 import { methodFor } from './methods.ts';
+import { autoFit, refit } from './auto.ts';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 import { MuscleMap } from './MuscleMap.tsx';
 import { PlanBrief, PlanFacts } from './PlanBrief.tsx';
@@ -111,7 +112,10 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
   const [editing, setEditing] = useState<{ day: string; item: string } | null>(null);
   const b = s.blocks.find((x) => x.id === id);
   if (!b) return <main><Header title="Plan" back="plan" /><p className="empty">Nie ma takiego planu.</p></main>;
-  const put = (patch: Partial<Block>) => save('blocks', { ...b, ...patch });
+  const put = (patch: Partial<Block>) => {
+    const was = new Map(b.days.flatMap((d) => d.items).map((i) => [i.id, i]));
+    save('blocks', { ...b, ...patch, ...(patch.days && { days: patch.days.map((d) => ({ ...d, items: d.items.map((i) => { const w = was.get(i.id); return w && w !== i ? refit(w, i, s.exercises.find((e) => e.id === i.exerciseId)) : i; }) })) }) });
+  };
   const setDay = (did: string, fn: (d: Day) => Day) => put({ days: b.days.map((d) => (d.id === did ? fn(d) : d)) });
   const setDays = (days: Day[]) => {
     // Keep pointing at the same next day when days are moved or removed.
@@ -224,7 +228,7 @@ export function BlockEditor({ id, at }: { id: string; /** The part to open. */ a
         <ExercisePicker near={(ex) => around(b, adding, musclesOf(ex).main, s.exercises)} onClose={() => setAdding(null)} onPick={(ex) => {
           const usual = usualPlan(s.workouts, b, ex.id);
           const protocol = firstProtocol(ex), item: PlanItem = { protocol, restSec: methodFor(protocol)?.restSec ?? (isWeighted(ex) ? 180 : 90), optional: false, note: '', ...usual, id: uid(), exerciseId: ex.id };
-          setDay(adding, (d) => ({ ...d, items: [...d.items, item] }));
+          setDay(adding, (d) => ({ ...d, items: [...d.items, usual?.progression ? item : autoFit(item, ex)?.item ?? item] }));
           if (!wide) setEditing({ day: adding, item: item.id });
           setAdding(null);
         }} />

@@ -86,6 +86,8 @@ export function newStart(p: Plateau, next: PlanItem, ex: Exercise): PerHand | nu
 }
 /** Puts the new sets or exercise in place of the old ones, in every session that has them. */
 export function replaceIn(b: Block, p: Plateau, next: PlanItem, kg: PerHand | null): Block {
+  // A fitted progression belongs to the sets it was fitted to.
+  const fitted = (i: PlanItem) => { if (!i.progression?.auto) return i; const { progression: _, ...rest } = i; return next.progression ? { ...rest, progression: next.progression } : rest; };
   const swap = next.exerciseId !== p.exerciseId, same = variantKey(p.item);
-  return { ...b, days: b.days.map((d) => ({ ...d, items: d.items.map((i) => (variantKey(i) !== same ? i : { ...i, exerciseId: next.exerciseId, protocol: { ...next.protocol, sets: i.protocol.sets }, restSec: next.restSec, start: kg ? { kg } : null, ...(swap && { note: '' }) })) })) };
+  return { ...b, days: b.days.map((d) => ({ ...d, items: d.items.map((i) => (variantKey(i) !== same ? i : { ...fitted(i), exerciseId: next.exerciseId, protocol: { ...next.protocol, sets: i.protocol.sets }, restSec: next.restSec, start: kg ? { kg } : null, ...(swap && { note: '' }) })) })) };
 }

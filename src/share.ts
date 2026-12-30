@@ -25,7 +25,7 @@ export async function encodePlan(block: Block, exercises: Exercise[]): Promise<s
   const used = [...new Set([...block.days.flatMap((d) => (d.rest ? [] : d.items.map((i) => i.exerciseId))), ...(block.tests ?? [])])].filter((id) => exercises.some((e) => e.id === id));
   const data = {
     v: 1, name: block.name, priorities: block.priorities, aim: block.aim ?? 'both', weeks: weeksOf(block), tests: (block.tests ?? []).map((id) => used.indexOf(id)).filter((n) => n >= 0),
-    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, split: _s, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
+    ex: used.map((id) => { const { id: _id, archived: _a, goals: _g, goalInfo: _i, work: _w, split: _s, ...e } = exercises.find((x) => x.id === id)!; return { ...e, ...musclesOf({ id, ...e }), weighted: isWeighted({ id, ...e }), types: typesOf({ id, ...e }) }; }),
     days: block.days.map((d) => ({
       name: d.name, rest: d.rest,
       items: d.rest ? [] : d.items.filter((i) => used.includes(i.exerciseId)).map(({ id: _id, exerciseId, start, ...i }) => ({ ...i, /* own kilograms stay private */ ...(start?.pct ? { start: { pct: start.pct } } : {}), e: used.indexOf(exerciseId) })),

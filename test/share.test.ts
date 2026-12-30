@@ -38,3 +38,8 @@ test('broken or hostile links are harmless', async () => {
   assert.equal(odd.block.name, 'Plan');
   assert.deepEqual(odd.block.days.map((d) => d.items.map((i) => [i.protocol.type, i.protocol.sets])), [[], [['reps', 30]]]);
 });
+test('the rough working weight stays private', async () => {
+  const { block, exercises } = starterPlan(0), used = block.days.flatMap((d) => d.items)[0].exerciseId;
+  const got = await decodePlan(await encodePlan(block, exercises.map((e) => (e.id === used ? { ...e, work: { P: 77.25, L: 66.25 }, step: 1 } : e))));
+  assert.ok(!JSON.stringify(got).includes('77.25') && !JSON.stringify(got).includes('"work"'));
+});
