@@ -633,17 +633,23 @@ export function tried(i: WorkoutItem, h: Hand, pct: number, reps: number, ex?: E
 }
 /**
  * Hands for which the last session was too light: rated so, or done with clearly more repetitions than planned. The reserve tells how
- * much weight fits the plain sets, counted as everywhere: 1 + reps / 30, or seconds / 60. Nothing when one step is more than that.
+ * much weight fits the plain sets, counted as everywhere: 1 + reps / 30, or seconds / 60. When one step of weight is more than that,
+ * the repetitions or seconds go up by the reserve instead of by one.
  */
 function tooLight(i: WorkoutItem, item: PlanItem, g: Progression, ex?: Exercise): Omit<Suggestion, 'ok' | 'need'>[] {
   const p = item.protocol, timed = p.type === 'iso', max = p.type === 'max', unit = timed ? 2 : 1, div = 30 * unit;
+  if (!isKg(g.kind) || g.kind === 'feel') return [];
   const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, base) : g.top ?? (max ? base : p.repsMax ?? base);
-  return handsOf(i.twoHanded).flatMap((hand) => {
-    const kg = lastWeights(i)[hand], done = i.sets.filter((s) => s.done), r = Math.min(...done.map((s) => s.r[hand] ?? 0)), easy = effortOf(i, hand) === 'easy' && !max;
-    if (!kg || done.length < i.protocol.sets || r < base || done.some((s) => s.w[hand] !== kg) || (!easy && r < target + 3 * unit)) return [];
-    // A reserve of „3 or more” is taken as 4, and one or two of them stay.
-    const share = Math.min(1.15, (div + r + (easy ? 4 * unit : 0)) / (div + base + (max ? 0 : 1.5 * unit))), step = stepOf(g, ex), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step;
-    return add <= 0 ? [] : [{ hand, unit: 'kg' as const, from: kg, to: Math.round((kg + Math.max(add, addKg(kg, g, ex))) * 1000) / 1000, why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) }];
+  // A reserve of „3 or more” is taken as 4, and some of it stays: less where sets go to the limit.
+  const keep = g.path?.limit ?? item.role === 'size' ? 1 : 2;
+  return handsOf(i.twoHanded).flatMap((hand): Omit<Suggestion, 'ok' | 'need'>[] => {
+    const kg = lastWeights(i)[hand], done = i.sets.filter((s) => s.done), all = done.map((s) => s.r[hand] ?? 0), easy = effortOf(i, hand) === 'easy' && !max;
+    // The weight may have grown during the session; then the last one tells.
+    const r = Math.min(...done.filter((s) => s.w[hand] === kg).map((s) => s.r[hand] ?? 0));
+    if (!kg || done.length < i.protocol.sets || all.some((n) => n < base) || (!easy && r < target + 3 * unit)) return [];
+    const share = Math.min(1.15, (div + r + (easy ? 4 * unit : 0)) / (div + base + (max ? 0 : (keep - 0.5) * unit))), step = stepOf(g, ex), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step;
+    if (add > 0) return [{ hand, unit: 'kg', from: kg, to: Math.round((kg + Math.max(add, addKg(kg, g, ex))) * 1000) / 1000, why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) }];
+    return easy && r < target && (g.kind === 'double' || g.kind === 'hold') ? [{ hand, unit: timed ? 's' : 'powt.', from: r, to: Math.min(target, r + (4 - keep) * unit), why: `było za lekko, ale ${fmt(step)} kg to jeszcze za dużo` }] : [];
   });
 }
 /**
@@ -674,7 +680,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
     const list = handsOf(item.twoHanded).flatMap((hand) => { const kg = lastWeights(past[0])[hand]; return kg ? [{ hand, kg, low: Math.min(...past[0].sets.filter((s) => s.done).map((s) => s.r[hand] ?? 0)) }] : []; });
     if (list.some((x) => x.low < least)) return list.map(({ hand, kg, low }) => ({ hand, unit: 'kg', from: kg, to: low < least ? Math.max(0, round(kg - addKg(kg, { ...g, pct: 5 }, ex))) : kg, ok: 0, need, why }));
   }
-  const light = g.path && !pain ? tooLight(past[0], on.item, g, ex) : [];
+  const light = !pain ? tooLight(past[0], on.item, g, ex) : [];
   if (g.kind === 'sets' && !pain && (!light.length || light.length < handsOf(item.twoHanded).length)) {
     // Both hands move together, because they share the number of sets.
     const base = item.baseSets ?? p.sets, most = topSets(g, base), was = Math.max(base, past[0].protocol.sets), target = p.type === 'iso' ? p.secs ?? 0 : p.repsMax ?? p.reps ?? 0;
@@ -723,6 +729,8 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
       return effort === 'hard' ? say(kg, 'komplet, ale ledwo') : say(kg + addKg(kg, g, ex) * (effort === 'easy' ? 2 : 1), effort === 'easy' ? 'duży zapas' : 'zapas 1–2');
     }
     if (g.spare && ok >= need && felt === 'hard') return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'komplet, ale ledwo' }];
+    // Raised during the session: first all sets with the new weight.
+    if (g.kind === 'double' && past[0].sets.some((s) => s.done && (s.w[hand] ?? kg) < kg) && low >= (p.reps ?? 0)) return [{ hand, unit: 'kg', from: kg, to: kg, ok, need, why: 'najpierw wszystkie serie tym ciężarem' }];
     if (g.kind === 'double' && !ok && low > 0 && low < target) return [{ hand, unit: 'powt.', from: low, to: low + 1, ok, need }];
     const short = !ok && low < target ? { why: `ostatnio ${shown}, a cel to ${target} w każdej serii` } : {};
     return [{ hand, unit: 'kg', from: kg, to: ok >= need ? round(kg + addKg(kg, g, ex)) : kg, ok, need, ...short }];

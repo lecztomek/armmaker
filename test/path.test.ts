@@ -85,9 +85,11 @@ test('only just: strength waits, muscle goes on', () => {
 test('too light: a bigger step, as big as the reserve allows', () => {
   assert.deepEqual([rated(E(), I(), [[40, five]], 'easy').to, rated(E(), I(), [[40, [10, 10, 10]]], 'ok').to], [42.5, 43.5]);
   assert.match(rated(E(), I(), [[40, five]], 'easy').why!, /za lekko/);
-  assert.equal(rated(E(5), I(), [[20, five]], 'easy').unit, 'powt.', 'one step is more than the reserve');
+  assert.deepEqual([rated(E(5), I(), [[20, five]], 'easy').unit, rated(E(5), I(), [[20, five]], 'easy').to], ['powt.', 7], 'one step is more than the reserve');
+  const ten = I({ reps: 10, repsMax: 13 }), size = I({ reps: 10, repsMax: 13 }, { role: 'size' });
+  assert.deepEqual([rated(E(1.25), ten, [[20, [10, 10, 10]]], 'easy').to, rated(E(1.25), size, [[20, [10, 10, 10]]], 'easy').to, rated(E(1.25), ten, [[20, [10, 10, 10]]], 'ok').to], [12, 21.25, 11]);
   assert.deepEqual(rated(E(), I(iso), [[40, [10, 10, 10]]], 'easy').secs, { from: 10, to: 10 });
-  assert.equal(rated(E(), pickPreset(I(), 'classic', E()), [[40, five]], 'easy').to, 41, 'a fixed rule stays as it is');
+  assert.equal(rated(E(), pickPreset(I(), 'classic', E()), [[40, five]], 'easy').to, 42.5, 'also with a fixed rule');
 });
 test('a fixed step in kilograms is never smaller than the equipment allows', () => {
   assert.equal(rated(E(1.25), pickPreset(I(), 'slow', E(1.25)), [[40, five], [40, five]], 'ok').to, 41.25);
@@ -112,4 +114,9 @@ test('the first time: tries lead to the working weight and are not work', () => 
   assert.deepEqual([i.w.B, i.found, warmText(i), i.sets.some((s) => s.done)], [27.5, { B: true }, '20/25/27,5 kg', false]);
   const two = tried(tried({ ...makeItem(I(), { ...E(), twoHanded: false }), w: { P: 20, L: 10 } } as WorkoutItem, 'P', 25, 5, E()), 'L', -10, 5, E());
   assert.deepEqual([two.warm!.length, two.w, two.found, warmText(two)], [1, { P: 25, L: 9 }, { L: true }, 'P 20 · L 10 kg']);
+});
+test('weight raised during the session: the last one counts', () => {
+  const go = (effort: Effort) => { const i = I({ reps: 8, repsMax: 11 }, { role: 'size' }), e = E(1.25), ws = run([[29, [8, 8, 8]]], i, e), it = ws[0].items[0]; it.sets[0].w.B = 26.5; it.sets[1].w.B = 27.5; it.effort = effort; const cur = { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
+  assert.deepEqual([go('easy').from, go('easy').to], [29, 31.5]);
+  assert.deepEqual([go('ok').to, go('ok').why], [29, 'najpierw wszystkie serie tym ciężarem']);
 });
