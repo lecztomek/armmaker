@@ -35,8 +35,8 @@ export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.p
 export const topSets = (g: Progression, base: number) => Math.max(base, g.goal ?? base + 2);
 /** How long the holds get before the weight grows, and by how much each time. */
 export const topSecs = (g: Progression, base: number) => (g.goal && g.goal > base ? g.goal : base + secsBy(g));
-/** Where the holds start again with more weight: one step below the plan, so 10 s means from 8 to 12. */
-export const lowSecs = (g: Progression, base: number) => Math.max(Math.ceil(base / 2), base - secsBy(g));
+/** Where the holds start again with more weight: two steps below the plan, so 10 s means from 6 to 12. */
+export const lowSecs = (g: Progression, base: number) => Math.max(Math.ceil(base / 2), base - 2 * secsBy(g));
 export const secsBy = (g: Progression) => Math.max(1, g.by ?? 2);
 /** One step of weight as a share of what the weaker hand lifts; 0 when that is not known. */
 export function jumpOf(ex?: Exercise): number {

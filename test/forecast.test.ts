@@ -74,8 +74,8 @@ test('role comes from the repetitions unless set, and only rehab never suggests 
   assert.equal(roleOf({ ...pron, role: 'rehab' }), 'rehab');
   assert.equal(roleOf(hammer), 'progress');
   assert.equal(progressionLabel({ ...pron, role: 'rehab' }), '');
-  assert.equal(progressionLabel({ ...pron, role: 'maintain' }), 'od 8 do 12 s, potem +2,5%', 'maintaining is fewer sets, not a frozen weight');
-  assert.equal(progressionLabel({ ...pron, role: 'progress' }), 'od 8 do 12 s, potem +2,5%');
+  assert.equal(progressionLabel({ ...pron, role: 'maintain' }), 'od 6 do 12 s, potem +2,5%', 'maintaining is fewer sets, not a frozen weight');
+  assert.equal(progressionLabel({ ...pron, role: 'progress' }), 'od 6 do 12 s, potem +2,5%');
 });
 
 test('the range allows for the error of a test, and a year brings what studies saw in trained lifters', () => {

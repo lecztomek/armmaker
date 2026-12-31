@@ -183,8 +183,8 @@ test('holds get longer up to the goal, then the weight grows and the seconds sta
     log.push(w);
     return `${secs}s ${kg}`;
   };
-  assert.deepEqual([train(), train(), train(true), train(), train(), train(), train()], ['10s 15', '12s 15', '8s 15.5', '8s 15.5', '10s 15.5', '12s 15.5', '8s 16']);
-  assert.equal(ruleText(plan.progression!, iso.protocol), 'od 8 do 12 s, potem +2,5%');
+  assert.deepEqual([train(), train(), train(true), train(), train(), train(), train()], ['10s 15', '12s 15', '6s 15.5', '6s 15.5', '8s 15.5', '10s 15.5', '12s 15.5']);
+  assert.equal(ruleText(plan.progression!, iso.protocol), 'od 6 do 12 s, potem +2,5%');
   assert.equal(ifAllGoesWell(15, plan, plan.progression!, ex, 2, 4), 16, 'every fourth session');
   assert.equal(pickPreset(item('a'), 'hold', ex).protocol.type, 'reps');
 });
@@ -241,7 +241,7 @@ test('a hold failed by the timer repeats the same step', () => {
     return { it, s: suggest([done], cur, cur.items[0], two), next: prefill(cur, [done], [two]).items[0].sets[0].r };
   };
   const hold = run('hold');
-  assert.deepEqual(hold.next, { P: 8, L: 12 });
+  assert.deepEqual(hold.next, { P: 6, L: 12 });
   assert.ok(hold.s[0].to > 14 && hold.s[1].to === 12);
   assert.match(hold.s[1].why!, /14\/✗/);
   assert.match(handSummary(hold.it, 'L'), /14\/✗/);

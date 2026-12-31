@@ -107,12 +107,12 @@ const misjudged = (f: Facts, hand: Hand): Suggestion | null => (f.pain ? null : 
 function tooLight({ past, last, item, g, p, plan, ex, step, need }: Facts, hand: Hand): Suggestion | null {
   const timed = p.type === 'iso', max = p.type === 'max', unit = timed ? 2 : 1, div = 30 * unit, kg = lastWeights(last)[hand];
   if (!isKg(g.kind) || g.kind === 'feel' || !kg) return null;
-  const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, plan.secs ?? 10) : g.top ?? (max ? base : p.repsMax ?? base);
+  const base = timed ? plan.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, plan.secs ?? 10) : g.top ?? (max ? base : p.repsMax ?? base);
   // A reserve of „3 or more” is taken as 4, and as more each time in a row it stays that easy; some of it is kept, less where sets go to the limit.
   const keep = g.path?.limit ?? roleOf(item) === 'size' ? 1 : 2, sets = done(last), easy = effortOf(last, hand) === 'easy' && !max;
   // The weight may have grown during the session; then the last one tells.
   const r = Math.min(...at(last, hand, kg));
-  if (sets.length < last.protocol.sets || sets.some((s) => (s.r[hand] ?? 0) < base) || (!easy && r < target + 3 * unit)) return null;
+  if (sets.length < last.protocol.sets || sets.some((s) => (s.r[hand] ?? 0) < (timed ? p.secs ?? 10 : base)) || (!easy && r < target + 3 * unit)) return null;
   const row = past.findIndex((x) => effortOf(x, hand) !== 'easy'), left = 4 + 3 * ((row < 0 ? past.length : row) - 1);
   const share = Math.min(1.15, (div + r + (easy ? left * unit : 0)) / (div + base + (max ? 0 : (keep - 0.5) * unit))), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step, say = { hand, state: 'light' as const, ok: need, need };
   if (add > 0) return { ...say, unit: 'kg', from: kg, to: moved(kg, Math.max(add, addKg(kg, g, ex)), step), why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) };
