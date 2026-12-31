@@ -14,7 +14,7 @@ import { lastTest } from './advice.ts';
 import { getState, remove, save, useStore, type State } from './store.ts';
 import { Chips, Field, go, Header, Sheet, Stepper, NextTime, useWide } from './ui.tsx';
 import { SessionPlan, SessionSide } from './SessionSide.tsx';
-import { HoldTimer, type HoldSide, RestBar, useRest, useWakeLock } from './timer.tsx';
+import { Elapsed, HoldTimer, type HoldSide, RestBar, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
 import { ExercisePhotos } from './photos.tsx';
@@ -368,7 +368,7 @@ function Session({ w }: { w: Workout }) {
       {wide && w.items.length > 0 && <SessionPlan w={w} open={open} onOpen={setOpen}>{running && !w.past && <div className="restslot">{rest ? <RestBar rest={rest} onChange={setRest} /> : <p><b>Przerwa</b>Zegar ruszy tu po odhaczeniu serii.</p>}</div>}</SessionPlan>}
       {wide && w.items.length > 0 && <SessionSide s={s} w={w} item={w.items.find((i) => i.id === open) ?? w.items[0]} />}
       <Header title={wide && !running ? `Popraw: ${w.title}` : w.title} back={running ? '' : wide ? `historia/${w.id}` : 'historia'}>
-        <button type="button" className="tag" onClick={() => setDetails(!details)} aria-expanded={details}>{w.location} · {fmtDate(w.date).slice(0, 5)}</button>
+        <button type="button" className="tag" onClick={() => setDetails(!details)} aria-expanded={details}>{w.location} · {fmtDate(w.date).slice(0, 5)}{running && !w.past && <Elapsed since={w.startedAt} />}</button>
       </Header>
       {details && (
         <section className="card">

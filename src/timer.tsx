@@ -39,6 +39,12 @@ function useNow(ms: number) {
   return now;
 }
 
+/** How long the training has been going, in whole minutes; nothing when it was left open since long ago, as in `minutesOf`. */
+export function Elapsed({ since }: { since: number }) {
+  const min = Math.max(0, Math.floor((useNow(5000) - since) / 60000));
+  return min > 240 ? null : <small className="elapsed" aria-label="Czas treningu">{min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`}</small>;
+}
+
 export interface Rest { start: number; secs: number }
 const KEY = 'armmaker-rest';
 /** Rest survives a page reload. */
