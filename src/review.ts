@@ -2,7 +2,7 @@ import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { total } from './analysis.ts';
 import type { Phase } from './forecast.ts';
 import { monday, weekly } from './insight.ts';
-import { addDays, adherence, findPrevious, fmt, handsOf, hasWeight, newestFirst, protocolLabel, summary, topValue, variantKey } from './logic.ts';
+import { addDays, adherence, findPrevious, fmt, handsOf, hasWeight, leastSecs, newestFirst, protocolLabel, summary, topValue, variantKey } from './logic.ts';
 import { DOWN, mark, UP } from './status.ts';
 
 export interface Move { name: string; pct: number; text: string }
@@ -56,7 +56,7 @@ export type SetMark = 'hit' | 'short' | 'none'
 export interface LastTraining { word: string; grade: 'up' | 'flat' | 'down'; done: number; planned: number; minutes: number | null; rows: LastRow[] }
 /** Every planned set against its repetitions or seconds; both hands have to make it. */
 export function setMarks(i: WorkoutItem, planned = i.protocol.sets): SetMark[] {
-  const p = i.protocol, target = p.type === 'reps' ? p.reps : p.type === 'iso' || p.type === 'over' ? p.secs : null;
+  const p = i.protocol, target = p.type === 'reps' ? p.reps : p.type === 'iso' || p.type === 'over' ? leastSecs(p) : null;
   if (p.type === 'test') return [];
   const did = i.sets.filter((x) => x.done && !i.skipped).map((x): SetMark => (!target || handsOf(i.twoHanded).every((h) => (x.r[h] ?? 0) >= target) ? 'hit' : 'short'));
   return [...did, ...Array.from({ length: Math.max(0, planned - did.length) }, (): SetMark => 'none')];

@@ -1,7 +1,7 @@
 import { asPlanned, effortOf, fmt, handsOf, lastWeights, plural, RESERVE } from '../base.ts';
 import { roleOf } from '../path.ts';
 import type { Exercise, Hand, PlanItem, Progression, Protocol, SetLog, WorkoutItem } from '../types.ts';
-import { addKg, isKg, moved, onGrid, progressionLabel, stepOf, topSecs, topSets, secsBy } from './rule.ts';
+import { addKg, isKg, moved, onGrid, progressionLabel, stepOf, lowSecs, topSecs, topSets, secsBy } from './rule.ts';
 import type { PathState } from './path.ts';
 import type { Input, State, Suggestion } from './types.ts';
 
@@ -20,7 +20,7 @@ export interface Facts {
   item: PlanItem; ex?: Exercise; path: PathState | null; label: string; pain: boolean; need: number; /** The smallest step of weight. */ step: number;
 }
 export function factsOf(input: Input, on: { item: PlanItem; ex?: Exercise; path: PathState | null }, rule: Progression): Facts {
-  const heavy = rule.kind === 'heavy', plan = asPlanned(input.item), p: Protocol = heavy ? { ...plan, reps: rule.goal!, repsMax: rule.top! } : plan, g: Progression = heavy ? { ...rule, kind: 'double' } : rule, past = input.past.map((x) => x.item);
+  const heavy = rule.kind === 'heavy', plan = asPlanned(input.item), p: Protocol = heavy ? { ...plan, reps: rule.goal!, repsMax: rule.top! } : rule.kind === 'hold' ? { ...plan, secs: lowSecs(rule, plan.secs ?? 10) } : plan, g: Progression = heavy ? { ...rule, kind: 'double' } : rule, past = input.past.map((x) => x.item);
   return { past, last: past[0], hands: handsOf(input.item.twoHanded ?? past[0].twoHanded), g, heavy, p, plan, baseSets: input.item.baseSets ?? p.sets, item: { ...on.item, protocol: p }, ex: on.ex, path: on.path, label: progressionLabel(on.item, on.ex), pain: past[0].effort === 'pain', need: rule.sessions, step: stepOf(g, on.ex) };
 }
 
@@ -104,10 +104,10 @@ const misjudged = (f: Facts, hand: Hand): Suggestion | null => (f.pain ? null : 
  * counted as everywhere: 1 + reps / 30, or seconds / 60. When one step of weight is more than that, the repetitions or seconds go
  * up by the reserve instead of by one.
  */
-function tooLight({ past, last, item, g, p, ex, step, need }: Facts, hand: Hand): Suggestion | null {
+function tooLight({ past, last, item, g, p, plan, ex, step, need }: Facts, hand: Hand): Suggestion | null {
   const timed = p.type === 'iso', max = p.type === 'max', unit = timed ? 2 : 1, div = 30 * unit, kg = lastWeights(last)[hand];
   if (!isKg(g.kind) || g.kind === 'feel' || !kg) return null;
-  const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, base) : g.top ?? (max ? base : p.repsMax ?? base);
+  const base = timed ? p.secs ?? 10 : max ? g.goal ?? 10 : p.reps ?? 5, target = g.kind === 'hold' ? topSecs(g, plan.secs ?? 10) : g.top ?? (max ? base : p.repsMax ?? base);
   // A reserve of „3 or more” is taken as 4, and as more each time in a row it stays that easy; some of it is kept, less where sets go to the limit.
   const keep = g.path?.limit ?? roleOf(item) === 'size' ? 1 : 2, sets = done(last), easy = effortOf(last, hand) === 'easy' && !max;
   // The weight may have grown during the session; then the last one tells.
@@ -140,11 +140,11 @@ function moreReps(f: Facts, hand: Hand): Suggestion[] {
 }
 /** Weight grew on a step with a way back, so the repetitions or seconds grow again. */
 const again = ({ path, g }: Facts) => (path?.back ? { why: `ciężar wzrósł, teraz znowu ${g.kind === 'hold' ? 'sekundy' : 'powtórzenia'}` } : {});
-/** „Time, then weight”: seconds climb by equal steps; one short set means the same step again. */
+/** „Time, then weight”: seconds climb by equal steps, from a little below the plan to a little above; one short set means the same step again. */
 const longerHold: HandAnswer = (f, hand, kg) => {
-  const { g, p, last, need } = f;
+  const { g, p, plan, last, need } = f;
   if (g.kind !== 'hold') return null;
-  const base = p.secs ?? 10, top = topSecs(g, base), by = secsBy(g), sets = done(last).filter((s) => (s.w[hand] ?? null) === kg), held = sets.length < last.protocol.sets ? 0 : Math.min(...sets.map((s) => went(s, hand)));
+  const base = p.secs!, top = topSecs(g, plan.secs ?? 10), by = secsBy(g), sets = done(last).filter((s) => (s.w[hand] ?? null) === kg), held = sets.length < last.protocol.sets ? 0 : Math.min(...sets.map((s) => went(s, hand)));
   const from = held >= top ? top : base + Math.max(0, Math.floor((held - base) / by)) * by, full = from >= top, ok = streak(f, hand, kg, (r) => Math.min(...r) >= from);
   const tight = !!g.spare && effortOf(last, hand) === 'hard' && !(g.path && full), won = ok >= need && !tight, shown = done(last).map((s) => s.r[hand] || (p.type === 'iso' ? '✗' : 0)).join('/');
   const why = tight && ok >= need ? { why: 'komplet, ale ledwo' } : ok ? {} : { why: `ostatnio ${shown} s, a cel to ${from} s w każdej serii` };

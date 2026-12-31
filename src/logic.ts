@@ -461,10 +461,10 @@ export function pickPreset(item: PlanItem, id: string | null, ex?: Exercise): Pl
 export function setKind(item: PlanItem, kind: ProgressionKind | null, ex?: Exercise): PlanItem {
   const { preset: _, path, top: _top, ...own } = progressionOf(item, ex), g = path ? { ...own, spare: undefined } : own;
   if (!kind) return { ...item, progression: { ...g, on: false } };
-  const p = item.protocol, goal = kind === 'sets' ? p.sets + 2 : kind === 'hold' ? (p.secs ?? 10) + 5 : null, by = kind === 'hold' ? 2 : undefined, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
+  const p = item.protocol, goal = kind === 'sets' ? p.sets + 2 : null, by = kind === 'hold' ? 2 : undefined, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
   return {
     ...item, protocol: range ? { ...p, repsMax: (p.reps ?? 5) + 3 } : p,
-    progression: kind === g.kind ? { ...g, on: true } : isKg(kind) && isKg(g.kind) ? { ...g, on: true, kind, goal, by } : { on: true, kind, step: firstStep(kind, ex), pct: isKg(kind) ? DEFAULT_PCT : null, round: g.round, sessions: g.sessions, goal: kind === 'hold' ? goal : null, by },
+    progression: kind === g.kind ? { ...g, on: true } : isKg(kind) && isKg(g.kind) ? { ...g, on: true, kind, goal, by } : { on: true, kind, step: firstStep(kind, ex), pct: isKg(kind) ? DEFAULT_PCT : null, round: g.round, sessions: g.sessions, goal: null, by },
   };
 }
 export const EFFORT: [Effort, string][] = [['easy', 'Zapas 3+'], ['ok', 'Zapas 1–2'], ['hard', 'Ledwo'], ['pain', 'Ból / utrata pozycji']];

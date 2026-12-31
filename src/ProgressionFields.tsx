@@ -1,5 +1,5 @@
 import type { PlanItem, Progression, ProgressionKind } from './types.ts';
-import { addKg, DEFAULT_PCT, secsBy, topSecs, topSets, fmt, KIND_NAME, protocolLabel, setKind, stepOf } from './logic.ts';
+import { addKg, DEFAULT_PCT, secsBy, lowSecs, topSecs, topSets, fmt, KIND_NAME, protocolLabel, setKind, stepOf } from './logic.ts';
 import { fewer } from './methods.ts';
 import { Check, Chips, Field, NumInput } from './ui.tsx';
 
@@ -47,7 +47,7 @@ export function ProgressionFields({ rule: g, onChange }: { rule: Progression; on
             <div><span>{protocolLabel(p)} stoi</span><b>{p.sets}×{fewer(p.reps ?? 5, g)}, {to} kg</b></div><div><span>Dojdziesz tym ciężarem do {protocolLabel(p)}</span><b>znowu ciężej</b></div><div><span>Nie zrobisz</span><b>to samo jeszcze raz</b></div>
           </> : g.kind === 'hold' ? <>
             <div><span>Zrobisz {p.sets}×{p.secs} s{often}</span><b>{p.sets}×{Math.min(topSecs(g, p.secs!), p.secs! + secsBy(g))} s, {fmt(from)} kg</b></div>
-            <div><span>Zrobisz {p.sets}×{topSecs(g, p.secs!)} s{often}</span><b>{p.sets}×{p.secs} s, {to} kg</b></div><div><span>Nie zrobisz</span><b>to samo jeszcze raz</b></div>
+            <div><span>Zrobisz {p.sets}×{topSecs(g, p.secs!)} s{often}</span><b>{p.sets}×{lowSecs(g, p.secs!)} s, {to} kg</b></div><div><span>Nie zrobisz</span><b>to samo jeszcze raz</b></div>
           </> : <>
             <div><span>Zrobisz {goal}{often}</span><b>{to} kg</b></div><div><span>Nie zrobisz</span><b>{fmt(from)} kg</b></div>
           </>}

@@ -47,7 +47,7 @@ export function Help() {
           <ul>
             <li>Gdy zrobisz wszystkie serie tak, jak w planie, następnym razem jest trudniej. Gdy czegoś zabraknie, ciężar zostaje.</li>
             <li><b>Automatyczna</b> idzie po ścieżce i działa sama. Osobną mają siła, hipertrofia i iso.</li>
-            <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia, a w iso sekundy.</li>
+            <li>Na początku liczy się najmniejszy skok wobec ciężaru roboczego. Mały, np. 1 kg przy 36 kg: od razu rośnie ciężar. Duży, np. 1 kg przy 16 kg: najpierw rosną powtórzenia. W iso zawsze najpierw rosną sekundy, ale krótko, bo to praca na siłę: przy Iso10 od 8 do 12 s, potem więcej kg i znowu od 8 s.</li>
             <li>Gdy 2 treningi z rzędu nic nie dają, apka przechodzi do następnej progresji ze ścieżki, np. z dokładania ciężaru na budowanie powtórzeń. Jeśli brakowało powtórzeń, najpierw zdejmuje ok. 5%.</li>
             <li><b>Siła:</b> gdy 3×5 stanie, apka daje większy ciężar po 3/3/3. Tym samym ciężarem dochodzisz do 5/5/5, a potem znowu jest ciężej.</li>
             <li>Wszystko zależy od tego, ile procent ciężaru to najmniejszy skok. Do 4,5% najpierw po prostu dokładasz ciężar. Gdy skok jest większy, od razu idziesz od 3 powtórzeń w górę, a przy bardzo dużym do 6 albo więcej.</li>

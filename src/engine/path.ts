@@ -1,4 +1,4 @@
-import { daysBetween, handsOf, isTimed, lastWeights } from '../base.ts';
+import { daysBetween, handsOf, isTimed, lastWeights, leastSecs } from '../base.ts';
 import type { Exercise, Hand, PerHand, PlanItem, WorkoutItem } from '../types.ts';
 import { progressionOf } from './rule.ts';
 import type { Input, Session } from './types.ts';
@@ -70,7 +70,7 @@ export function advance(was: PathState, m: Mark, rules: PathRules): PathState {
 
 /** Fewer sets than planned, but nothing failed in them: a lighter day, not a weaker one. */
 export function isLight(i: WorkoutItem): boolean {
-  const p = i.protocol, sets = i.sets.filter((s) => s.done), least = p.type === 'reps' ? p.reps ?? 0 : isTimed(p) ? p.secs ?? 0 : 0;
+  const p = i.protocol, sets = i.sets.filter((s) => s.done), least = p.type === 'reps' ? p.reps ?? 0 : isTimed(p) ? leastSecs(p) : 0;
   return i.effort !== 'pain' && sets.length > 0 && sets.length < p.sets && handsOf(i.twoHanded).every((h) => sets.every((s) => s.r[h] == null || s.r[h]! >= least));
 }
 /** A lighter week holds a training or two; whoever always does fewer sets trains that way, and then they count. */

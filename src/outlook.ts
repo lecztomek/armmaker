@@ -1,6 +1,6 @@
 import { adds, keptBy, partOf, roleOf } from './analysis.ts';
 import { allSeries, at, forecast, ownSlope, phases, TEST_ERROR, TYPICAL_GAIN, type Series } from './forecast.ts';
-import { addDays, addKg, fmt, hasResult, moved, newestFirst, plural, presetsFor, progressionOf, stepOf, secsBy, topSecs, topSets, usualPct, variantKey } from './logic.ts';
+import { addDays, addKg, fmt, hasResult, moved, newestFirst, plural, presetsFor, progressionOf, stepOf, secsBy, lowSecs, topSecs, topSets, usualPct, variantKey } from './logic.ts';
 import type { Block, Exercise, Hand, PlanItem, Preset, Progression, Workout } from './types.ts';
 
 /** One rule of adding weight: the same sets of the same exercise count together, whatever the session. */
@@ -23,7 +23,7 @@ export function rules(b: Block, exercises: Exercise[]): { list: Rule[]; still: s
 }
 
 /** Sessions spent on climbing in reps or sets before the weight grows. */
-const climbOf = (item: PlanItem, g: Progression) => { const p = item.protocol; const top = g.top ?? p.repsMax; return g.kind === 'double' && top ? Math.max(0, top - (p.reps ?? top)) : g.kind === 'heavy' && g.top ? g.top - (g.goal ?? g.top) : g.kind === 'sets' ? (topSets(g, p.sets) - p.sets) * g.sessions : g.kind === 'hold' ? Math.ceil((topSecs(g, p.secs ?? 10) - (p.secs ?? 10)) / secsBy(g)) * g.sessions : 0; };
+const climbOf = (item: PlanItem, g: Progression) => { const p = item.protocol; const top = g.top ?? p.repsMax; return g.kind === 'double' && top ? Math.max(0, top - (p.reps ?? top)) : g.kind === 'heavy' && g.top ? g.top - (g.goal ?? g.top) : g.kind === 'sets' ? (topSets(g, p.sets) - p.sets) * g.sessions : g.kind === 'hold' ? Math.ceil((topSecs(g, p.secs ?? 10) - lowSecs(g, p.secs ?? 10)) / secsBy(g)) * g.sessions : 0; };
 /**
  * Weight after some weeks, session by session: a full session adds what the rule says. Up to what the strength surely
  * allows every session succeeds, and the higher above it, the more of them fail; at the upper bound all do.
@@ -106,5 +106,5 @@ export function judge(kg: number, r: Rule, pace: Pace): Judged {
 export const ruleText = (g: Progression, p?: { type: string; sets?: number; repsMax?: number | null; secs?: number | null }): string => {
   const kg = g.kind !== 'reps' && g.kind !== 'time', add = kg ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`;
   const after = g.sessions === 1 ? 'co udaną sesję' : `co ${g.sessions} udane sesje`.replace(/(\d+) udane sesje/, (_, n) => plural(Number(n), 'udaną sesję', 'udane sesje', 'udanych sesji'));
-  return (g.kind === 'feel' ? `${add}, zależnie jak ciężko poszło` : g.kind === 'sets' ? `do ${topSets(g, p?.sets ?? 3)} serii, potem ${add}` : g.kind === 'heavy' ? g.goal ? `ciężej, od ${g.goal} do ${g.top} powt., potem ${add}` : `ciężej, o ${plural(g.by ?? 2, 'powtórzenie', 'powtórzenia', 'powtórzeń')} mniej, i z powrotem w górę` : g.kind === 'hold' ? `do ${topSecs(g, p?.secs ?? 10)} s, potem ${add}` : g.kind === 'double' ? `do ${g.top ?? p?.repsMax ?? '?'} powt., potem ${add}` : `${add} ${after}${p?.type === 'max' && kg && g.goal ? `, od ${g.goal} powt.` : ''}`) + (g.spare && g.kind !== 'feel' && kg ? ', jeśli nie ledwo' : '');
+  return (g.kind === 'feel' ? `${add}, zależnie jak ciężko poszło` : g.kind === 'sets' ? `do ${topSets(g, p?.sets ?? 3)} serii, potem ${add}` : g.kind === 'heavy' ? g.goal ? `ciężej, od ${g.goal} do ${g.top} powt., potem ${add}` : `ciężej, o ${plural(g.by ?? 2, 'powtórzenie', 'powtórzenia', 'powtórzeń')} mniej, i z powrotem w górę` : g.kind === 'hold' ? `od ${lowSecs(g, p?.secs ?? 10)} do ${topSecs(g, p?.secs ?? 10)} s, potem ${add}` : g.kind === 'double' ? `do ${g.top ?? p?.repsMax ?? '?'} powt., potem ${add}` : `${add} ${after}${p?.type === 'max' && kg && g.goal ? `, od ${g.goal} powt.` : ''}`) + (g.spare && g.kind !== 'feel' && kg ? ', jeśli nie ledwo' : '');
 };

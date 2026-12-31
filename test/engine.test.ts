@@ -40,6 +40,8 @@ const TABLE: [why: string, c: Case, expected: [State, number, number, string]][]
   ['sets, then weight: one more set', { rule: 'sets', rows: [[40, [5, 5, 5]]] }, ['climb', 40, 40, 'kg']],
   ['sets, then weight: at the top', { rule: 'sets', rows: [[40, [5, 5, 5, 5, 5]]] }, ['up', 40, 41.25, 'kg']],
   ['time, then weight', { rule: 'hold', secs: 10, rows: [[40, [10, 10, 10]]] }, ['climb', 10, 12, 's']],
+  ['time, then weight: at the top the weight grows', { rule: 'hold', secs: 10, rows: [[40, [12, 12, 12]]] }, ['up', 40, 41.25, 'kg']],
+  ['and starts again below the plan', { rule: 'hold', secs: 10, rows: [[41.25, [8, 8, 8]]] }, ['climb', 8, 10, 's']],
   ['by feel: twice as much', { rule: 'feel', rows: [[40, [5, 5, 5], 'easy']] }, ['up', 40, 42.5, 'kg']],
   ['13 days change nothing', { away: 13, rows: [[40, [5, 5, 5]]] }, ['up', 40, 41.25, 'kg']],
   ['2 weeks: the same again', { away: 14, rows: [[40, [5, 5, 5]]] }, ['pause', 40, 40, 'kg']],

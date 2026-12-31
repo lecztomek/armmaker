@@ -66,7 +66,7 @@ stateDiagram-v2
 | `double` | powtórzenia | góra zakresu w każdej serii |
 | `heavy` | powtórzenia od mniejszej liczby | góra zakresu w każdej serii |
 | `sets` | serie | komplet przy największej liczbie serii |
-| `hold` | sekundy | najdłuższy czas w każdej serii |
+| `hold` | sekundy, przy Iso10 od 8 do 12 | 12 s w każdej serii, potem znowu od 8 |
 | `feel` | kg według oceny | zapas 1–2: jeden skok, 3+: dwa |
 | `reps`, `time` | same powtórzenia albo sekundy | nigdy |
 

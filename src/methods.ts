@@ -32,7 +32,7 @@ export const DEFAULT_PRESETS: Preset[] = [
   { id: 'double', name: 'Powtórzenia, potem ciężar', rule: rule({ kind: 'double' }) },
   { id: 'sets', name: 'Serie, potem ciężar', rule: rule({ kind: 'sets', goal: 5 }) },
   { id: 'heavy', name: 'Ciężej od mniejszej liczby powtórzeń', rule: rule({ kind: 'heavy', by: 2 }) },
-  { id: 'hold', name: 'Czas, potem ciężar', rule: rule({ kind: 'hold', goal: 15, by: 2 }) },
+  { id: 'hold', name: 'Czas, potem ciężar', rule: rule({ kind: 'hold', by: 2 }) },
   { id: 'feel', name: 'Jak ciężko poszło', rule: rule({ kind: 'feel' }) },
   { id: 'reps', name: 'Więcej powtórzeń', rule: rule({ kind: 'reps', step: 1, pct: null }) },
   { id: 'time', name: 'Dłuższe trzymanie', rule: rule({ kind: 'time', step: 5, pct: null }) },
@@ -41,7 +41,9 @@ let ready = DEFAULT_PRESETS;
 /** What was on the first lists, before new ones came. */
 const FIRST = ['classic', 'careful', 'slow', 'double', 'sets', 'feel', 'reps', 'time'];
 /** An own list also gets ready progressions that came after it was saved, but not those taken off it. */
-export const setPresets = (own?: Preset[] | null, offered: string[] = FIRST) => { ready = own?.length ? [...own, ...DEFAULT_PRESETS.filter((p) => !offered.includes(p.id) && !own.some((x) => x.id === p.id))] : DEFAULT_PRESETS; };
+/** Holds used to go up to 15 s by default. A list saved then has it word for word. */
+const renewed = (p: Preset): Preset => (p.id === 'hold' && p.rule.goal === 15 && p.rule.by === 2 ? { ...p, rule: { ...p.rule, goal: null } } : p);
+export const setPresets = (own?: Preset[] | null, offered: string[] = FIRST) => { ready = own?.length ? [...own.map(renewed), ...DEFAULT_PRESETS.filter((p) => !offered.includes(p.id) && !own.some((x) => x.id === p.id))] : DEFAULT_PRESETS; };
 export const presets = (): Preset[] => ready;
 const same = (a: Progression, b: Progression) =>
   a.kind === b.kind && (a.pct ?? 0) === (b.pct ?? 0) && (!!a.pct || a.step === b.step) && (a.round || 0.5) === (b.round || 0.5) && a.sessions === b.sessions && !!a.spare === !!b.spare && (a.goal ?? null) === (b.goal ?? null) && (a.by ?? null) === (b.by ?? null);

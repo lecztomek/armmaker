@@ -34,7 +34,9 @@ export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.p
 /** The most sets of the growing kind; at least what the plan has. */
 export const topSets = (g: Progression, base: number) => Math.max(base, g.goal ?? base + 2);
 /** How long the holds get before the weight grows, and by how much each time. */
-export const topSecs = (g: Progression, base: number) => (g.goal && g.goal > base ? g.goal : base + 5);
+export const topSecs = (g: Progression, base: number) => (g.goal && g.goal > base ? g.goal : base + secsBy(g));
+/** Where the holds start again with more weight: one step below the plan, so 10 s means from 8 to 12. */
+export const lowSecs = (g: Progression, base: number) => Math.max(Math.ceil(base / 2), base - secsBy(g));
 export const secsBy = (g: Progression) => Math.max(1, g.by ?? 2);
 /** One step of weight as a share of what the weaker hand lifts; 0 when that is not known. */
 export function jumpOf(ex?: Exercise): number {
@@ -61,7 +63,7 @@ function onStep(item: PlanItem, ex: Exercise | undefined, kinds: ProgressionKind
   if (!path) return null;
   const j = jumpOf(ex), light = p.type === 'reps' && (p.reps ?? 0) > 2, steps = stepsOf(path, item, light ? [...kinds, 'heavy'] : kinds, j > SMALL), at = Math.min(item.at ?? 0, steps.length - 1), now = steps[at];
   if (!now) return null;
-  const base = timed ? p.secs ?? 10 : p.type === 'max' ? goalOf(methodFor(p)) : p.reps ?? 5, need = j * ((timed ? 60 : 30) + base), more = timed ? Math.min(MOST * 2, Math.ceil(need / 2) * 2) : j > SMALL ? Math.min(MOST, Math.ceil(need)) : 0;
+  const base = timed ? p.secs ?? 10 : p.type === 'max' ? goalOf(methodFor(p)) : p.reps ?? 5, need = j * (30 + base), more = j > SMALL ? Math.min(MOST, Math.ceil(need)) : 0;
   // The step to go back to may stand here in another form, see stepsOf.
   const back = Object.fromEntries(steps.flatMap((x, n) => { const to = backOf(path, x.id), was = to ? steps.findIndex((y) => y.id === to) : -1, k = to && was < 0 ? steps.findIndex((y) => y.rule.kind === 'double') : was; return k >= 0 && k < n ? [[n, k]] : []; }));
   const g: Progression = { ...now.rule, preset: now.id, path: { name: path.name, at, of: steps.length, after: Math.max(path.after, (now.rule.sessions ?? 1) + 1), limit: toLimit(path), ...(Object.keys(back).length ? { back } : {}) } };
@@ -70,7 +72,6 @@ function onStep(item: PlanItem, ex: Exercise | undefined, kinds: ProgressionKind
   if (g.kind !== 'feel') g.spare = !toLimit(path) && g.kind !== 'double' && g.kind !== 'heavy' && p.type !== 'max';
   // From fewer repetitions back up to those of the plan; when one step of weight is worth more than that, a bit higher.
   if (g.kind === 'heavy') { g.goal = fewer(base, g); g.top = Math.max(p.repsMax ?? base, Math.min(base + MOST, Math.ceil(g.goal + j * (30 + g.goal) - 0.25))); }
-  if (g.kind === 'hold') g.goal = Math.max(topSecs(g, base), base + more);
   if (p.type === 'max' && g.kind === 'weight') g.goal = base + more;
   if (g.kind === 'double') g.top = Math.max(p.repsMax ?? base + 3, base + more);
   return g;
@@ -83,7 +84,7 @@ export function progressionLabel(item: PlanItem, ex?: Exercise): string {
   if (g.kind === 'double') return `do ${g.top ?? p.repsMax} powt., potem ${addLabel(g)}${spare}`;
   if (g.kind === 'sets') return `do ${topSets(g, p.sets)} serii, potem ${addLabel(g)}${spare}`;
   if (g.kind === 'heavy') return `ciężej, od ${g.goal ?? fewer(p.reps ?? 5, g)} do ${g.top ?? p.repsMax ?? p.reps} powt., potem ${addLabel(g)}`;
-  if (g.kind === 'hold') return `do ${topSecs(g, p.secs ?? 10)} s, potem ${addLabel(g)}${spare}`;
+  if (g.kind === 'hold') return `od ${lowSecs(g, p.secs ?? 10)} do ${topSecs(g, p.secs ?? 10)} s, potem ${addLabel(g)}${spare}`;
   if (g.kind === 'feel') return `${addLabel(g)} przy zapasie 1–2, ledwo = bez zmian`;
   return `${addLabel(g)} ${after}${isKg(g.kind) ? spare : cap}`;
 }

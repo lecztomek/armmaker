@@ -183,13 +183,14 @@ test('holds get longer up to the goal, then the weight grows and the seconds sta
     log.push(w);
     return `${secs}s ${kg}`;
   };
-  assert.deepEqual([train(), train(), train(true), train(), train(), train(), train()], ['10s 15', '12s 15', '14s 15', '14s 15', '15s 15', '10s 15.5', '12s 15.5']);
-  assert.equal(ruleText(plan.progression!, iso.protocol), 'do 15 s, potem +2,5%');
+  assert.deepEqual([train(), train(), train(true), train(), train(), train(), train()], ['10s 15', '12s 15', '8s 15.5', '8s 15.5', '10s 15.5', '12s 15.5', '8s 16']);
+  assert.equal(ruleText(plan.progression!, iso.protocol), 'od 8 do 12 s, potem +2,5%');
   assert.equal(ifAllGoesWell(15, plan, plan.progression!, ex, 2, 4), 16, 'every fourth session');
   assert.equal(pickPreset(item('a'), 'hold', ex).protocol.type, 'reps');
 });
 test('a saved list gets new ready progressions, but not those taken off it', () => {
-  const own = DEFAULT_PRESETS.filter((p) => p.id !== 'hold' && p.id !== 'feel');
+  const own = DEFAULT_PRESETS.filter((p) => p.id !== 'hold' && p.id !== 'feel'), hold = DEFAULT_PRESETS.find((p) => p.id === 'hold')!, saved = (goal: number) => { setPresets([{ ...hold, rule: { ...hold.rule, goal } }]); return presets().find((p) => p.id === 'hold')!.rule.goal; };
+  assert.deepEqual([saved(15), saved(20)], [null, 20], 'the old usual 15 s goes, a goal of the user stays');
   try {
     setPresets(own);
     assert.deepEqual([presets().some((p) => p.id === 'hold'), presets().some((p) => p.id === 'feel')], [true, false]);
@@ -240,8 +241,8 @@ test('a hold failed by the timer repeats the same step', () => {
     return { it, s: suggest([done], cur, cur.items[0], two), next: prefill(cur, [done], [two]).items[0].sets[0].r };
   };
   const hold = run('hold');
-  assert.deepEqual(hold.next, { P: 15, L: 14 });
-  assert.ok(hold.s[0].to > 14 && hold.s[1].to === 14);
+  assert.deepEqual(hold.next, { P: 8, L: 12 });
+  assert.ok(hold.s[0].to > 14 && hold.s[1].to === 12);
   assert.match(hold.s[1].why!, /14\/✗/);
   assert.match(handSummary(hold.it, 'L'), /14\/✗/);
   assert.equal(run('time').s[1].to, 14);

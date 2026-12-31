@@ -29,8 +29,8 @@ test('the least step decides between weight and repetitions', () => {
 test('strength, muscle and holds have their own paths', () => {
   assert.equal(progressionOf(I({ reps: 8, repsMax: 12 }, { role: 'size' }), E(0.5, 30)).path!.name, 'Hipertrofia');
   assert.deepEqual(kind(E(0.5, 30), I({ reps: 8 }, { role: 'size' })), ['double', 11]);
-  assert.deepEqual(kind(E(0.5, 30), I(iso)), ['hold', 15], 'time first also with a small step');
-  assert.deepEqual(kind(E(1, 16), I(iso)), ['hold', 16]);
+  // Holds for strength stay short, however big a step of weight is.
+  for (const e of [E(0.5, 30), E(1, 16), E(5, 12)]) assert.equal(progressionLabel(I(iso), e).split(',')[0], 'od 8 do 12 s');
   assert.equal(progressionLabel(I({}, { role: 'rehab' }), E()), '');
 });
 test('without a typed weight the first trainings tell how big the step is', () => {
@@ -126,7 +126,7 @@ test('too light: a bigger step, as big as the reserve allows', () => {
   assert.deepEqual([rated(E(5), I(), [[20, five]], 'easy').unit, rated(E(5), I(), [[20, five]], 'easy').to], ['powt.', 7], 'one step is more than the reserve');
   const ten = I({ reps: 10, repsMax: 13 }), size = I({ reps: 10, repsMax: 13 }, { role: 'size' });
   assert.deepEqual([rated(E(1.25), ten, [[20, [10, 10, 10]]], 'easy').to, rated(E(1.25), size, [[20, [10, 10, 10]]], 'easy').to, rated(E(1.25), ten, [[20, [10, 10, 10]]], 'ok').to], [12, 21.25, 11]);
-  assert.deepEqual(rated(E(), I(iso), [[40, [10, 10, 10]]], 'easy').secs, { from: 10, to: 10 });
+  assert.deepEqual(rated(E(), I(iso), [[40, [10, 10, 10]]], 'easy').secs, { from: 10, to: 8 });
   assert.equal(rated(E(), pickPreset(I(), 'classic', E()), [[40, five]], 'easy').to, 42.5, 'also with a fixed rule');
 });
 test('a fixed step in kilograms is never smaller than the equipment allows', () => {
