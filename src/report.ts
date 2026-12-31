@@ -4,7 +4,7 @@ import type { GoalView } from './goals.ts';
 import type { PlanResult } from './insight.ts';
 import { ROLES, roleOf } from './analysis.ts';
 import { AIMS } from './effect.ts';
-import { addDays, blockWorkouts, effortText, handsOf, newestFirst, nextWorkout, onPath, progressionLabel, protocolLabel } from './logic.ts';
+import { addDays, blockWorkouts, effortText, handsOf, newestFirst, nextWorkout, nextFor, progressionLabel, protocolLabel } from './logic.ts';
 import { planSpan } from './length.ts';
 import type { ratioViews } from './ratios.ts';
 import { bodyViews } from './body.ts';
@@ -50,7 +50,7 @@ export function report({ exercises, blocks, workouts, goals, series, results, ra
         najlepiej: best && slim({ data: best.date, ...Object.fromEntries(p.hands.flatMap((h) => (best.reps[h] ? [[KEY[h], `${best.kg[h] ? `${best.kg[h]} kg, ` : ''}${repsText(best.reps[h]!)}`]] : []))) }), odTegoCzasuTreningow: p.since || null, slabnie: p.falling }); }),
       dni: block.days.map((d, n) => (d.rest ? { dzien: n + 1, wolne: true } : slim({ dzien: n + 1, nazwa: d.name, cwiczenia: d.items.map((i) => {
         const ex = named(i.exerciseId), role = roleOf(i);
-        return slim({ cwiczenie: ex?.name ?? '?', serie: protocolLabel(i.protocol), przerwaSek: i.restSec, rola: ROLES.find(([r]) => r === role)?.[1], progresja: (() => { const on = onPath(workouts, nextWorkout(block.id, place, now), { ...i, role }, ex), text = progressionLabel(on.item, on.ex); return text && on.walk ? `automatyczna, teraz: ${text}` : text; })(), glowne: i.key, opcjonalne: i.optional, superseria: i.group && d.items.filter((x) => x.group === i.group && x.id !== i.id).map((x) => named(x.exerciseId)?.name ?? '?').join(', '), notatka: i.note });
+        return slim({ cwiczenie: ex?.name ?? '?', serie: protocolLabel(i.protocol), przerwaSek: i.restSec, rola: ROLES.find(([r]) => r === role)?.[1], progresja: (() => { const on = nextFor(workouts, nextWorkout(block.id, place, now), { ...i, role }, ex), text = progressionLabel(on.item, on.ex); return text && on.path ? `automatyczna, teraz: ${text}` : text; })(), glowne: i.key, opcjonalne: i.optional, superseria: i.group && d.items.filter((x) => x.group === i.group && x.id !== i.id).map((x) => named(x.exerciseId)?.name ?? '?').join(', '), notatka: i.note });
       }) }))),
     }) : null,
     ...(block && { nastepneTreningi: { miejsce: place, opis: 'Każda sesja planu, gdy przyjdzie jej kolej, od najbliższej. Ciężary po dotychczasowych wynikach.', lista: sessionsAhead(workouts, block, exercises, place, now).map((d) => slim({

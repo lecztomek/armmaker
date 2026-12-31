@@ -7,7 +7,7 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, trainMax, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, onPath, shifted, tried, TRIES, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
+  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, nextFor, shifted, tried, TRIES, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
@@ -429,7 +429,7 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
   useEffect(() => { if (start) onChange((i) => ({ ...i, w: { ...i.w, ...start } })); }, [startKey]);
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
-  const way = weighted && open ? onPath(s.workouts, w, item, ex) : null, reserve = way?.walk ? reserveText(!!progressionOf(way.item, way.ex).path?.limit) : '';
+  const way = weighted && open ? nextFor(s.workouts, w, item, ex) : null, reserve = way?.path ? reserveText(!!way.rule.path?.limit) : '';
   // Too light or too heavy shows in the first sets, so the rest of them can change at once.
 const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, unsure = !last || daysBetween(last, w.date) >= 21;
   const fixing = weighted && !w.past && w.status === 'active' && !item.skipped && done > 0 && !complete && (unsure || more);
@@ -553,7 +553,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
           {more && (
             <>
               {weighted && !max && <p className="muted maxref">Bez % maksa: nie ma testu ani serii do 12 powtórzeń. <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz maks</button></p>}
-              {!test && progressionLabel(item, ex) && (() => { const on = onPath(s.workouts, w, item, ex); return <p className="muted maxref">Progresja{on.walk ? ' automatyczna, teraz' : ' w planie'}: {progressionLabel(on.item, on.ex)}</p>; })()}
+              {!test && progressionLabel(item, ex) && (() => { const on = nextFor(s.workouts, w, item, ex); return <p className="muted maxref">Progresja{on.path ? ' automatyczna, teraz' : ' w planie'}: {progressionLabel(on.item, on.ex)}</p>; })()}
               <div className="actions">
                 {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}
                 {!test && !item.skipped && item.sets.length > 1 && !item.sets.at(-1)!.done && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: i.sets.slice(0, -1) }))}>− seria</button>}

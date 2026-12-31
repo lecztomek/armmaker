@@ -1,6 +1,6 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Progression } from './types.ts';
 import { adds, roleOf } from './analysis.ts';
-import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, nextWorkout, onGrid, onPath, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, stepOf, topSecs, today, type MaxRef } from './logic.ts';
+import { fmt, fmtDate, handsOf, kindsOf, variantKey, maxAnywhere, maxHistory, nextKg, nextWorkout, onGrid, nextFor, pickPreset, plural, progressionLabel, progressionName, progressionOf, protocolLabel, stepOf, topSecs, today, type MaxRef } from './logic.ts';
 import { ifAllGoesWell, judge, likely, paceOf, placeOf, rules, ruleText, type Judged, type Pace, type Rule } from './outlook.ts';
 import { ProgressionPicker } from './ProgressionPicker.tsx';
 import { useState } from 'react';
@@ -22,7 +22,7 @@ function useRules(block: Block): { list: View[]; still: string[]; off: Off[] } {
     off.set(key, r);
   } });
   return { off: [...off.values()], still: still.filter((n) => ![...off.values()].some((o) => o.ex.name === n)), list: list.map((was) => {
-    const at = placeOf(s.workouts, was.ex, s.settings.lastLocation), on = onPath(s.workouts, nextWorkout(block.id, at, now), was.item, was.ex), r = { ...was, item: on.item, ex: on.ex ?? was.ex }, g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
+    const at = placeOf(s.workouts, was.ex, s.settings.lastLocation), on = nextFor(s.workouts, nextWorkout(block.id, at, now), was.item, was.ex), r = { ...was, item: on.item, ex: on.ex ?? was.ex }, g = progressionOf(r.item, r.ex), n = nextKg(s.workouts, block, r.item, s.exercises, at, now), kg = handsOf(r.ex.twoHanded).flatMap((h): [Hand, number][] => (n?.[h] ? [[h, n[h]!]] : []));
     const max = maxAnywhere(s.workouts, r.ex, s.exercises, at, now), near = max ? [] : maxHistory(s.workouts, s.exercises).filter((x) => x.exerciseId !== r.ex.id && s.exercises.find((e) => e.id === x.exerciseId)?.direction === r.ex.direction).map((x) => `„${x.name}”`).slice(0, 2);
     const paces = kg.map(([h, k]) => paceOf(s.workouts, s.blocks, block, r, h, s.exercises, at, now, k, max?.kg[h])), grows = g.kind !== 'reps' && g.kind !== 'time' && !!progressionLabel(r.item, r.ex);
     return { ...r, g, kg, paces, max, near, at, ...(grows && kg.length ? { judged: judge(kg[0][1], r, paces[0]) } : {}) };

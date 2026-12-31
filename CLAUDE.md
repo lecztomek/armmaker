@@ -29,4 +29,5 @@ Top priority: it must work great on a phone (check every UI change at phone size
 - Backend: Firebase (own project, separate from robomaker-studio): Google sign-in, Firestore with offline persistence, each user reads and writes only `users/{uid}/**`.
 - `npm test` (logic), `npm run build` (types + bundle). `?demo` runs the app on localStorage without Google sign-in: use it for Playwright checks at 360 px width.
 - Pushing to `main` deploys to https://lecztomek.github.io/armmaker/ (`.github/workflows/web.yml`).
-- Layout: `src/logic.ts` pure rules (tested), `src/store.ts` state, `src/backend.ts` Firebase/demo, one file per screen. Decisions beyond the original spec: `docs/spec.md` section 11.
+- What to do next time is decided only in `src/engine/` (`decide(input)`, pure). It is described in `docs/silnik.md`: change the code, that file and `test/engine.test.ts` together.
+- Layout: `src/base.ts` small helpers, `src/logic.ts` questions the screens ask (tested), `src/store.ts` state, `src/backend.ts` Firebase/demo, one file per screen. Decisions beyond the original spec: `docs/spec.md` section 11.

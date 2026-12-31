@@ -1,7 +1,7 @@
 import type { Block, Exercise, Hand, PerHand, PlanItem, Workout } from './types.ts';
 import { grows, keptBy, partOf } from './analysis.ts';
-import { better, GAIN, mean, worth, type Mark } from './path.ts';
-import { blockWorkouts, handsOf, hasResult, hasWeight, isTimed, markOf, placed, presetName, progressionOf, stepOf, telling, variantKey } from './logic.ts';
+import { GAIN, gained, markOf, mean, placed, telling, worth, type Mark, type Top } from './engine/path.ts';
+import { blockWorkouts, handsOf, hasResult, hasWeight, isTimed, presetName, progressionOf, stepOf, variantKey } from './logic.ts';
 
 /** few: too early to tell; up: a new best in the last two trainings; check: two without one; stuck: time to decide. */
 export type State = 'few' | 'up' | 'check' | 'stuck';
@@ -29,21 +29,20 @@ export function plateaus(ws: Workout[], b: Block | undefined, exercises: Exercis
     const ex = exercises.find((e) => e.id === item.exerciseId), key = variantKey(item);
     if (!ex || seen.has(key) || !['reps', 'max', 'iso'].includes(item.protocol.type) || !grows(partOf(item, ex, kept))) continue;
     seen.add(key);
-    const all = done.flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i) && i.effort !== 'pain').map((i) => ({ w, i })));
-    const place = ex.perLocation ? all.at(-1)?.w.location ?? '' : '', here = ex.perLocation ? all.filter((x) => x.w.location === place) : all;
-    const list = telling(here), sessions = list.map((x) => markOf(x.w, x.i)), hands = handsOf(ex.twoHanded), timed = isTimed(item.protocol);
-    let best = 0;
-    let is = better(hands, timed, item.protocol.sets);
+    const all = done.flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i) && i.effort !== 'pain').map((i) => ({ date: w.date, place: w.location, item: i })));
+    const place = ex.perLocation ? all.at(-1)?.place ?? '' : '', here = ex.perLocation ? all.filter((x) => x.place === place) : all;
+    const list = telling(here), sessions = list.map(markOf), hands = handsOf(ex.twoHanded), timed = isTimed(item.protocol), measure = { hands, timed, sets: item.protocol.sets };
+    let best = 0, top: Top = {};
     // Fewer repetitions with more weight are another measure: each switch starts it anew.
-    sessions.forEach((s, n) => { if (n && !list[n].i.baseReps !== !list[n - 1].i.baseReps) is = better(hands, timed, item.protocol.sets); if (is(s)) best = n; });
+    sessions.forEach((s, n) => { const now = gained(n && !list[n].item.baseReps !== !list[n - 1].item.baseReps ? {} : top, s, measure); top = now.top; if (now.up) best = n; });
     const level = (s: Session) => mean(hands.flatMap((h) => (s.kg[h] == null ? [] : [((s.kg[h] || 1) * worth(mean(s.reps[h]!), timed)) / ((sessions[0].kg[h] || 1) * worth(mean(sessions[0].reps[h] ?? [0]), timed))])));
     const since = Math.max(0, sessions.length - 1 - best), [x, y, z] = sessions.slice(-3).map(level), falling = since >= 2 && y < x * (1 - GAIN) && z < y * (1 - GAIN);
     // Weight that is meant to grow only after a few trainings has the right to stand that long.
     const on = placed(here, item, ex), rule = progressionOf(on.item, on.ex), after = Math.max(STUCK, rule.sessions + 1), asked = b.holds?.findLast((h) => h.key === key), waiting = asked && sessions.filter((s) => s.date > asked.date).length < 2;
     // With another progression still to try there is nothing to decide yet.
-    const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.walk || (on.walk.at === rule.path!.of - 1 && (on.walk.since >= rule.path!.after || (falling && on.walk.since >= 2)));
+    const stands = (since >= after || falling) && sessions.length > LEAST, tried = !on.path || (on.path.at === rule.path!.of - 1 && (on.path.since >= rule.path!.after || (falling && on.path.since >= 2)));
     const state: State = sessions.length < LEAST ? 'few' : since < 2 ? 'up' : stands && tried && !waiting ? 'stuck' : 'check';
-    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, rising: sessions.length > 1 && level(sessions.at(-1)!) > level(sessions.at(-2)!) * 1.005, strained: since >= 2 && item.protocol.type !== 'max' && list.slice(-2).every((x) => x.i.effort === 'hard') && level(sessions.at(-1)!) < level(sessions[best]) * 0.99, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.walk?.moves ?? []).map((m) => ({ date: m.date, ...(m.back ? { back: m.back } : {}), name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
+    out.push({ key: `${key}|${place}`, exerciseId: ex.id, name: ex.name, item, place, hands, state, sessions, best, since, after, falling, rising: sessions.length > 1 && level(sessions.at(-1)!) > level(sessions.at(-2)!) * 1.005, strained: since >= 2 && item.protocol.type !== 'max' && list.slice(-2).every((x) => x.item.effort === 'hard') && level(sessions.at(-1)!) < level(sessions[best]) * 0.99, stands: stands && (!waiting || !tried), ...(rule.path ? { path: { name: presetName(rule), at: rule.path.at, of: rule.path.of, after: rule.path.after } } : {}), moves: (on.path?.moves ?? []).map((m) => ({ date: m.date, ...(m.back ? { back: m.back } : {}), name: presetName(progressionOf({ ...item, at: m.at }, on.ex)) })) });
   }
   return out;
 }

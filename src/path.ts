@@ -1,5 +1,5 @@
 import { presets } from './methods.ts';
-import type { Hand, Path, PathFor, PerHand, PlanItem, Preset, Role } from './types.ts';
+import type { Path, PathFor, PlanItem, Preset, Role } from './types.ts';
 
 /** What a path is for; every lift takes the one for its own purpose. */
 export const PATH_FOR: [PathFor, string][] = [['strength', 'Siła'], ['size', 'Hipertrofia'], ['iso', 'Iso']];
@@ -40,44 +40,4 @@ export function stepsOf(path: Path, i: PlanItem, kinds: string[], big: boolean):
   if (i.protocol.type === 'reps' && climb && i.protocol.repsMax) out = out.map((x) => (x.rule.kind === 'weight' ? climb : x));
   if (big && i.protocol.type === 'reps') { const n = out.findIndex((x) => x.rule.kind !== 'weight'); out = n > 0 ? out.slice(n) : n < 0 && climb ? [climb, ...out] : out; }
   return out.filter((x, n) => out.indexOf(x) === n);
-}
-
-export interface Mark { date: string; kg: PerHand; reps: Partial<Record<Hand, number[]>> }
-/** One repetition more in one set already counts, rounding does not. */
-export const GAIN = 0.005;
-export const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
-/** Repetitions or seconds that a heavier or lighter weight is worth, as in `mark`. */
-export const worth = (r: number, timed: boolean) => 1 + r / (timed ? 60 : 30);
-/** Tells of each next session whether any hand did better than before; more weight always counts, repetitions only at the same weight. */
-export function better(hands: Hand[], timed: boolean, sets: number): (s: Mark) => boolean {
-  const top: Partial<Record<Hand, { kg: number; r: number }>> = {};
-  return (s) => {
-    let up = false;
-    for (const h of hands) {
-      const kg = s.kg[h], t = top[h];
-      if (kg == null || !s.reps[h]) continue;
-      // More sets are a step forward too, but only as a sum.
-      const r = mean(s.reps[h]!) * (1 + 0.012 * Math.max(0, s.reps[h]!.length - sets));
-      if (r > 0 && (!t || kg > t.kg || (kg === t.kg && worth(r, timed) > worth(t.r, timed) * (1 + GAIN)))) { top[h] = { kg, r }; up = true; }
-    }
-    return up;
-  };
-}
-export interface Walk { /** The step it is on. */ at: number; /** The last session was the one that ended the step before. */ fresh: boolean; /** Sessions without a gain on this step. */ since: number; /** When each next step began. */ moves: { date: string; at: number; back?: true }[]; /** The last session took it back to an earlier step. */ back: boolean }
-/**
- * Goes through the sessions, oldest first: a step lasts as long as it works, then comes the next one. The last one stays.
- * More weight on a step with a way `back` takes it there. */
-export function walk(list: Mark[], hands: Hand[], timed: boolean, sets: number, of: number, after: number, ways?: Record<number, number>): Walk {
-  let at = 0, since = 0, fresh = false, is = better(hands, timed, sets), last: Mark | null = null, eased = false, back = false;
-  const moves: Walk['moves'] = [];
-  for (const s of list) {
-    // Taking weight off is a new start, once on each step: otherwise nothing would count until the old weight is back.
-    if (!eased && last && hands.every((h) => s.kg[h] != null && last!.kg[h] != null && s.kg[h]! < last!.kg[h]!)) { is = better(hands, timed, sets); eased = true; }
-    const to = ways?.[at];
-    back = to != null && !!last && hands.every((h) => s.kg[h] != null && last!.kg[h] != null && s.kg[h]! > last!.kg[h]!);
-    if (back) { at = to!; eased = false; is = better(hands, timed, sets); moves.push({ date: s.date, at, back: true }); }
-    since = is(s) ? 0 : since + 1; fresh = false; last = s;
-    if (since >= after && at < of - 1) { at++; since = 0; fresh = true; eased = false; is = better(hands, timed, sets); moves.push({ date: s.date, at }); }
-  }
-  return { at, fresh, since, moves, back };
 }
