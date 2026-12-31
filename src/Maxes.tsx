@@ -63,7 +63,7 @@ export function Maxes() {
             <div className="column">
             {out && (() => {
               const est = out.e.map((e) => ({ h: e.hand, e }));
-              return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : 'z ćwiczeń na te same mięśnie, ich przyrost liczę najwyżej za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div></div>;
+              return est.length > 0 && <div className="lines"><div><span>Dziś szacunkowo<small>{est[0].e.same ? 'z treningów tego ćwiczenia od ostatniego testu' : est[0].e.from.every((x) => x.part === 1) ? 'zakładam, że rośnie tak jak ćwiczenia planu, poprawi to test' : 'z ćwiczeń na te same mięśnie, ich przyrost liczę najwyżej za pół'}</small></span><b>{est.map(({ h, e }) => `${hand(h)}${fmt(Math.round(e.y * 10) / 10)}`).join(' · ')} kg</b></div></div>;
             })()}
             {own && ex && <MaxChart ex={ex} m={own} f={out?.f ?? []} plan={plan} now={now} height={250} full />}
             {out && out.f.length > 0 && <div className="facts"><h3>Prognoza</h3><Ahead f={out.f} now={now} /></div>}

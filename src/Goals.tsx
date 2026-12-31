@@ -37,8 +37,8 @@ const pct = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${one(Math.abs(n)
 /** Which lifts moved the estimate, so that the number can be checked. */
 export const EstimateWhy = ({ e }: { e: Estimate & { hand?: string } }) => (
   <details className="estwhy"><summary>Skąd szacunek na dziś{e.hand === 'P' && ' (prawa)'}</summary>
-    <div className="lines">{e.from.slice(0, 5).map((x) => <div key={x.name}><span>{x.name}<small>{x.part === 1 ? 'to samo ćwiczenie, liczy się w całości' : `te same mięśnie, liczę ${Math.round(x.part * 100)}% przyrostu`}</small></span><b>{pct(x.gain)}</b></div>)}</div>
-    <small className="muted">Przyrost serii roboczych od ostatniego testu. {e.same ? '' : 'Siła przenosi się między ćwiczeniami tylko częściowo, więc to ostrożny szacunek. '}Prawdziwy maks pokaże test.</small>
+    <div className="lines">{e.from.slice(0, 5).map((x) => <div key={x.name}><span>{x.name}<small>{x.own ? 'to samo ćwiczenie, liczy się w całości' : x.part === 1 ? 'plan jest sprawdzany tym maksem, liczę cały przyrost' : `te same mięśnie, liczę ${Math.round(x.part * 100)}% przyrostu`}</small></span><b>{pct(x.gain)}</b></div>)}</div>
+    <small className="muted">Przyrost serii roboczych od ostatniego testu. {e.same ? '' : e.from.every((x) => x.part === 1) ? 'Zakładam, że maks rośnie tak jak ćwiczenia planu. ' : 'Siła przenosi się między ćwiczeniami tylko częściowo, więc to ostrożny szacunek. '}Prawdziwy maks pokaże test.</small>
   </details>
 );
 /** Results so far, twelve weeks of forecast and the goal. */

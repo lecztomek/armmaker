@@ -56,6 +56,14 @@ test('a max nobody trains moves with lifts for the same muscles, wherever they a
   assert.ok(Math.abs(e.y - 60 * (1 + e.from[0].gain / 2)) < 0.01, String(e.y));
   assert.ok(e.from[0].gain > 0);
   assert.equal(estimateMax(s('row'), 'P', l, now), null, 'other muscles say nothing');
+  const planned = { ...plan, tests: ['cupMax', 'row'] }, l2 = lifts(all, list, [planned]), full = estimateTrack(s('cupMax'), 'P', l2, now)!;
+  assert.ok(Math.abs(full.y - 60 * (1 + e.from[0].gain)) < 0.01, 'the plan is measured by it: it grows like the plan');
+  assert.deepEqual([full.same, full.from[0].part, full.from[0].own], [false, 1, false]);
+  assert.equal(estimateMax(s('row'), 'P', l2, now), null, 'pinned, but nothing trains it');
+  const by = (b: Block) => builders(s('cupMax'), b, list, l2, now);
+  assert.deepEqual([by(planned)[0].part, by(planned)[0].share, builtPace(by(planned))! / builtPace(by(plan))!].map((x) => Math.round(x * 100) / 100), [1, 1, 2]);
+  const lo = (same: boolean) => at(forecast(s('cupMax'), 'P', [], now, { ...full, same })!, addDays(now, 56))!;
+  assert.ok(Math.abs(lo(true).lo - lo(false).lo - (full.y - 60) / 2) < 0.01 && lo(true).mid === lo(false).mid);
 });
 
 test('what is trained drives the forecast of a max', () => {

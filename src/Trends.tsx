@@ -21,7 +21,7 @@ type Plan = ReturnType<typeof phases>;
 function Lift({ series, list, every, plan, inline, setKey }: { series: Series; list: Series[]; every: Series[]; plan: Plan; inline?: boolean; setKey: (key: string) => void }) {
   const s = useStore(), now = today(), wide = useWide(), current = plan.find((p) => p.to >= now && p.from <= now);
   const focus = (dir: string) => current?.focus(dir) === 'progress';
-  const { usual: pace, e: found, f: forecasts } = maxOutlook(series, { series: every, all: lifts(s.workouts, s.exercises), plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') });
+  const { usual: pace, e: found, f: forecasts } = maxOutlook(series, { series: every, all: lifts(s.workouts, s.exercises, s.blocks), plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') });
   const est = series.hands.map((h) => ({ h, e: found.find((x) => x.hand === h) ?? null }));
   const marks = planChanges(s.workouts, s.blocks, s.exercises).filter((c) => c.exerciseId === series.exerciseId && series.points.some((p) => p.date === c.date)).map((c) => ({ date: c.date, text: c.what.join(', ') }));
   const last = Object.fromEntries(series.hands.map((h) => [h, series.points.filter((p) => p.kg[h] != null).at(-1)?.kg[h]]));
@@ -37,7 +37,7 @@ function Lift({ series, list, every, plan, inline, setKey }: { series: Series; l
         {standing && <PlateauPanel key={`stands-${series.key}`} p={standing} />}
         <ProgressChart key={series.key} series={series} forecasts={near} plan={plan} goals={{}} now={now} marks={marks} height={wide ? 380 : 250} />
         {stuck >= 4 && !standing && <p className="notice">⚠ Stagnacja: ciężar nie wzrósł od {stuck} sesji.</p>}
-        {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z ćwiczeń na te same mięśnie od ostatniego testu, liczonych najwyżej za połowę'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
+        {est.some((x) => x.e) && <div className="facts"><div><span>Szacowany maks dziś<small>{est.some((x) => x.e?.same) ? 'z serii roboczych od ostatniego testu' : 'z przyrostu ćwiczeń na te same mięśnie od ostatniego testu'}</small></span><b>{est.flatMap(({ h, e }) => (e ? [`${tag(h)}${one(e.y)}`] : [])).join(' · ')} kg</b></div></div>}
         {forecasts.length > 0 && (
           <div className="facts">
             <h3>Prognoza</h3>

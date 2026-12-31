@@ -110,7 +110,7 @@ export function ownSlope(all: Series[], s: Series, plan: Phase[]): number | null
  * the more it leans on the user's other exercises or, without them, on a typical pace. The clock runs only while
  * the direction is being developed, so in plans that merely maintain it the line stays flat.
  */
-export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number; track?: { date: string; y: number }[] } | null, others?: number | null, /** Growth of the lifts that build this max, a part of the weight per 4 weeks. */ lifts?: number | null): Forecast | null {
+export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?: { date: string; y: number; /** False: read from other exercises. */ same?: boolean; track?: { date: string; y: number }[] } | null, others?: number | null, /** Growth of the lifts that build this max, a part of the weight per 4 weeks. */ lifts?: number | null): Forecast | null {
   const pts = marks(s, hand), tested = pts.at(-1);
   if (!tested) return null;
   const until = addDays(now, HORIZON);
@@ -135,14 +135,16 @@ export function forecast(s: Series, hand: Hand, plan: Phase[], now: string, est?
   } : (d: string) => { const w = clock.get(d)! - w0; return Math.min(b * Math.log((1 + base + w) / (1 + base)), last.y * GAIN_CAP * (w / 8)); };
   const points: FPoint[] = tested !== last ? [{ date: tested.date, mid: tested.y, lo: tested.y, hi: tested.y }] : [];
   const unsure = tested !== last ? 0.02 : 0;
+  // Read from other exercises: maybe only half of their gain came over, so the range reaches that low.
+  const maybe = (y: number) => (est?.same === false && tested !== last ? Math.max(0, y - tested.y) / 2 : 0);
   // The way between the last test and today, as the training shows it.
-  if (tested !== last) for (const t of est?.track ?? []) if (t.date > tested.date && t.date < last.date) points.push({ date: t.date, mid: t.y, lo: t.y * (1 - unsure), hi: t.y * (1 + unsure) });
-  points.push({ date: last.date, mid: last.y, lo: last.y * (1 - unsure), hi: last.y * (1 + unsure) });
+  if (tested !== last) for (const t of est?.track ?? []) if (t.date > tested.date && t.date < last.date) points.push({ date: t.date, mid: t.y, lo: t.y * (1 - unsure) - maybe(t.y), hi: t.y * (1 + unsure) });
+  points.push({ date: last.date, mid: last.y, lo: last.y * (1 - unsure) - maybe(last.y), hi: last.y * (1 + unsure) });
   // Weekly, plus plan borders so that every change of direction is visible.
   const stops = new Set(plan.flatMap((p) => [p.from, p.to]));
   for (let d = addDays(last.date, 1), k = 1; d <= until; d = addDays(d, 1), k++) if (k % 7 === 0 || stops.has(d) || d === until) {
     const g = gain(d), noise = last.y * Math.min(0.08, Math.hypot(error, 0.01 * Math.sqrt(daysBetween(last.date, d) / 7)));
-    points.push({ date: d, mid: last.y + g, lo: last.y + g * 0.5 - noise, hi: last.y + g * 1.5 + noise });
+    points.push({ date: d, mid: last.y + g, lo: last.y - maybe(last.y) + g * 0.5 - noise, hi: last.y + g * 1.5 + noise });
   }
   const curve: Forecast['curve'] = [];
   if (own && pts.length > 2) for (let d = pts[0].date, k = 0; d <= tested.date; d = addDays(d, 1), k++) if (k % 7 === 0 || d === tested.date) curve.push({ date: d, v: own.a + own.b * Math.log(1 + clock.get(d)!) });

@@ -18,12 +18,12 @@ export function Builders({ by, f, now }: { by: Builder[]; f: Forecast[]; now: st
     <div className="builders">
       <h3>Co buduje ten maks</h3>
       {by.length ? <div className="lines">{by.map((r) => (
-        <div key={r.id}><span>{r.name}<small>{r.same ? 'to samo ćwiczenie' : r.part >= 0.45 ? 'te same mięśnie' : 'część tych mięśni'} · {plural(Math.round(r.sets), 'seria', 'serie', 'serii')} na tydzień</small></span>
+        <div key={r.id}><span>{r.name}<small>{r.same ? 'to samo ćwiczenie' : r.fit >= 0.9 ? 'te same mięśnie' : 'część tych mięśni'} · {plural(Math.round(r.sets), 'seria', 'serie', 'serii')} na tydzień</small></span>
           <b className={r.growth == null ? 'muted' : r.growth > 0.005 ? 'up' : r.growth < -0.005 ? 'down' : 'muted'}>{r.growth == null ? <small>za mało treningów</small> : <>{r.growth > 0.005 ? '▲ ' : r.growth < -0.005 ? '▼ ' : ''}{pct(r.growth)}<small>na 4 tyg.</small></>}</b>
           <span className="track" role="img" aria-label={`${Math.round(r.share * 100)}% wpływu na ten maks`}><i style={{ width: `${r.share * 100}%` }} /></span></div>
       ))}</div> : <p className="notice">W obecnym planie nic nie ćwiczy tych mięśni, więc ten maks raczej nie urośnie.</p>}
       {known && ahead.length > 0 && <div className="ahead"><span>Jeśli dalej tak pójdzie, za 8 tygodni</span><b>ok. {ahead.join(' · ')} kg</b></div>}
-      {by.length > 0 && <small className="muted">{known ? `Pasek: ile dane ćwiczenie dokłada do tego maksa.${by.some((r) => r.same && r.growth != null) ? ' Prognoza idzie za tym samym ćwiczeniem.' : ' Siła przenosi się tylko częściowo, więc maksowi liczę najwyżej połowę wzrostu tych ćwiczeń.'}` : 'Po 3 treningach w co najmniej 2 tygodnie zobaczysz, jak ćwiczenia rosną i ile to da maksowi.'}</small>}
+      {by.length > 0 && <small className="muted">{known ? `Pasek: ile dane ćwiczenie dokłada do tego maksa.${by.some((r) => r.same && r.growth != null) ? ' Prognoza idzie za tym samym ćwiczeniem.' : by.every((r) => r.part === 1) ? ' Ten maks sprawdza plan, więc zakładam, że rośnie tak jak te ćwiczenia. Poprawi to test.' : ' Siła przenosi się tylko częściowo, więc maksowi liczę najwyżej połowę wzrostu tych ćwiczeń.'}` : 'Po 3 treningach w co najmniej 2 tygodnie zobaczysz, jak ćwiczenia rosną i ile to da maksowi.'}</small>}
     </div>
   );
 }

@@ -17,7 +17,7 @@ const L = 34, R = 6;
 
 /** Everything the charts share, computed once per screen. */
 export function useInsight() {
-  const s = useStore(), now = today(), plan = phases(s.workouts, s.blocks, s.exercises, now), all = lifts(s.workouts, s.exercises), series = allSeries(s.workouts, s.exercises);
+  const s = useStore(), now = today(), plan = phases(s.workouts, s.blocks, s.exercises, now), all = lifts(s.workouts, s.exercises, s.blocks), series = allSeries(s.workouts, s.exercises);
   return { s, now, plan, all, series, results: planResults(s.workouts, s.blocks, s.exercises, plan, all, series, now) };
 }
 
