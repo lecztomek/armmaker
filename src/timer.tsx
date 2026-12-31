@@ -8,21 +8,30 @@ function finishSignal() {
   navigator.vibrate?.([200, 80, 200, 80, 300]);
 }
 
-/** Keeps the screen on while mounted, so the timers can be seen. */
-export function useWakeLock() {
+/**
+ * Keeps the screen on while mounted, so the timers can be seen. The phone takes that back whenever the app leaves the screen, and Safari
+ * gives it again only after a tap, so every tap asks for it when it is missing. True: the phone refuses.
+ */
+export function useWakeLock(): boolean {
+  const [refused, setRefused] = useState(false);
   useEffect(() => {
-    let lock: WakeLockSentinel | null = null, alive = true;
-    const get = async () => {
-      if (document.visibilityState !== 'visible') return;
+    let lock: WakeLockSentinel | null = null, alive = true, asking = false;
+    const get = async (tapped: boolean) => {
+      if (asking || (lock && !lock.released) || document.visibilityState !== 'visible') return;
+      asking = true;
       try {
-        lock = await navigator.wakeLock?.request('screen');
-        if (!alive) void lock?.release();
-      } catch { /* not supported or low battery */ }
+        lock = await navigator.wakeLock.request('screen');
+        if (alive) setRefused(false); else void lock.release();
+      } catch { if (tapped && alive) setRefused(true); /* not supported, low power mode, or no tap yet */ }
+      asking = false;
     };
-    void get();
-    document.addEventListener('visibilitychange', get);
-    return () => { alive = false; document.removeEventListener('visibilitychange', get); void lock?.release(); };
+    const back = () => void get(false), tap = () => void get(true);
+    back();
+    document.addEventListener('visibilitychange', back);
+    document.addEventListener('click', tap, true);
+    return () => { alive = false; document.removeEventListener('visibilitychange', back); document.removeEventListener('click', tap, true); void lock?.release(); };
   }, []);
+  return refused;
 }
 function useNow(ms: number) {
   const [now, set] = useState(Date.now);

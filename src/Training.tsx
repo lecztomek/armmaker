@@ -282,7 +282,7 @@ function Sparring({ w }: { w: Workout }) {
 
 function Session({ w }: { w: Workout }) {
   const s = useStore();
-  useWakeLock();
+  const sleeps = useWakeLock();
   const [rest, setRest] = useRest();
   const finishedItem = (i: WorkoutItem) => i.skipped || i.sets.every((x) => x.done);
   const [open, setOpen] = useState<string | null>(() => w.items.find((i) => !finishedItem(i))?.id ?? null);
@@ -394,6 +394,7 @@ function Session({ w }: { w: Workout }) {
       <button type="button" className="ghost wide" onClick={() => setPicking('new')}>+ Dodaj ćwiczenie</button>
       {running && <button type="button" className="primary wide" onClick={finish}>{isTest(w) ? 'Zakończ test' : w.past ? 'Zapisz trening' : 'Zakończ trening'}</button>}
       {wide && !running && <button type="button" className="primary wide" onClick={() => go(`historia/${w.id}`)}>Gotowe</button>}
+      {sleeps && running && !wide && <small className="muted">Telefon nie pozwala apce trzymać włączonego ekranu. Najczęściej winny jest tryb niskiego zużycia energii.</small>}
       <button type="button" className="danger" onClick={drop}>{isTest(w) ? 'Usuń test' : 'Usuń trening'}</button>
       {rest && !(wide && running && !w.past && w.items.length > 0) && <RestBar rest={rest} onChange={setRest} />}
       {picking && <ExercisePicker tests={isTest(w)} onPick={pick} onClose={() => setPicking(null)} />}

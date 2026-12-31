@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Exercise, Hand, PerHand, PlanItem } from './types.ts';
 import { methodOf, methodsOf, switchMethod } from './analysis.ts';
-import { answered, NOT_TIRED, repsText, REST, restAnswer, shiftHint, stuckHint, tiredHint } from './hints.ts';
+import { answered, easing, GO_ON, lightHint, NOT_TIRED, repsText, REST, restAnswer, shiftHint, stuckHint, tiredHint } from './hints.ts';
 import { fmt, hasWeight, isTimed, plural, protocolLabel, stepOf, today, typesOf, variantKey } from './logic.ts';
 import { useInsight } from './Insight.tsx';
 import { planSpan, proposal } from './length.ts';
@@ -27,14 +27,13 @@ const kgText = (kg: PerHand, hands: Hand[]) => hands.filter((h) => kg[h]).map((h
 export function StuckCard() {
   const { stuck: list, tired } = useHints(), stuck = list.map((x) => x.p);
   if (tired) return <TiredCard />;
-  if (!stuck.length) return null;
-  return (
+  return <><LightCard />{stuck.length > 0 && (
     <section className="card standing">
       <h2>{stuck.length === 1 ? `Stoi: ${stuck[0].name}` : `${plural(stuck.length, 'ćwiczenie stoi', 'ćwiczenia stoją', 'ćwiczeń stoi')}`}</h2>
       {stuck.length === 1 ? <><p>{[why(stuck[0]), kgText(stuck[0].sessions[stuck[0].best].kg, stuck[0].hands) && `najlepiej ${kgText(stuck[0].sessions[stuck[0].best].kg, stuck[0].hands)}\u00a0kg`].filter(Boolean).join(', ')}.</p><button type="button" className="primary wide" onClick={() => go(`postep/wyniki/${stuck[0].exerciseId}`)}>Wybierz, co dalej</button></>
         : <div className="standlist">{stuck.map((p) => <button type="button" key={p.key} onClick={() => go(`postep/wyniki/${p.exerciseId}`)}><span><b>{p.name}</b><small>{why(p)}</small></span><b>Wybierz ›</b></button>)}</div>}
     </section>
-  );
+  )}</>;
 }
 
 /** Everything the app advises about the running plan right now. */
@@ -45,7 +44,8 @@ export function useHints() {
   const x = block && length?.kind !== 'longer' ? focusShift(block, s.exercises, ratios, span, status(s.workouts, block, s.exercises, now).verdict, now) : null;
   // One question at a time: single exercises wait until tiredness is ruled out.
   const said = block && restAnswer(block, now), tired = said ? null : tiredHint(states);
-  return { block, now, states, tired, resting: said === REST, stuck: (tired || said === REST ? [] : stuckOnes(states)).map((p) => ({ p, hint: stuckHint(p) })), length, // Results that stopped may only mean tiredness; the end of the plan does not.
+  const ease = !!block && easing(s.blocks, now), light = block && !tired && said !== REST ? lightHint(s.workouts, s.blocks, states, now) : null;
+  return { block, now, states, tired, ease, light, resting: said === REST, stuck: (tired || said === REST ? [] : stuckOnes(states)).map((p) => ({ p, hint: stuckHint(p) })), length, // Results that stopped may only mean tiredness; the end of the plan does not.
     shift: block && x && !tired && !(said === REST && x.why === 'stopped') ? shiftHint(x, ratios!.list, block) : null };
 }
 /** Most lifts stand at once. */
@@ -59,6 +59,21 @@ export function TiredCard({ full }: { /** With all the reasons. */ full?: boolea
       {full ? <ul className="reasons">{tired.why.map((x) => <li key={x}>{x}</li>)}</ul> : <p>{tired.why[0]}.</p>}
       <p>Zrób lżejszy tydzień. W ćwiczeniach, które stoją, ten sam ciężar i połowa serii. To, co rośnie, rób normalnie.</p>
       <div className="actions"><button type="button" className="primary" onClick={() => say(REST)}>{REST}</button><button type="button" className="ghost" onClick={() => say(NOT_TIRED)}>{NOT_TIRED}</button>{!full && <button type="button" className="ghost" onClick={() => go('postep/podpowiedzi')}>Dlaczego?</button>}</div>
+    </section>
+  );
+}
+/** A lighter week after long weeks at the limit: offered while things still grow, then recalled for as long as it lasts. */
+export function LightCard({ full }: { full?: boolean }) {
+  const { block, light, ease, now } = useHints();
+  if (ease) return <section className="card standing"><h2>Lżejszy tydzień</h2><p>W każdym ćwiczeniu ten sam ciężar i połowa serii, a z 3 serii zrób 2. Potem wracasz do normalnych serii.</p></section>;
+  if (!block || !light) return null;
+  const say = (answer: string) => save('blocks', answered(block, light, answer, now));
+  return (
+    <section className="card standing">
+      <h2>{light.title}</h2>
+      {full ? <ul className="reasons">{light.why.map((x) => <li key={x}>{x}</li>)}</ul> : <p>{light.why[0]}.</p>}
+      <p>Możesz zrobić jeden lżejszy tydzień: ten sam ciężar i połowa serii. Jeśli czujesz się dobrze, jedź dalej.</p>
+      <div className="actions"><button type="button" className="primary" onClick={() => say(REST)}>{REST}</button><button type="button" className="ghost" onClick={() => say(GO_ON)}>{GO_ON}</button>{!full && <button type="button" className="ghost" onClick={() => go('postep/podpowiedzi')}>Dlaczego?</button>}</div>
     </section>
   );
 }

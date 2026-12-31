@@ -1,5 +1,5 @@
 import type { Block, Exercise, Workout } from './types.ts';
-import { blockWorkouts, daysBetween, fmt, fmtDate, isTimed, plural, protocolLabel, variantKey } from './logic.ts';
+import { addDays, blockWorkouts, daysBetween, fmt, fmtDate, isTimed, plural, protocolLabel, variantKey } from './logic.ts';
 import { mostStuck, plateaus, standing, stuckOnes, type Plateau, type Session } from './plateau.ts';
 import type { Shift } from './shift.ts';
 import type { RatioView } from './ratios.ts';
@@ -32,6 +32,26 @@ export const REST = 'Lżejszy tydzień', NOT_TIRED = 'To nie zmęczenie';
 const RESTING = 14;
 /** What was said about tiredness lately, if anything. */
 export const restAnswer = (b: Block, now: string) => b.answers?.findLast((a) => a.key === 'tired' && daysBetween(a.date, now) < RESTING)?.answer;
+/** This long without a lighter week, this much of it only just; asked again after `AGAIN` when turned down. */
+const LONG = 42, MOSTLY = 0.6, AGAIN = 21, EASY = 7;
+export const GO_ON = 'Jadę dalej';
+const lighter = (blocks: Block[], now: string) => blocks.flatMap((b) => b.answers ?? []).filter((a) => (a.key === 'light' || (a.key === 'tired' && a.answer === REST)) && a.date <= now).sort((a, z) => a.date.localeCompare(z.date)).at(-1);
+/** The lighter week is on. */
+export const easing = (blocks: Block[], now: string) => { const a = lighter(blocks, now); return a?.key === 'light' && a.answer === REST && daysBetween(a.date, now) < EASY; };
+/**
+ * Long weeks at the limit, also when they bring results: a lighter week is offered, never pressed. Goes across plans, because a new
+ * plan is no rest. A break does it by itself, and so does a week that was already taken.
+ */
+export function lightHint(ws: Workout[], blocks: Block[], list: Plateau[], now: string): Hint | null {
+  const said = lighter(blocks, now), from = addDays(now, -LONG);
+  if (said && daysBetween(said.date, now) < (said.answer === REST ? LONG + EASY : AGAIN)) return null;
+  const done = ws.filter((w) => w.status === 'done' && (w.kind === 'training' || w.kind === 'free') && w.date <= now), days = [...new Set(done.map((w) => w.date))].sort(), first = days.findLastIndex((d) => d <= from);
+  if (first < 0 || [...days.slice(first), now].some((d, n, all) => n > 0 && daysBetween(all[n - 1], d) > 8)) return null;
+  const rated = done.filter((w) => w.date > from).flatMap((w) => w.items).filter((i) => i.role !== 'rehab' && (i.protocol.type === 'reps' || i.protocol.type === 'iso') && (i.effort === 'easy' || i.effort === 'ok' || i.effort === 'hard'));
+  const hard = rated.filter((i) => i.effort === 'hard').length / rated.length, up = list.filter((p) => p.state === 'up').length;
+  if (rated.length < 12 || hard < MOSTLY) return null;
+  return { key: 'light', title: 'Długo jedziesz na granicy', why: ['Ponad 6 tygodni bez lżejszego tygodnia i bez przerwy', `„Ledwo” w ${Math.round(hard * 100)}% ćwiczeń z tego czasu`, ...(up ? [`Dalej rośnie: ${plural(up, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}, więc to propozycja, a nie konieczność`] : []), 'Ścięgna odpoczywają wolniej niż mięśnie'] };
+}
 export const shiftHint = (x: Shift, list: RatioView[], b: Block): Hint => {
   const v = list.find((r) => r.exercise.id === x.weak.exercise.id);
   return { key: 'shift', title: `Pora zmienić plan: ${x.weak.exercise.name}`, why: [
