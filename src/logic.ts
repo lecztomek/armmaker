@@ -545,7 +545,7 @@ export function jumpOf(ex?: Exercise): number {
   const kgs = ex ? handsOf(ex.twoHanded).map((h) => ex.work?.[h]).filter((n): n is number => !!n) : [], kg = Math.min(...kgs);
   return ex && kgs.length ? addKg(kg, { on: true, step: ex.step || 0.5, pct: DEFAULT_PCT, sessions: 1 }, ex) / kg : 0;
 }
-const BREAK = 21;
+const BREAK = 21, PAUSE = 14;
 export const markOf = (w: Workout, i: WorkoutItem): Mark => {
   const kg: PerHand = {}, reps: Mark['reps'] = {};
   for (const h of handsOf(i.twoHanded)) {
@@ -571,7 +571,8 @@ export function placed<T extends PlanItem>(list: { w: Workout; i: WorkoutItem }[
 export function onPath<T extends PlanItem>(ws: Workout[], cur: Workout, item: T, ex?: Exercise) {
   const key = variantKey(item), all = ws.filter((w) => w.id !== cur.id && w.status === 'done' && newestFirst(cur, w) < 0 && (!ex?.perLocation || w.location === cur.location)).sort(newestFirst)
     .flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i)).map((i) => ({ w, i })));
-  return placed(all.filter((x) => x.w.blockId === cur.blockId).reverse(), { ...item, protocol: { ...asPlanned(item), ...('baseSets' in item && item.baseSets ? { sets: item.baseSets as number } : {}) } }, ex, all[0] && lastWeights(all[0].i));
+  // The path starts anew after a break, already in the first training back.
+  return placed(all[0] && daysBetween(all[0].w.date, cur.date) >= BREAK ? [] : all.filter((x) => x.w.blockId === cur.blockId).reverse(), { ...item, protocol: { ...asPlanned(item), ...('baseSets' in item && item.baseSets ? { sets: item.baseSets as number } : {}) } }, ex, all[0] && lastWeights(all[0].i));
 }
 /** The next training of a plan, before anything is known about it. */
 export const nextWorkout = (blockId: string, location: string, date: string): Workout => ({ id: '', kind: 'training', blockId, blockName: '', dayIndex: null, title: '', date, location, startedAt: Infinity, finishedAt: null, status: 'active', items: [] });
@@ -695,6 +696,21 @@ function tooHeavy(past: WorkoutItem[], item: PlanItem, g: Progression, ex?: Exer
  * when reps or seconds grow, what was reached the last time.
  */
 export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: Exercise): Suggestion[] {
+  const list = byRule(ws, cur, item, known), key = variantKey(item);
+  const past = list.length ? ws.filter((w) => w.id !== cur.id && w.status === 'done' && newestFirst(cur, w) < 0 && (!known?.perLocation || w.location === cur.location)).sort(newestFirst).flatMap((w) => w.items.filter((i) => variantKey(i) === key && hasResult(i)).map((i) => ({ i, date: w.date }))) : [];
+  const away = past.length ? daysBetween(past[0].date, cur.date) : 0;
+  // An exercise done every two weeks anyway has no break in that.
+  if (away < PAUSE || past[0].i.effort === 'pain' || (away < BREAK && past[1] && daysBetween(past[1].date, past[0].date) >= PAUSE)) return list;
+  // After a break nothing is added: two weeks take no strength away, longer ones a little, and it comes back fast.
+  const off = away < BREAK ? 0 : away < 2 * BREAK ? 0.05 : 0.1, step = stepOf(progressionOf(item, known), known), days = plural(away, 'dzień', 'dni', 'dni');
+  return list.map((x) => {
+    const kg = lastWeights(past[0].i)[x.hand], turned = !!past[0].i.baseReps !== (progressionOf(onPath(ws, cur, item, known).item, known).kind === 'heavy');
+    if (!off || !kg) return x.unit === 'kg' ? { ...x, to: turned ? x.to : Math.min(x.from, x.to), ...(x.secs && kg ? { secs: { from: x.secs.from, to: x.secs.from } } : {}), ok: 0, why: `${days} przerwy, najpierw powtórz to samo` } : { ...x, to: x.from, ok: 0, why: `${days} przerwy, najpierw powtórz to samo` };
+    const from = x.unit === 'kg' ? Math.min(turned ? x.to : kg, x.to) : kg, to = Math.max(step, Math.min(moved(from, -step, step), onGrid(from * (1 - off), step)));
+    return { hand: x.hand, unit: 'kg', from: kg, to, ok: 0, need: x.need, ...(x.sets ? { sets: x.sets } : {}), why: `${days} przerwy, zaczynasz lżej` };
+  });
+}
+function byRule(ws: Workout[], cur: Workout, item: WorkoutItem, known?: Exercise): Suggestion[] {
   const on = onPath(ws, cur, item, known), ex = on.ex, rule = progressionOf(on.item, ex), heavy = rule.kind === 'heavy', q = asPlanned(item), p: Protocol = heavy ? { ...q, reps: rule.goal!, repsMax: rule.top! } : q,
     g: Progression = heavy ? { ...rule, kind: 'double' } : rule, need = g.sessions, now = { ...on.item, protocol: p };
   if (!progressionLabel(on.item, ex)) return [];
@@ -801,7 +817,7 @@ export function suggest(ws: Workout[], cur: Workout, item: WorkoutItem, known?: 
 
 export interface NextLine { up: boolean; text: string }
 /** What the next session of an exercise will offer, in words. Only for its newest result: the older ones are already answered. */
-export function nextTime(ws: Workout[], w: Workout, i: WorkoutItem, exercises: Exercise[], blocks: Block[]): NextLine[] {
+export function nextTime(ws: Workout[], w: Workout, i: WorkoutItem, exercises: Exercise[], blocks: Block[], /** The day it is told for; without it as if nothing was missed. */ now = ''): NextLine[] {
   const ex = exercises.find((e) => e.id === i.exerciseId), key = variantKey(i);
   if (w.status !== 'done' || i.protocol.type === 'test' || i.protocol.type === 'free' || !hasResult(i)) return [];
   const newer = ws.some((x) => x.id !== w.id && x.status === 'done' && newestFirst(x, w) < 0 && (!ex?.perLocation || x.location === w.location) && x.items.some((y) => variantKey(y) === key && hasResult(y)));
@@ -809,7 +825,7 @@ export function nextTime(ws: Workout[], w: Workout, i: WorkoutItem, exercises: E
   // The plan may have a different progression by now, and the next session goes by the plan.
   const plan = blocks.find((b) => b.id === w.blockId)?.days.flatMap((d) => d.items).find((x) => variantKey(x) === key), item: WorkoutItem = plan && ex ? makeItem(plan, ex) : i;
   if (!progressionLabel(item, ex)) return [{ up: false, text: 'to samo, bez progresji w planie' }];
-  const lines = suggest(ws, { ...w, id: '', date: '9999-12-31' }, item, ex).map((t): NextLine & { hand: Hand } => {
+  const lines = suggest(ws, { ...w, id: '', date: [now, addDays(w.date, 1)].sort()[1] }, item, ex).map((t): NextLine & { hand: Hand } => {
     const up = t.to !== t.from || !!t.total, why = t.why ?? (t.need > 1 && !up ? `udane sesje: ${t.ok} z ${t.need}` : '');
     const text = t.total ? `pobij razem ${fmt(t.from)} powt.` : t.to === t.from ? `zostaje ${fmt(t.from)} ${t.unit}` : `${fmt(t.from)} → ${fmt(t.to)} ${t.unit}`;
     return { hand: t.hand, up: up || (t.sets ?? 0) > (i.protocol.sets ?? 0), text: why ? `${text} (${why})` : text };

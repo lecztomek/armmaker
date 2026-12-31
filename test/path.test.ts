@@ -14,7 +14,7 @@ const iso = { type: 'iso' as const, reps: null, secs: 10 };
 const kind = (e: Exercise, i = I()) => { const g = progressionOf(i, e); return [g.kind, g.top ?? g.goal]; };
 type Row = [kg: number, reps: number[]];
 const run = (rows: Row[], i: PlanItem, e: Exercise): Workout[] => rows.map(([kg, r], n) => ({ ...nextWorkout('b', 'Dom', addDays('2026-01-01', n * 6)), id: `w${n}`, startedAt: n, finishedAt: n, status: 'done', items: [{ ...makeItem(i, e), sets: r.map((x) => ({ done: true, w: { B: kg }, r: { B: x } })) }] }));
-const next = (rows: Row[], i = I(), e = E()) => { const ws = run(rows, i, e), cur = { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [makeItem(i, e)] }; return { ws, cur, tip: suggest(ws, cur, cur.items[0], e)[0], on: onPath(ws, cur, cur.items[0], e), set: prefill(cur, ws, [e]).items[0] }; };
+const next = (rows: Row[], i = I(), e = E()) => { const ws = run(rows, i, e), cur = { ...nextWorkout('b', 'Dom', addDays('2026-01-01', rows.length * 6)), items: [makeItem(i, e)] }; return { ws, cur, tip: suggest(ws, cur, cur.items[0], e)[0], on: onPath(ws, cur, cur.items[0], e), set: prefill(cur, ws, [e]).items[0] }; };
 const block = (i = I()): Block => ({ id: 'b', name: 'B', priorities: '', pos: 0, status: 'active', order: 1, days: [{ id: 'd', name: 'D', rest: false, items: [i] }] });
 const five = [5, 5, 5], bad = [5, 4, 4];
 
@@ -77,7 +77,7 @@ test('strength that stands goes heavier from fewer repetitions and climbs back t
   assert.equal(protocolLabel(a.ws.at(-1)!.items[0].protocol), '3×3–5');
   assert.equal(variantKey(a.ws.at(-1)!.items[0]), variantKey(a.i), 'still the same sets of the plan');
   // Another plan starts from the plain sets, with what fits them.
-  const next = prefill({ ...nextWorkout('other', 'Dom', '2026-06-01'), items: [makeItem(a.i, a.e)] }, a.ws, [a.e]).items[0];
+  const next = prefill({ ...nextWorkout('other', 'Dom', addDays(a.ws.at(-1)!.date, 6)), items: [makeItem(a.i, a.e)] }, a.ws, [a.e]).items[0];
   assert.deepEqual([next.w.B, next.sets[0].r.B, next.baseReps], [40, 5, undefined]);
   // A big step of weight goes this way from the start, and has to be earned with more repetitions.
   const b = lab(1.25, 20), c = lab(2.5, 25);
@@ -112,7 +112,7 @@ test('own paths: a list from the settings, one picked for an exercise, a fixed r
   assert.ok(!JSON.stringify([fixed, off]).includes('path'), 'only the choice is saved');
   assert.equal(progressionName(I({}, { progression: { on: true, step: 1, sessions: 1, kind: 'double', auto: { repsMax: null } } }), E()), 'Automatyczna');
 });
-const rated = (e: Exercise, i: PlanItem, rows: Row[], effort: Effort) => { const ws = run(rows, i, e); ws.at(-1)!.items[0].effort = effort; const cur = { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
+const rated = (e: Exercise, i: PlanItem, rows: Row[], effort: Effort) => { const ws = run(rows, i, e); ws.at(-1)!.items[0].effort = effort; const cur = { ...nextWorkout('b', 'Dom', addDays(ws.at(-1)!.date, 6)), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
 test('only just: strength waits, muscle goes on', () => {
   assert.equal(rated(E(), I(), [[40, five]], 'hard').to, 40);
   assert.equal(rated(E(), I({}, { role: 'size' }), [[40, [8, 8, 8]]], 'hard').to, 41);
@@ -154,7 +154,7 @@ test('the first time: tries lead to the working weight and are not work', () => 
   assert.deepEqual([two.warm!.length, two.w, two.found, warmText(two)], [1, { P: 25, L: 9 }, { L: true }, 'P 20 · L 10 kg']);
 });
 test('weight raised during the session: the last one counts', () => {
-  const go = (effort: Effort) => { const i = I({ reps: 8, repsMax: 11 }, { role: 'size' }), e = E(1.25), ws = run([[29, [8, 8, 8]]], i, e), it = ws[0].items[0]; it.sets[0].w.B = 26.5; it.sets[1].w.B = 27.5; it.effort = effort; const cur = { ...nextWorkout('b', 'Dom', '2026-12-31'), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
+  const go = (effort: Effort) => { const i = I({ reps: 8, repsMax: 11 }, { role: 'size' }), e = E(1.25), ws = run([[29, [8, 8, 8]]], i, e), it = ws[0].items[0]; it.sets[0].w.B = 26.5; it.sets[1].w.B = 27.5; it.effort = effort; const cur = { ...nextWorkout('b', 'Dom', addDays(ws.at(-1)!.date, 6)), items: [makeItem(i, e)] }; return suggest(ws, cur, cur.items[0], e)[0]; };
   assert.deepEqual([go('easy').from, go('easy').to], [29, 31.25]);
   assert.deepEqual([go('ok').to, go('ok').why], [29, 'najpierw wszystkie serie tym ciężarem']);
 });
@@ -169,4 +169,19 @@ test('nobody marks what is only kept up: few sets outside the priorities say it'
   const part = (x: Block) => partOf(x.days[0].items[1], other, keptBy(x, all));
   assert.deepEqual([part(b(1)), part(b(3)), part(b(1, ''))], ['maintain', 'progress', 'progress']);
   assert.equal(progressionOf(I({ reps: 10, repsMax: 13 }, { role: 'maintain' }), E(1.25, 20)).path!.name, 'Hipertrofia');
+});
+test('missed trainings: the same again after two weeks, lighter after three, and nothing grows meanwhile', () => {
+  const back = (rows: Row[], days: number, i = I(), e = E(1.25, 40)) => { const ws = run(rows, i, e), cur = { ...nextWorkout('b', 'Dom', addDays(ws.at(-1)!.date, days)), items: [makeItem(i, e)] }, it = prefill(cur, ws, [e]).items[0]; return [it.w.B, it.sets[0].r.B]; };
+  const up: Row[] = [[40, five], [41.25, five], [42.5, five]];
+  assert.deepEqual([6, 13, 14, 20, 21, 41, 42].map((d) => back(up, d)[0]), [43.75, 43.75, 42.5, 42.5, 40, 40, 38.75]);
+  const heavy: Row[] = [[42.5, five], [42.5, bad], [42.5, bad], [43.75, [3, 3, 3]], [43.75, [4, 4, 4]]], ws = run(heavy, I(), E(1.25, 40));
+  ws.slice(3).forEach((w) => { w.items[0].baseReps = { reps: 5, repsMax: null }; w.items[0].protocol = { ...w.items[0].protocol, reps: 3, repsMax: 5 }; });
+  const at = (d: number) => { const cur = { ...nextWorkout('b', 'Dom', addDays(ws.at(-1)!.date, d)), items: [makeItem(I(), E(1.25, 40))] }, it = prefill(cur, ws, [E(1.25, 40)]).items[0]; return [it.w.B, it.sets[0].r.B, protocolLabel(it.protocol)]; };
+  assert.deepEqual([at(6), at(15), at(25)], [[43.75, 5, '3×3–5'], [43.75, 4, '3×3–5'], [40, 5, '3×5']]);
+  const size = I({ reps: 8, repsMax: 11 }, { role: 'size' });
+  assert.deepEqual([6, 15, 25].map((d) => back([[20, [9, 9, 9]]], d, size, E(1.25, 20))), [[20, 10], [20, 9], [18.75, 8]]);
+  const held = I({ ...iso, secs: 10 });
+  assert.deepEqual([15, 25].map((d) => back([[30, [12, 12, 12]]], d, held)), [[30, 12], [28.75, 10]]);
+  const rare = run(up, I(), E(1.25, 40)).map((w, n) => ({ ...w, date: addDays('2026-01-01', n * 14) }));
+  assert.equal(prefill({ ...nextWorkout('b', 'Dom', addDays('2026-01-01', 42)), items: [makeItem(I(), E(1.25, 40))] }, rare, [E(1.25, 40)]).items[0].w.B, 43.75, 'every two weeks is a rhythm, not a break');
 });
