@@ -33,11 +33,14 @@ export function addKg(kg: number, g: Progression, ex?: Exercise): number {
 export const addLabel = (g: Progression) => (isKg(g.kind) ? (g.pct ? `+${fmt(g.pct)}%` : `+${fmt(g.step)} kg`) : `+${fmt(g.step)} ${g.kind === 'time' ? 's' : 'powt.'}`);
 /** The most sets of the growing kind; at least what the plan has. */
 export const topSets = (g: Progression, base: number) => Math.max(base, g.goal ?? base + 2);
-/** How long the holds get before the weight grows, and by how much each time. */
-export const topSecs = (g: Progression, base: number) => (g.goal && g.goal > base ? g.goal : base + secsBy(g));
-/** Where the holds start again with more weight: two steps below the plan, so 10 s means from 6 to 12. */
-export const lowSecs = (g: Progression, base: number) => Math.max(Math.ceil(base / 2), base - 2 * secsBy(g));
+/** Holds for strength stay between 8 and 12 s, whether the plan says 8 or 10; longer ones move around what the plan says. */
+const SHORT = 12;
+export const topSecs = (g: Progression, base: number) => (g.goal && g.goal > base ? g.goal : base < SHORT ? Math.min(SHORT, base + 4) : base + secsBy(g));
 export const secsBy = (g: Progression) => Math.max(1, g.by ?? 2);
+/** Where the holds start again with more weight. */
+export const lowSecs = (g: Progression, base: number) => g.low ?? (base <= SHORT ? Math.min(8, base) : base - secsBy(g));
+/** The shorter hold has to make up for the added weight, counted as 1 + seconds / 60. When it does not, it starts one step lower, 6 s for strength. */
+const backTo = (g: Progression, base: number, jump: number) => { const low = lowSecs({ ...g, low: undefined }, base); return (60 + topSecs(g, base)) / (60 + low) - 1 >= jump ? low : Math.max(Math.ceil(base / 2), low - secsBy(g)); };
 /** One step of weight as a share of what the weaker hand lifts; 0 when that is not known. */
 export function jumpOf(ex?: Exercise): number {
   const kgs = ex ? handsOf(ex.twoHanded).map((h) => ex.work?.[h]).filter((n): n is number => !!n) : [], kg = Math.min(...kgs);
@@ -45,6 +48,10 @@ export function jumpOf(ex?: Exercise): number {
 }
 /** The progression set in the plan. Without one the app leads it by a path; nothing for exercises without weight. */
 export function progressionOf(item: PlanItem, ex?: Exercise): Progression {
+  const g = ruleOf(item, ex);
+  return g.kind === 'hold' ? { ...g, low: backTo(g, item.protocol.secs ?? 10, jumpOf(ex)) } : g;
+}
+function ruleOf(item: PlanItem, ex?: Exercise): Progression {
   const kinds = kindsOf(item, ex), can = kinds.length > 0 && item.role !== 'rehab';
   const full = (g: Progression) => { const c = current(g); return { ...c, kind: c.kind ?? (item.protocol.repsMax ? 'double' : 'weight') }; };
   const set = item.progression?.auto ? undefined : item.progression, g = set && full(set);

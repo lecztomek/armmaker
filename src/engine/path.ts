@@ -96,7 +96,7 @@ export interface Placed<T extends PlanItem> { item: T; ex: Exercise | undefined;
 /** Runs the machine over the trainings, oldest first. Without a rough weight in the exercise the first one lifted, or `other`, tells how big a step of weight is. */
 export function placed<T extends PlanItem>(list: { date: string; item: WorkoutItem }[], item: T, ex: Exercise | undefined, other?: PerHand): Placed<T> {
   const told = telling(list), sized = ex && !Object.values(ex.work ?? {}).some(Boolean) ? { ...ex, work: told[0] ? lastWeights(told[0].item) : other } : ex, g = progressionOf(item, sized);
-  if (!g.path || !g.on) return { item, ex, path: null };
+  if (!g.path || !g.on) return { item, ex: sized, path: null };
   const rules: PathRules = { hands: handsOf(!!ex?.twoHanded), timed: isTimed(item.protocol), sets: item.protocol.sets, ...g.path }, path = told.map(markOf).reduce((s, m) => advance(s, m, rules), START);
   return { item: { ...item, at: path.at }, ex: sized, path };
 }

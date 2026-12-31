@@ -40,8 +40,8 @@ export const isWeighted = (ex?: Kind): boolean => ex?.weighted ?? !(ex && NO_WEI
 export const typesOf = (ex?: Kind): ProtocolType[] => (ex?.types?.length ? ex.types : (ex && ex.weighted == null && NO_WEIGHT[ex.id]) || ALL_TYPES);
 export const hasWeight = (p: Protocol, ex?: Kind) => p.type !== 'over' && p.type !== 'free' && (p.type === 'test' || isWeighted(ex));
 export const isTimed = (p: Protocol) => p.type === 'iso' || p.type === 'over';
-/** Holds count in a range around the plan, 10 s means from 6. */
-export const leastSecs = (p: Protocol) => (p.type === 'iso' ? Math.max(Math.ceil((p.secs ?? 0) / 2), (p.secs ?? 0) - 4) : p.secs ?? 0);
+/** Holds count in a range around the plan: 8 or 10 s means from 6. */
+export const leastSecs = ({ type, secs }: Protocol) => { const s = secs ?? 0; return type !== 'iso' ? s : s <= 12 ? Math.max(Math.ceil(s / 2), Math.min(8, s) - 2) : s - 4; };
 export const handsOf = (twoHanded: boolean): Hand[] => (twoHanded ? ['B'] : ['P', 'L']);
 /** Results are comparable when the exercise and the protocol target are the same. */
 /** Sets as the plan has them, also when a step of the path does fewer repetitions for a while. */

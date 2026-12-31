@@ -29,8 +29,10 @@ test('the least step decides between weight and repetitions', () => {
 test('strength, muscle and holds have their own paths', () => {
   assert.equal(progressionOf(I({ reps: 8, repsMax: 12 }, { role: 'size' }), E(0.5, 30)).path!.name, 'Hipertrofia');
   assert.deepEqual(kind(E(0.5, 30), I({ reps: 8 }, { role: 'size' })), ['double', 11]);
-  // Holds for strength stay short, however big a step of weight is.
-  for (const e of [E(0.5, 30), E(1, 16), E(5, 12)]) assert.equal(progressionLabel(I(iso), e).split(',')[0], 'od 6 do 12 s');
+  const secs = (n: number, e: Exercise) => progressionLabel(I({ ...iso, secs: n }), e).split(',')[0];
+  assert.deepEqual([secs(8, E(1.25, 10)), secs(8, E(1.25, 40)), secs(5, E(1.25, 40)), secs(20, E(1.25, 40))], ['od 6 do 12 s', 'od 8 do 12 s', 'od 5 do 9 s', 'od 18 do 22 s']);
+  // Holds for strength stay short, however big a step of weight is; a big one only starts lower.
+  for (const [e, low] of [[E(0.5, 30), 8], [E(1.25, 22), 8], [E(1.25, 20), 6], [E(5, 12), 6]] as const) assert.equal(progressionLabel(I(iso), e).split(',')[0], `od ${low} do 12 s`);
   assert.equal(progressionLabel(I({}, { role: 'rehab' }), E()), '');
 });
 test('without a typed weight the first trainings tell how big the step is', () => {

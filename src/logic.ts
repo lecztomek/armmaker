@@ -451,7 +451,7 @@ export const presetName = (g: Progression): string => presets().find((p) => p.id
 export const progressionName = (item: PlanItem, ex?: Exercise): string => { const g = progressionOf(item, ex); return !g.on ? 'Bez progresji' : g.path ? 'Automatyczna' : presetName(g); };
 /** Picks a ready progression, or none. The usual one is not written down, so it follows the settings. */
 export function pickPreset(item: PlanItem, id: string | null, ex?: Exercise): PlanItem {
-  const p = presets().find((x) => x.id === id), usual = usualRule(item, ex), { progression: _, ...rest } = item, { path, top: _top, spare: _spare, ...plain } = usual;
+  const p = presets().find((x) => x.id === id), usual = usualRule(item, ex), { progression: _, ...rest } = item, { path, top: _top, low: _low, spare: _spare, ...plain } = usual;
   if (!p) return usual.on ? { ...rest, progression: { ...plain, on: false } } : rest;
   if (usual.on && usual.preset === p.id && !path) return rest;
   const q = item.protocol, range = p.rule.kind === 'double' && q.type === 'reps' && !q.repsMax;
@@ -459,7 +459,7 @@ export function pickPreset(item: PlanItem, id: string | null, ex?: Exercise): Pl
 }
 /** Switches the kind of progression in the plan; null turns it off. */
 export function setKind(item: PlanItem, kind: ProgressionKind | null, ex?: Exercise): PlanItem {
-  const { preset: _, path, top: _top, ...own } = progressionOf(item, ex), g = path ? { ...own, spare: undefined } : own;
+  const { preset: _, path, top: _top, low: _low, ...own } = progressionOf(item, ex), g = path ? { ...own, spare: undefined } : own;
   if (!kind) return { ...item, progression: { ...g, on: false } };
   const p = item.protocol, goal = kind === 'sets' ? p.sets + 2 : null, by = kind === 'hold' ? 2 : undefined, range = kind === 'double' && p.type === 'reps' && !p.repsMax;
   return {
