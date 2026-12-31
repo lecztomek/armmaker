@@ -29,6 +29,7 @@ Zawsze to samo wejście daje tę samą odpowiedź. Silnik nie czyta bazy, zegara
 |---|---|
 | `path` | na którym etapie ścieżki jest i od ilu treningów stoi |
 | `rule` | zasada, która teraz prowadzi |
+| `weights` | ciężar każdej ręki, od którego silnik liczył |
 | `hands` | dla każdej ręki: stan, z ilu na ile, powód słowami |
 
 ## 1. Ścieżka: na którym jest etapie
@@ -53,7 +54,7 @@ stateDiagram-v2
 
 - **Poprawa** to więcej kg albo, przy tym samym ciężarze, więcej powtórzeń, choćby jednej ręki.
 - Pierwsze zdjęcie ciężaru na danym etapie to nowy start, a nie brak poprawy.
-- Nie liczą się treningi z bólem ani zrobione najwyżej w połowie.
+- Nie liczą się treningi z bólem, lżejsze dni ani zrobione najwyżej w połowie.
 - Gdy najmniejszy skok to ponad 4,5% ciężaru, siła zaczyna od razu od etapu „ciężej od 3 powtórzeń”, bo na zwykłe 3×5 taki skok jest za duży.
 - „Więcej serii” wraca do powtórzeń albo sekund, gdy ciężar wzrośnie. „Ciężej od 3 powtórzeń” nie wraca.
 
@@ -95,7 +96,10 @@ Uwagi:
 - „Ledwo” zatrzymuje ciężar na sile. Przy hipertrofii i na etapie „ciężej od 3 powtórzeń” nie, bo tam serie mają być blisko granicy.
 - Ból liczy się po ocenie danej ręki, a przy zasadzie „serie” po gorszej z rąk.
 - Gdy ćwiczenie i tak wypada co 2 tygodnie, 14–20 dni to nie przerwa.
-- Po bólu ciężar nie spada sam, także po długiej przerwie.
+- Po bólu ciężar nie spada sam. Dopiero od 21 dni przerwy jest lżej, tak jak bez bólu.
+- **Lżejszy dzień** (mniej serii niż w planie, ale w żadnej nie brakło powtórzeń) to odpoczynek, a nie wynik: silnik go pomija i idzie dalej od ostatniego pełnego treningu. Tak samo z treningiem przerwanym z braku czasu. Liczy się tylko, gdy był pierwszym po bólu, i gdy takich treningów jest więcej niż 2 z rzędu, bo to już zwykły sposób trenowania.
+- Seria pominięta dlatego, że w poprzedniej brakło powtórzeń, to nie lżejszy dzień i liczy się normalnie.
+- Ręka pominięta na ostatnim treningu idzie od swojego ostatniego.
 
 ## Czego silnik nie robi
 

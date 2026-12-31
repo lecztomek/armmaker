@@ -191,8 +191,8 @@ export function nextKg(all: Workout[], block: Block, item: PlanItem, exercises: 
   if (first) return first.kg;
   const { same } = findPrevious(all, w, it, ex.perLocation);
   if (!same) return null;
-  const kg = { ...lastWeights(same.item) };
-  for (const x of suggest(all, w, it, ex)) if (x.unit === 'kg') kg[x.hand] = x.to;
+  const said = nextFor(all, w, it, ex), kg = { ...lastWeights(same.item), ...said.weights };
+  for (const x of said.hands) if (x.unit === 'kg') kg[x.hand] = x.to;
   return kg;
 }
 /** Repetitions next time, when a step of the path takes some off for more weight; null: as in the plan. */
@@ -217,11 +217,11 @@ export function prefill(w: Workout, all: Workout[], exercises: Exercise[]): Work
       const perLoc = ex?.perLocation ?? false;
       // Reps and seconds that grow from session to session start from what was reached last time.
       // What the progression says is written in at once; the training only tells what is different from the last time.
-      const tips = suggest(all, w, it, ex), reached = Object.fromEntries(tips.filter((x) => (x.unit !== 'kg' || x.secs || x.reps) && !x.total).map((x) => [x.hand, x.reps ?? x.secs?.to ?? x.to]));
+      const { hands: tips, weights } = nextFor(all, w, it, ex), reached = Object.fromEntries(tips.filter((x) => (x.unit !== 'kg' || x.secs || x.reps) && !x.total).map((x) => [x.hand, x.reps ?? x.secs?.to ?? x.to]));
       const fresh = newSet(it.protocol, it.twoHanded), sets = it.sets.map((x) => ({ ...x, r: { ...fresh.r, ...reached } }));
       const { same } = hasWeight(it.protocol, ex) ? findPrevious(all, w, it, perLoc) : {};
       const first = firstWeight(all, w, it, exercises);
-      return { ...it, sets, w: { ...(same && lastWeights(same.item)), ...(same && Object.fromEntries(tips.filter((x) => x.unit === 'kg').map((x) => [x.hand, x.to]))), ...first?.kg } };
+      return { ...it, sets, w: { ...(same && { ...lastWeights(same.item), ...weights }), ...(same && Object.fromEntries(tips.filter((x) => x.unit === 'kg').map((x) => [x.hand, x.to]))), ...first?.kg } };
     }),
   };
 }

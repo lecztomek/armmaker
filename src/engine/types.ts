@@ -1,4 +1,4 @@
-import type { Exercise, Hand, PlanItem, Progression, WorkoutItem } from '../types.ts';
+import type { Exercise, Hand, PerHand, PlanItem, Progression, WorkoutItem } from '../types.ts';
 import type { PathState } from './path.ts';
 
 /** One earlier training of the same exercise with the same sets. */
@@ -33,5 +33,6 @@ export interface Decision {
   /** The rule that leads the exercise now, already on the right step of its path. */ rule: Progression;
   /** Where it is on the path; null without one. */ path: PathState | null;
   /** The item and exercise as the rule sees them, for its name and label. */ item: PlanItem; ex?: Exercise;
+  /** The weight each hand was judged by. */ weights: PerHand;
   /** One answer per hand; empty when there is nothing to say yet. */ hands: Suggestion[];
 }

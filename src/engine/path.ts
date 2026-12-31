@@ -68,9 +68,27 @@ export function advance(was: PathState, m: Mark, rules: PathRules): PathState {
   return s;
 }
 
-/** Trainings that tell something, oldest first: since the last long break, without pain and without a training cut in half. */
+/** Fewer sets than planned, but nothing failed in them: a lighter day, not a weaker one. */
+export function isLight(i: WorkoutItem): boolean {
+  const p = i.protocol, sets = i.sets.filter((s) => s.done), least = p.type === 'reps' ? p.reps ?? 0 : isTimed(p) ? p.secs ?? 0 : 0;
+  return i.effort !== 'pain' && sets.length > 0 && sets.length < p.sets && handsOf(i.twoHanded).every((h) => sets.every((s) => s.r[h] == null || s.r[h]! >= least));
+}
+/** A lighter week holds a training or two; whoever always does fewer sets trains that way, and then they count. */
+const RESTING = 2;
+/** Without the lighter days, in whichever order. When there is nothing else, they stay. */
+export function withoutLight<T extends { item: WorkoutItem }>(list: T[]): T[] {
+  const light = list.map((x) => isLight(x.item)), out = list.filter((_, n) => {
+    if (!light[n]) return true;
+    let a = n, b = n;
+    while (light[a - 1]) a--;
+    while (light[b + 1]) b++;
+    return b - a + 1 > RESTING;
+  });
+  return out.length ? out : list;
+}
+/** Trainings that tell something, oldest first: since the last long break, without pain, lighter days and trainings cut in half. */
 export function telling<T extends { date: string; item: WorkoutItem }>(list: T[]): T[] {
-  const out = list.filter((x) => x.item.effort !== 'pain' && x.item.sets.filter((s) => s.done).length * 2 > x.item.protocol.sets);
+  const out = withoutLight(list).filter((x) => x.item.effort !== 'pain' && x.item.sets.filter((s) => s.done).length * 2 > x.item.protocol.sets);
   for (let n = out.length - 1; n > 0; n--) if (daysBetween(out[n - 1].date, out[n].date) >= BREAK) return out.slice(n);
   return out;
 }

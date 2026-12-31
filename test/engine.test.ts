@@ -45,13 +45,26 @@ const TABLE: [why: string, c: Case, expected: [State, number, number, string]][]
   ['2 weeks: the same again', { away: 14, rows: [[40, [5, 5, 5]]] }, ['pause', 40, 40, 'kg']],
   ['3 weeks: about 5% off', { away: 21, rows: [[40, [5, 5, 5]]] }, ['back', 40, 37.5, 'kg']],
   ['6 weeks: about 10% off', { away: 42, rows: [[40, [5, 5, 5]]] }, ['back', 40, 36.25, 'kg']],
-  ['pain also comes before a break', { away: 30, rows: [[40, [5, 5, 5], 'pain']] }, ['pain', 40, 40, 'kg']],
+  ['pain and 2 weeks off: the same weight', { away: 15, rows: [[40, [5, 5, 5], 'pain']] }, ['pain', 40, 40, 'kg']],
+  ['pain and a long break: no less careful than without it', { away: 30, rows: [[40, [5, 5, 5], 'pain']] }, ['back', 40, 37.5, 'kg']],
+  ['a lighter week changes nothing: on from the last full training', { rows: [[40, [5, 5, 5]], [40, [5, 5]]] }, ['up', 40, 41.25, 'kg']],
+  ['also with less weight', { rows: [[40, [5, 5, 5]], [35, [5, 5]]] }, ['up', 40, 41.25, 'kg']],
+  ['and it is no reason to go to the next step', { rows: [[40, [5, 5, 5]], [41.25, [5, 5, 5]], [41.25, [5, 5]], [41.25, [5, 5]]] }, ['up', 41.25, 42.5, 'kg']],
+  ['a set left out because it failed still counts', { rows: [[40, [5, 5, 5]], [41.25, [5, 3]]] }, ['repeat', 41.25, 41.25, 'kg']],
+  ['a careful day after pain counts', { rows: [[40, [5, 5, 5], 'pain'], [40, [5, 5]]] }, ['repeat', 40, 40, 'kg']],
+  ['always one set less: this is how it is trained', { rows: [[40, [5, 5, 5]], [45, [5, 5]], [45, [5, 5]], [45, [5, 5]]] }, ['switch', 45, 46.25, 'kg']],
 ];
 for (const [why, c, expected] of TABLE) test(`engine: ${why}`, () => assert.deepEqual(say(c), expected));
 
 test('engine: nothing to say without a past, or without a progression', () => {
   assert.deepEqual(decide(input({ rows: [] })).hands, []);
   assert.deepEqual(decide(input({ rows: [[40, [5, 5, 5]]], role: 'rehab' })).hands, []);
+});
+test('engine: a hand left out the last time goes by its own last training', () => {
+  const i = input({ rows: [[40, [5, 5, 5]], [41.25, [5, 5, 5]]] }), both = { ...i, item: { ...i.item, twoHanded: false }, ex: { ...i.ex!, twoHanded: false }, past: i.past.map((x, n) => ({ ...x, item: { ...x.item, twoHanded: false, sets: x.item.sets.map((s) => ({ ...s, w: { P: s.w.B, ...(n && { L: s.w.B }) }, r: { P: s.r.B, ...(n && { L: s.r.B }) } })) } })) };
+  const d = decide(both);
+  assert.deepEqual(d.hands.map((a) => [a.hand, a.state, a.from, a.to]), [['P', 'up', 41.25, 42.5], ['L', 'up', 40, 41.25]]);
+  assert.deepEqual(d.weights, { P: 41.25, L: 40 });
 });
 test('engine: a big step after a short break is not added by the back door', () => {
   // Without a rough weight in the exercise the size of a step is known only from its trainings.
@@ -86,7 +99,7 @@ test('engine: the promises hold on random pasts', () => {
     if (!a) continue;
     seen.add(a.state);
     const hurt = c.rows.at(-1)![2] === 'pain';
-    assert.equal(a.state === 'pain', hurt, told);
+    assert.equal(a.state === 'pain', hurt && c.away! < 21, told);
     if (a.state === 'up' || (a.state === 'light' && a.unit === 'kg')) assert.ok(a.unit === 'kg' && a.to > a.from, told);
     if (a.state === 'climb') assert.ok(a.to > a.from || a.sets, told);
     if (a.state === 'heavy') assert.ok(a.to < a.from, told);
@@ -94,7 +107,7 @@ test('engine: the promises hold on random pasts', () => {
     if (a.state === 'back') assert.ok(a.to < a.from || (a.to === a.from && decide(i).rule.kind === 'heavy'), told);
     if (a.state === 'repeat' || a.state === 'pain') assert.equal(a.to, a.from, told);
     if (a.state === 'pause') assert.ok(c.away! >= 14 && c.away! < 21, told);
-    if (!hurt && c.away! >= 21) assert.equal(a.state, 'back', told);
+    if (c.away! >= 21) assert.equal(a.state, 'back', told);
     if (a.unit === 'kg' && a.to !== a.from) assert.ok(Math.abs(a.to / step - Math.round(a.to / step)) < 1e-6 && a.to <= a.from * 1.16 + step, told);
   }
   assert.ok(seen.size >= 8, [...seen].join());
