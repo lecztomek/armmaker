@@ -21,7 +21,7 @@ const LONG = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'pi�
 export function Dashboard() {
   const { s, now, plan, series, results } = useInsight(), { views } = useGoals(), goals = views.filter((g) => g.state !== 'reached');
   const [past, setPast] = useState(false), wide = useWide();
-  const { block, trainIdx, note } = nextUp(s, now), day = block?.days[trainIdx];
+  const { block, trainIdx, off, recovery } = nextUp(s, now), day = block?.days[trainIdx];
   const done = s.workouts.filter((w) => w.status === 'done').sort(newestFirst);
   const due = testAdvice(s.workouts, block, s.exercises, now).filter((a) => a.level === 'due');
   const weekday = new Date(`${now}T12:00:00Z`).getUTCDay(), monday = addDays(now, -((weekday + 6) % 7));
@@ -34,9 +34,11 @@ export function Dashboard() {
       <section className={`card today ${wide ? '' : 'tone1'}`}>
         <Head title="Dzisiaj" note={fmtDate(now)} />
         {day ? (
-          <><p className="lead">{day.name || 'Trening'}<small>dzień {trainIdx + 1} z {block!.days.length}{note && ` · ${note}`}</small></p>
+          <>{off ? <><p className="lead">{off}{recovery && <small>po sparingu, do {fmtDate(recovery)} włącznie</small>}</p>
+              <p className="upnext"><small>Następny trening · dzień {trainIdx + 1} z {block!.days.length}</small><b>{day.name || 'Trening'}</b></p></>
+              : <p className="lead">{day.name || 'Trening'}<small>dzień {trainIdx + 1} z {block!.days.length}</small></p>}
             {wide ? <ItemList block={block} items={day.items} exercises={s.exercises} /> : <p>{plural(day.items.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')}, {plural(v.sets, 'seria', 'serie', 'serii')}, ok. {v.minutes} min</p>}
-            <div className="actions startbar"><button type="button" className="primary big" onClick={() => go(`start/${trainIdx}`)}>Zacznij trening</button>
+            <div className="actions startbar"><button type="button" className={off ? 'ghost anyway' : 'primary big'} onClick={() => go(`start/${trainIdx}`)}>Zacznij trening</button>
               <button type="button" className="ghost" onClick={() => go('start')}>Coś innego</button>{wide && <button type="button" className="ghost" onClick={() => setPast(true)}>Dopisz wstecz</button>}</div></>
         ) : (
           <><p className="lead">Zacznij od planu<small>Bez niego możesz zrobić wolny trening albo test maksów.</small></p>

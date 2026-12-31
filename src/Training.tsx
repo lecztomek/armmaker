@@ -84,9 +84,12 @@ export function nextUp(s: State, now: string) {
   const last = s.workouts.filter((w) => w.status === 'done' && (w.kind === 'training' || w.kind === 'free')).sort(newestFirst)[0];
   const idx = block ? nextDay(block.days, block.pos, last?.date ?? null, now) : -1, recovery = recoveryUntil(s.workouts, now);
   const today = s.workouts.filter((w) => w.date === now && w.status === 'done');
-  const note = today.some((w) => w.kind === 'training' || w.kind === 'free') ? 'Dzisiejszy trening masz już zrobiony. To następny dzień planu.'
-    : today.some((w) => w.kind === 'sparring') ? 'Dziś był sparing. Możesz dorzucić trening.' : recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : block?.days[idx]?.rest ? 'Dziś wolne według planu.' : '';
-  return { block, last, trainIdx: block ? nextTrainingDay(block.days, idx) : -1, note };
+  const trained = today.some((w) => w.kind === 'training' || w.kind === 'free'), sparred = today.some((w) => w.kind === 'sparring'), free = !!block?.days[idx]?.rest;
+  /** Why there is no training today, in a word or two. */
+  const off = trained ? 'Trening zrobiony' : sparred ? 'Dziś był sparing' : recovery ? 'Dziś regeneracja' : free ? 'Dziś wolne' : '';
+  const note = trained ? 'Dzisiejszy trening masz już zrobiony. To następny dzień planu.'
+    : sparred ? 'Dziś był sparing. Możesz dorzucić trening.' : recovery ? `Regeneracja po sparingu do ${fmtDate(recovery)} włącznie.` : free ? 'Dziś wolne według planu.' : '';
+  return { block, last, trainIdx: block ? nextTrainingDay(block.days, idx) : -1, note, off, recovery };
 }
 
 /** `preset` comes from the dashboard: a day of the plan or `test`. */

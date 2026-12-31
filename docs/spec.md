@@ -158,6 +158,7 @@ Prosty, szybki, mobilny interfejs sportowo-analityczny. Duże pola do wpisywania
 - **Podsumowanie tygodnia** na pulpicie: same fakty (treningi, serie, sparingi, nowe maksy, co urosło, stoi, spadło, ból), bez porad. Pokazuje ostatni pełny tydzień, w niedzielę bieżący.
 - **Plus i minus przy powtórzeniach i sekundach** w każdej serii (sekundy powyżej 15 co 5). Puste pole: pierwsze dotknięcie wpisuje wynik poprzedniej serii albo ostatniego razu.
 - **Słabe ogniwa usunięte** (decyzja użytkownika: sam wie, co jest słabe). Edytor planu ma tylko wybór celu i kierunków; cele w kg wpisuje się w zakładce Cele.
+- **Dzień bez treningu na Dziś:** wielkimi literami jest to, co dziś („Dziś wolne”, „Trening zrobiony”, „Dziś był sparing”, „Dziś regeneracja”), a następny trening niżej i mniejszy; przycisk startu nie jest wtedy główny (`off` z `nextUp`).
 - **Pulpit zaczyna się od planu:** nazwa, który tydzień, od kiedy, ile treningów i jak idzie; dopiero pod nim dzisiejsza sesja.
 - **Kółka:** cele (pulpit: zewnętrzne prawa, wewnętrzne lewa) i realizacja tygodnia. **Maksy to jeden wykres** ze wszystkimi ćwiczeniami naraz (kolor = kierunek, przerywana = lewa ręka), na pulpicie i w Maksach; wykres z prognozą zostaje tylko przy celach.
 - **Ostatni trening** na pulpicie: jednym zdaniem, jak wszedł (wobec poprzedniego razu, niepełny, z bólem), a pod nim co było zrobione.
