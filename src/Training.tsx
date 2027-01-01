@@ -306,10 +306,20 @@ function Session({ w }: { w: Workout }) {
     // MAX sets have no target, so results may still be missing: keep the card open.
     const missing = item.protocol.type === 'max' && handsOf(item.twoHanded).some((h) => (turn ? [sets[n]] : sets).some((x) => x.r[h] == null));
     if (turn?.id) { if (!missing && !w.past) setOpen(turn.id); return; }
-    if (sets.every((x) => x.done) && !missing && !isTest(w)) {
-      const at = w.items.findIndex((i) => i.id === item.id);
-      setOpen([...w.items.slice(at + 1), ...w.items.slice(0, at)].find((i) => !finishedItem(i))?.id ?? null);
-    }
+    if (!missing) onwards(w.items.map((i) => (i.id === item.id ? { ...i, sets } : i)), item.id);
+  };
+  /** A finished exercise first waits for its rating, and only then gives way to the next one. */
+  const onwards = (items: WorkoutItem[], id: string, skip = false) => {
+    const group = supersetOf(items, id), all = group.length ? group : items.filter((i) => i.id === id);
+    if (isTest(w) || !all.every(finishedItem)) return;
+    const asks = skip ? undefined : all.find((i) => !i.skipped && !isRated(i) && progressionLabel(i, s.exercises.find((e) => e.id === i.exerciseId)) !== '');
+    const at = items.findIndex((i) => i.id === id);
+    setOpen((asks ?? [...items.slice(at + 1), ...items.slice(0, at)].find((i) => !finishedItem(i)))?.id ?? null);
+  };
+  const rated = (item: WorkoutItem, fn: (i: WorkoutItem) => WorkoutItem) => {
+    const next = fn(item), missing = item.protocol.type === 'max' && item.sets.some((x) => handsOf(item.twoHanded).some((h) => x.r[h] == null));
+    setItem(item.id, fn);
+    if (running && !missing && !isRated(item) && isRated(next)) onwards(w.items.map((i) => (i.id === item.id ? next : i)), item.id);
   };
   /** Saves one hand; the set is done with the last of them. */
   const timed = (item: WorkoutItem, hand: Hand, held: boolean) => {
@@ -382,7 +392,7 @@ function Session({ w }: { w: Workout }) {
       {!w.items.length && <p className="empty">{isTest(w) ? 'Dodaj ćwiczenie, którego maks chcesz sprawdzić.' : 'Dodaj ćwiczenia, które dziś robisz.'}</p>}
       {w.items.map((i) => (
         <ItemCard key={i.id} order={place(i)} s={s} w={w} item={i} open={open === i.id} onOpen={() => setOpen(open === i.id ? null : i.id)}
-          onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
+          onChange={(fn) => setItem(i.id, fn)} onToggle={(n) => toggle(i, n)} onRate={(fn) => rated(i, fn)} onNext={() => onwards(w.items, i.id, true)} onward={running} onReplace={() => setPicking(i.id)} onProtocol={() => setProtocol(i.id)}
           onAll={() => { setItem(i.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.done ? y : { ...y, done: true, w: { ...x.w } })) })); }}
           onRemove={() => put({ items: w.items.filter((x) => x.id !== i.id) })} onHold={(hand) => setHold({ id: i.id, hand })}
           turn={supersetOf(w.items, i.id).map((x) => x.id)} joined={joinedNext(w.items, i.id)} />
@@ -408,9 +418,9 @@ function Session({ w }: { w: Workout }) {
 }
 
 const perHand = (kg: PerHand) => (['P', 'L', 'B'] as const).filter((h) => kg[h]).map((h) => `${h === 'B' ? '' : `${h} `}${fmt(kg[h])}`).join(' · ');
-function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onReplace, onProtocol, onRemove, onHold, onAll, turn, joined }: {
+function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRate, onNext, onward, onReplace, onProtocol, onRemove, onHold, onAll, turn, joined }: {
   order: number; s: State; w: Workout; item: WorkoutItem; open: boolean; onOpen: () => void; onChange: (fn: (i: WorkoutItem) => WorkoutItem) => void;
-  onToggle: (n: number) => void; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: (hand: Hand) => void; onAll: () => void;
+  onToggle: (n: number) => void; onRate: (fn: (i: WorkoutItem) => WorkoutItem) => void; onNext: () => void; /** Whether rating leads to the next exercise. */ onward: boolean; onReplace: () => void; onProtocol: () => void; onRemove: () => void; onHold: (hand: Hand) => void; onAll: () => void;
   /** Ids of the superset, and whether the next card belongs to it. */ turn: string[]; joined: boolean;
 }) {
   const [more, setMore] = useState(false), [noting, setNoting] = useState(false), card = useRef<HTMLElement>(null), first = useRef(true);
@@ -429,6 +439,8 @@ function ItemCard({ order, s, w, item, open, onOpen, onChange, onToggle, onRepla
   useEffect(() => { if (start) onChange((i) => ({ ...i, w: { ...i.w, ...start } })); }, [startKey]);
   // Asked only where the answer changes the next session.
   const rate = !test && !item.skipped && complete && progressionLabel(item, ex) !== '';
+  const ask = useRef<HTMLDivElement>(null), asking = rate && open && onward && !isRated(item), asked = useRef(asking);
+  useEffect(() => { if (asking && !asked.current) ask.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); asked.current = asking; }, [asking]);
   const way = weighted && open ? nextFor(s.workouts, w, item, ex) : null, reserve = way?.path ? reserveText(!!way.rule.path?.limit) : '';
   // Too light or too heavy shows in the first sets, so the rest of them can change at once.
 const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, unsure = !last || daysBetween(last, w.date) >= 21;
@@ -449,6 +461,13 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
   const note = noting ? <textarea autoFocus aria-label="Notatka" placeholder="Jak było wykonane: chwyt, technika, odczucia" defaultValue={item.log} onChange={(e) => { const log = e.target.value; onChange((i) => ({ ...i, log })); }} onBlur={(e) => { if (!e.target.value.trim()) setNoting(false); }} />
     : item.log ? <button type="button" className="mynote" onClick={() => setNoting(true)}><span>{item.log}</span><small>Popraw ✎</small></button> : null;
   const addNote = !noting && !item.log && <button type="button" className="ghost" onClick={() => setNoting(true)}>+ Notatka</button>;
+  const rating = rate && (
+        <div className="effort" ref={ask}><span>Jak poszło?{reserve && p.type !== 'max' && <small> Cel: zapas {reserve}</small>}</span>
+          {(item.efforts ? hands : [null]).map((h) => <div key={h ?? ''} className="felt">{h && <b>{handName(h)}</b>}<div className="chips" role="group" aria-label={`Jak poszło${h ? `, ${handName(h)}` : ''}`}>{EFFORT.map(([k, text]) => { const on = (h ? item.efforts?.[h] : item.effort) === k; return <button type="button" key={k} aria-pressed={on} onClick={() => onRate((i) => (h ? rateHand(i, h, on ? undefined : k) : { ...i, effort: on ? undefined : k }))}>{text}</button>; })}</div></div>)}
+          {hands.length > 1 && <button type="button" className="inlink" onClick={() => onChange((i) => { const { efforts, ...rest } = i; return efforts ? rest : { ...i, efforts: i.effort ? Object.fromEntries(hands.map((h) => [h, i.effort])) : {} }; })}>{item.efforts ? 'Oceń obie razem' : 'Każda ręka inaczej?'}</button>}
+          {open && onward && !isRated(item) && <button type="button" className="ghost wide" onClick={onNext}>Dalej bez oceny</button>}
+        </div>
+  );
   return (
     <section ref={card} style={{ order }} className={`card item at${order} ${isRated(item) || item.skipped || test ? 'rated' : ''} ${turn.length ? 'super' : ''} ${joined ? 'joined' : ''} ${dirClass(ex?.direction)} ${item.skipped ? 'skipped' : complete ? 'complete' : ''}`}>
       <button type="button" className="item-head" onClick={onOpen} aria-expanded={open}>
@@ -461,12 +480,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
         <span className="state">{item.skipped ? '–' : complete ? '✓' : test ? '' : `${done}/${item.sets.length}`}</span>
       </button>
       {next.length > 0 && <NextTime lines={next} />}
-      {rate && (open || !isRated(item)) && (
-        <div className="effort"><span>Jak poszło?{reserve && p.type !== 'max' && <small> Cel: zapas {reserve}</small>}</span>
-          {(item.efforts ? hands : [null]).map((h) => <div key={h ?? ''} className="felt">{h && <b>{handName(h)}</b>}<div className="chips" role="group" aria-label={`Jak poszło${h ? `, ${handName(h)}` : ''}`}>{EFFORT.map(([k, text]) => { const on = (h ? item.efforts?.[h] : item.effort) === k; return <button type="button" key={k} aria-pressed={on} onClick={() => onChange((i) => (h ? rateHand(i, h, on ? undefined : k) : { ...i, effort: on ? undefined : k }))}>{text}</button>; })}</div></div>)}
-          {hands.length > 1 && <button type="button" className="inlink" onClick={() => onChange((i) => { const { efforts, ...rest } = i; return efforts ? rest : { ...i, efforts: i.effort ? Object.fromEntries(hands.map((h) => [h, i.effort])) : {} }; })}>{item.efforts ? 'Oceń obie razem' : 'Każda ręka inaczej?'}</button>}
-        </div>
-      )}
+      {!open && !isRated(item) && rating}
       {open && (
         <div className="item-body">
           {!(before && weighted) && <Context s={s} w={w} item={item} ex={ex} />}
@@ -544,6 +558,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
               {isTimed(p) && !complete && !w.past && <div className="timers">{holdSides(item).map((x) => { const ready = item.sets.find((y) => !y.done)?.timed?.includes(x.hand); return <button type="button" key={x.hand} className={ready ? 'ghost' : 'primary'} onClick={() => onHold(x.hand)}>{x.missed ? '✗' : ready ? '✓' : '⏱'} {x.hand === 'B' ? 'Timer' : x.name} {fmt(x.secs)} s</button>; })}</div>}
             </>
           ))}
+          {rating}
           {note}
           <div className="actions">
             {addNote}

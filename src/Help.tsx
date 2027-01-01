@@ -39,6 +39,7 @@ export function Help() {
             <li>Pierwszy raz i nie znasz ciężaru? Wpisz lekki, zrób połowę serii, żeby się nie zmęczyć (np. 3 powtórzenia z 5), i oceń, jak byłoby przy całej: Bardzo lekko, Lekko, W sam raz albo Za ciężko. Apka ustawia następny, aż znajdzie ciężar roboczy. Dopiero wtedy robisz serie z planu.</li>
             <li>Ciężar policzony ze starego maksa albo z innego miejsca może nie pasować. Dlatego za pierwszym razem w danym miejscu i po 3 tygodniach przerwy pod ręką są przyciski „Za lekko” i „Za ciężko”: zmieniają ciężar kolejnych serii o ok. 10%. W innych treningach są pod „Więcej”.</li>
             <li>Na koniec ćwiczenia zaznacz, jak poszło: zapas 3+, zapas 1–2, ledwo albo ból. Każda ręka osobno.</li>
+            <li>Po ostatniej serii oceń, jak poszło. Dopiero wtedy apka przechodzi do następnego ćwiczenia.</li>
             <li>„+ Notatka” zapisuje uwagę. Następnym razem zobaczysz ją przy tym ćwiczeniu.</li>
             <li>Zdjęcie ćwiczenia dodasz w trakcie treningu: „Więcej”, potem „+ Zdjęcie”. Zostaje przy ćwiczeniu na stałe.</li>
             <li>Miejsce ma znaczenie, bo wyciągi się różnią. Każde ma osobną historię ciężarów.</li>
