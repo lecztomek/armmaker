@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useStore } from './store.ts';
+import { uid } from './base.ts';
+import { remove, save, useStore } from './store.ts';
 import { Sheet } from './ui.tsx';
 
 /** Shrinks a photo so it fits in a database document (1 MB limit) and syncs quickly. */
@@ -25,7 +26,17 @@ export function ExercisePhotos({ exerciseId, name }: { exerciseId: string; name:
       <div className="photos">
         {photos.map((p) => <button type="button" key={p.id} aria-label="Powiększ zdjęcie" onClick={() => setOpen(true)}><img src={p.data} alt={name} /></button>)}
       </div>
-      {open && <Sheet title={name} onClose={() => setOpen(false)}>{photos.map((p) => <img key={p.id} className="full" src={p.data} alt={name} />)}</Sheet>}
+      {open && <Sheet title={name} onClose={() => setOpen(false)}>{photos.map((p) => <div key={p.id} className="bigphoto"><img className="full" src={p.data} alt={name} /><button type="button" className="danger small" onClick={() => { if (!confirm('Usunąć to zdjęcie z ćwiczenia?')) return; remove('photos', p.id); if (photos.length === 1) setOpen(false); }}>Usuń zdjęcie</button></div>)}</Sheet>}
     </>
   );
+}
+/** Adds photos to the exercise itself, so they are there in every next training. The phone asks whether to take one or pick it. */
+export function AddPhoto({ exerciseId }: { exerciseId: string }) {
+  const [busy, setBusy] = useState(false);
+  const add = async (files: File[]) => {
+    setBusy(true);
+    try { for (const f of files) save('photos', { id: uid(), exerciseId, data: await shrink(f) }); } catch { alert('Nie udało się wczytać zdjęcia. Spróbuj innego.'); }
+    setBusy(false);
+  };
+  return <label className="ghost addphoto"><input type="file" accept="image/*" multiple aria-label="Dodaj zdjęcie ćwiczenia" disabled={busy} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void add(f); }} />{busy ? 'Zapisuję…' : '+ Zdjęcie'}</label>;
 }

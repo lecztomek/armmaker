@@ -17,7 +17,7 @@ import { SessionPlan, SessionSide } from './SessionSide.tsx';
 import { Elapsed, HoldTimer, type HoldSide, RestBar, useRest, useWakeLock } from './timer.tsx';
 import { KgLine } from './KgLine.tsx';
 import { ExerciseEditor, Grouped } from './Exercises.tsx';
-import { ExercisePhotos } from './photos.tsx';
+import { AddPhoto, ExercisePhotos } from './photos.tsx';
 import { PlanItemEditor } from './PlanItemEditor.tsx';
 
 const ago = (date: string, now: string) => {
@@ -555,6 +555,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
               {weighted && !max && <p className="muted maxref">Bez % maksa: nie ma testu ani serii do 12 powtórzeń. <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz maks</button></p>}
               {!test && progressionLabel(item, ex) && (() => { const on = nextFor(s.workouts, w, item, ex); return <p className="muted maxref">Progresja{on.path ? ' automatyczna, teraz' : ' w planie'}: {progressionLabel(on.item, on.ex)}</p>; })()}
               <div className="actions">
+                {ex && <AddPhoto exerciseId={ex.id} />}
                 {!test && !item.skipped && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: [...i.sets, newSet(i.protocol, i.twoHanded)] }))}>+ seria</button>}
                 {!test && !item.skipped && item.sets.length > 1 && !item.sets.at(-1)!.done && <button type="button" className="ghost" onClick={() => onChange((i) => ({ ...i, sets: i.sets.slice(0, -1) }))}>− seria</button>}
                 {done === 0 && !test && <button type="button" className="ghost" onClick={onProtocol}>Zmień serie i powt.</button>}

@@ -40,6 +40,7 @@ export function Help() {
             <li>Ciężar policzony ze starego maksa albo z innego miejsca może nie pasować. Dlatego za pierwszym razem w danym miejscu i po 3 tygodniach przerwy pod ręką są przyciski „Za lekko” i „Za ciężko”: zmieniają ciężar kolejnych serii o ok. 10%. W innych treningach są pod „Więcej”.</li>
             <li>Na koniec ćwiczenia zaznacz, jak poszło: zapas 3+, zapas 1–2, ledwo albo ból. Każda ręka osobno.</li>
             <li>„+ Notatka” zapisuje uwagę. Następnym razem zobaczysz ją przy tym ćwiczeniu.</li>
+            <li>Zdjęcie ćwiczenia dodasz w trakcie treningu: „Więcej”, potem „+ Zdjęcie”. Zostaje przy ćwiczeniu na stałe.</li>
             <li>Miejsce ma znaczenie, bo wyciągi się różnią. Każde ma osobną historię ciężarów.</li>
           </ul>
         </Part>
