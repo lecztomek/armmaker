@@ -76,6 +76,11 @@ test('engine: a set more in the plan does not hide that the weight is too heavy'
   assert.deepEqual([a.state, a.to < 35], ['heavy', true]);
   assert.equal(four({ rows: [[35, [5, 5, 2]]] }).state, 'repeat', 'once may be a bad day');
 });
+test('engine: an easy training is not called a bigger step when it is the usual one', () => {
+  const why = (step: number) => { const i = input({ rows: [[35, [5, 5, 5], 'easy']] }); return decide({ ...i, ex: { ...i.ex!, step } }).hands[0]; };
+  assert.deepEqual([why(1.25).to, why(1.25).why], [36.25, 'było lekko']);
+  assert.ok(why(0.5).to > 36 && why(0.5).why === 'było za lekko, stąd większy skok');
+});
 test('engine: a big step after a short break is not added by the back door', () => {
   // Without a rough weight in the exercise the size of a step is known only from its trainings.
   const [a] = decide(input({ step: 2.5, away: 14, rows: [[47.5, [5, 5, 5], 'ok', true], [47.5, [5, 5, 5], 'ok', true]] })).hands;

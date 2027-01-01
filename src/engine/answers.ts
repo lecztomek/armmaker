@@ -115,7 +115,9 @@ function tooLight({ past, last, item, g, p, plan, ex, step, need }: Facts, hand:
   if (sets.length < last.protocol.sets || sets.some((s) => (s.r[hand] ?? 0) < (timed ? p.secs ?? 10 : base)) || (!easy && r < target + 3 * unit)) return null;
   const row = past.findIndex((x) => effortOf(x, hand) !== 'easy'), left = 4 + 3 * ((row < 0 ? past.length : row) - 1);
   const share = Math.min(1.15, (div + r + (easy ? left * unit : 0)) / (div + base + (max ? 0 : (keep - 0.5) * unit))), add = Math.floor((kg * (share - 1)) / step + 1e-9) * step, say = { hand, state: 'light' as const, ok: need, need };
-  if (add > 0) return { ...say, unit: 'kg', from: kg, to: moved(kg, Math.max(add, addKg(kg, g, ex)), step), why: easy ? 'było za lekko, stąd większy skok' : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) };
+  // With a big step of the equipment the usual one may already be as much as can be added.
+  const to = moved(kg, Math.max(add, addKg(kg, g, ex)), step), usual = moved(kg, addKg(kg, g, ex), step);
+  if (add > 0) return { ...say, unit: 'kg', from: kg, to, why: easy ? (to > usual ? 'było za lekko, stąd większy skok' : 'było lekko') : `było za lekko: ${r} zamiast ${base}`, ...(timed ? { secs: { from: r, to: base } } : {}) };
   return easy && r < target && (g.kind === 'double' || g.kind === 'hold') ? { ...say, unit: timed ? 's' : 'powt.', from: r, to: Math.min(target, r + (left - keep) * unit), why: `było za lekko, ale ${fmt(step)} kg to jeszcze za dużo` } : null;
 }
 /**
