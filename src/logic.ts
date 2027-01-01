@@ -484,6 +484,8 @@ export function effortText(i: WorkoutItem): string {
 export const shifted = (kg: number, dir: 1 | -1, ex?: Exercise, pct = 10): number => moved(kg, dir * addKg(kg, { on: true, step: ex?.step || 0.5, pct, sessions: 1 }, ex), stepOf(undefined, ex));
 /** Looking for the working weight the first time: what a try felt like, and by how much the next one changes. */
 export const TRIES = [['Bardzo lekko', 25], ['Lekko', 10], ['W sam raz', 0], ['Za ciężko', -10]] as const;
+/** Half of a normal set is enough for a try, so that it does not tire before the work. */
+export const tryReps = (p: Protocol): number => Math.ceil((p.reps ?? p.secs ?? 8) / 2);
 /** Tries stand among the warm-up sets, after the planned ones, so they do not count as work. */
 const TRY = 100;
 /** Writes a try down and sets the next weight; a weight that fits, or the one under a too heavy one, is the working weight. */

@@ -7,7 +7,7 @@ import type { Block, PerHand, Exercise, Hand, PlanItem, SetLog, Workout, Workout
 import { dirClass, DirIcon, Photo, Thumb } from './Dir.tsx';
 import {
   blockWorkouts, daysBetween, EFFORT, firstProtocol, findPrevious, handSummary, fmt, fmtDate, handsOf, hasWeight, isTimed, lastNote, lastTrained, makeItem, newestFirst, isTestable, firstWeight, trainMax, pctOf, stepOf, newSet,
-  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, nextFor, shifted, tried, TRIES, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
+  nextDay, nextTrainingDay, plural, effortText, isRated, nextTime, nextFor, shifted, tried, TRIES, tryReps, prefill, progressionLabel, rateHand, progressionOf, protocolLabel, recoveryUntil, suggest, summary, today, uid, usualPlan, warmText, warmupOf, warmupW,
 } from './logic.ts';
 import { musclesOf, roleOf } from './analysis.ts';
 import { lastTest } from './advice.ts';
@@ -435,7 +435,7 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
   const fixing = weighted && !w.past && w.status === 'active' && !item.skipped && done > 0 && !complete && (unsure || more);
   const fix = (h: Hand) => fixing && !!item.w[h] && <div className="tries" role="group" aria-label={`${handName(h)}, kolejne serie`}>{([[1, 'Za lekko'], [-1, 'Za ciężko']] as const).map(([dir, text]) => { const to = shifted(item.w[h]!, dir, ex); return <button type="button" key={dir} onClick={() => onChange((i) => ({ ...i, w: { ...i.w, [h]: to } }))}>{text} <small>→ {fmt(to)}</small></button>; })}</div>;
   // Nothing tells the first weight: the hands look for it one try after another, before the planned sets.
-  const search = weighted && open && !w.past && w.status === 'active' && !item.skipped && !before && !begin && max?.from !== 'test' && done === 0, each = p.type === 'iso' ? `${p.secs ?? 10} s` : `${p.reps ?? 8} powt.`;
+  const search = weighted && open && !w.past && w.status === 'active' && !item.skipped && !before && !begin && max?.from !== 'test' && done === 0, each = p.type === 'iso' ? `${tryReps(p)} s i oceń, jak byłoby przy ${p.secs ?? 10} s` : `${tryReps(p)} powt. i oceń, jak byłoby przy ${p.reps ? `${p.reps}` : 'całej serii'}`;
   const next = w.status === 'done' ? nextTime(s.workouts, w, item, s.exercises, s.blocks) : [];
   const tips = w.status === 'active' && !w.past && open && !item.skipped && done === 0 && !begin ? suggest(s.workouts, w, item, ex) : [];
   const isKgTip = (t: (typeof tips)[number]) => t.unit === 'kg' && !t.total && t.to !== t.from;
@@ -476,14 +476,14 @@ const last = before && findPrevious(s.workouts, w, item, ex?.perLocation ?? fals
           {noted && <p className="prev"><span>Notatka · {ago(noted.date, w.date)}</span>{noted.text}</p>}
           {!item.skipped && (test ? <Attempts item={item} step={step} onChange={onChange} /> : (
             <>
-              {search && <p className="notice">{hands.every((h) => item.found?.[h]) ? <>Gotowe. Teraz zrób tym ciężarem serie z planu, od niego ruszy progresja.</> : <><b>Szukamy ciężaru roboczego.</b> {hands.some((h) => item.w[h]) ? `Zrób ${each} i powiedz, jak było. Następny ciężar ustawię sam.` : 'Wpisz lekki ciężar na pierwszą próbę.'}{!hands.some((h) => item.w[h]) && <> Znasz maks? <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz go</button>, a policzę ciężar od razu.</>}</>}</p>}
+              {search && <p className="notice">{hands.every((h) => item.found?.[h]) ? <>Gotowe. Teraz zrób tym ciężarem serie z planu, od niego ruszy progresja.</> : <><b>Szukamy ciężaru roboczego.</b> {hands.some((h) => item.w[h]) ? `Zrób ${each}. Następny ciężar ustawię sam.` : 'Wpisz lekki ciężar na pierwszą próbę.'}{!hands.some((h) => item.w[h]) && <> Znasz maks? <button type="button" className="inlink" onClick={() => go('maksy')}>Dopisz go</button>, a policzę ciężar od razu.</>}</>}</p>}
               {hasWeight(p, ex) && (
                 <div className={`hands n${hands.length}`}>
                   {hands.map((h) => (
                     <div key={h} className={`hand-${h}`}>
                       <h4>{handName(h)} <span>kg</span>{pctOf(item.w[h], max?.kg[h]) != null && <em className="ofmax">{pctOf(item.w[h], max!.kg[h])}% maksa</em>}</h4>
                       <Stepper label={`${handName(h)}, ciężar`} value={item.w[h]} step={step} grid placeholder="kg" onChange={(v) => onChange((i) => ({ ...i, w: { ...i.w, [h]: v } }))} />
-                      {search && !!item.w[h] && (item.found?.[h] ? <p className="found">✓ Twój ciężar roboczy</p> : <div className="tries" role="group" aria-label={`${handName(h)}, jak poszła próba`}>{TRIES.map(([text, pct]) => <button type="button" key={text} onClick={() => onChange((i) => tried(i, h, pct, p.reps ?? p.secs ?? 8, ex))}>{text}</button>)}</div>)}
+                      {search && !!item.w[h] && (item.found?.[h] ? <p className="found">✓ Twój ciężar roboczy</p> : <div className="tries" role="group" aria-label={`${handName(h)}, jak poszła próba`}>{TRIES.map(([text, pct]) => <button type="button" key={text} onClick={() => onChange((i) => tried(i, h, pct, tryReps(p), ex))}>{text}</button>)}</div>)}
                       {fix(h)}
                       {before && <small className="was">{ago(findPrevious(s.workouts, w, item, ex?.perLocation ?? false).same!.workout.date, w.date)}: {handSummary(before, h)}</small>}
                       {tips.filter((t) => t.hand === h && isKgTip(t)).map(changed)}

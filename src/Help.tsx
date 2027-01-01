@@ -36,7 +36,7 @@ export function Help() {
           <ul>
             <li>Ciężar i powtórzenia są już wpisane. Popraw tylko to, co wyszło inaczej, i odhacz serię. Wtedy rusza przerwa.</li>
             <li>Procent maksa liczy się z testu w tym miejscu. Gdy go nie ma, z innego miejsca albo z Twoich serii. Obok jest napisane skąd.</li>
-            <li>Pierwszy raz i nie znasz ciężaru? Wpisz lekki, zrób próbę i dotknij: Bardzo lekko, Lekko, W sam raz albo Za ciężko. Apka ustawia następny, aż znajdzie ciężar roboczy. Dopiero wtedy robisz serie z planu.</li>
+            <li>Pierwszy raz i nie znasz ciężaru? Wpisz lekki, zrób połowę serii, żeby się nie zmęczyć (np. 3 powtórzenia z 5), i oceń, jak byłoby przy całej: Bardzo lekko, Lekko, W sam raz albo Za ciężko. Apka ustawia następny, aż znajdzie ciężar roboczy. Dopiero wtedy robisz serie z planu.</li>
             <li>Ciężar policzony ze starego maksa albo z innego miejsca może nie pasować. Dlatego za pierwszym razem w danym miejscu i po 3 tygodniach przerwy pod ręką są przyciski „Za lekko” i „Za ciężko”: zmieniają ciężar kolejnych serii o ok. 10%. W innych treningach są pod „Więcej”.</li>
             <li>Na koniec ćwiczenia zaznacz, jak poszło: zapas 3+, zapas 1–2, ledwo albo ból. Każda ręka osobno.</li>
             <li>„+ Notatka” zapisuje uwagę. Następnym razem zobaczysz ją przy tym ćwiczeniu.</li>

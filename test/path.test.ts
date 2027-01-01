@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, addKg, makeItem, protocolLabel, variantKey, moved, nextWorkout, nextFor, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, warmText } from '../src/logic.ts';
+import { addDays, addKg, makeItem, protocolLabel, variantKey, moved, nextWorkout, nextFor, pickPreset, prefill, progressionLabel, progressionName, progressionOf, shifted, suggest, tried, tryReps, warmText } from '../src/logic.ts';
 import { keptBy, partOf } from '../src/analysis.ts';
 import { DEFAULT_METHODS, setMethods } from '../src/methods.ts';
 import { DEFAULT_PATHS, paths, setPaths } from '../src/path.ts';
@@ -148,6 +148,7 @@ test('MAX sets add weight from the number set for them, also one set before the 
 });
 test('the first time: tries lead to the working weight and are not work', () => {
   let i = { ...makeItem(I(), E()), w: { B: 20 } } as WorkoutItem;
+  assert.deepEqual([{ reps: 5 }, { reps: 8, repsMax: 11 }, { type: 'iso', secs: 8 }, { type: 'max' }].map((p) => tryReps({ type: 'reps', sets: 3, ...p } as Protocol)), [3, 4, 4, 4]);
   i = tried(i, 'B', 25, 5, E()); assert.equal(i.w.B, 25);
   i = tried(i, 'B', 10, 5, E()); assert.equal(i.w.B, 27.5);
   i = tried(i, 'B', 0, 5, E());
