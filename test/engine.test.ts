@@ -70,6 +70,12 @@ test('engine: a hand left out the last time goes by its own last training', () =
   assert.deepEqual(d.hands.map((a) => [a.hand, a.state, a.from, a.to]), [['P', 'up', 41.25, 42.5], ['L', 'up', 40, 41.25]]);
   assert.deepEqual(d.weights, { P: 41.25, L: 40 });
 });
+test('engine: a set more in the plan does not hide that the weight is too heavy', () => {
+  const four = (c: Case) => { const i = input(c); return decide({ ...i, item: { ...i.item, protocol: { ...i.item.protocol, sets: 4 } } }).hands[0]; };
+  const a = four({ rows: [[35, [5, 5, 2]], [35, [5, 5, 3, 3]]] });
+  assert.deepEqual([a.state, a.to < 35], ['heavy', true]);
+  assert.equal(four({ rows: [[35, [5, 5, 2]]] }).state, 'repeat', 'once may be a bad day');
+});
 test('engine: a big step after a short break is not added by the back door', () => {
   // Without a rough weight in the exercise the size of a step is known only from its trainings.
   const [a] = decide(input({ step: 2.5, away: 14, rows: [[47.5, [5, 5, 5], 'ok', true], [47.5, [5, 5, 5], 'ok', true]] })).hands;

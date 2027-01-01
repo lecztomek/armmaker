@@ -125,9 +125,10 @@ function tooLight({ past, last, item, g, p, plan, ex, step, need }: Facts, hand:
 function tooHeavy(f: Facts, hand: Hand): Suggestion | null {
   const { item, g, step, need } = f, p = item.protocol, timed = p.type === 'iso', base = (timed ? p.secs : p.reps) ?? 0, div = timed ? 60 : 30, kg = lastWeights(f.last)[hand];
   if (!isKg(g.kind) || g.kind === 'feel' || p.type === 'max' || !base || !kg) return null;
-  const did = sameWeight(f, hand, kg).map((i) => i.sets.filter((s) => s.done && s.w[hand] === kg).map((s) => went(s, hand)));
-  const missing = did.map((r) => (r.length < p.sets ? 0 : r.reduce((a, n) => a + Math.max(0, base - n), 0) / (base * r.length)));
-  if (!(missing[0] >= 0.33 && !did.some((r, n) => r.length >= p.sets && !missing[n])) && !(missing[0] >= 0.2 && missing[1] >= 0.2)) return null;
+  // Each training is measured by the sets it was planned with, as the plan may have changed since.
+  const list = sameWeight(f, hand, kg), full = (r: number[], n: number) => r.length >= Math.min(p.sets, list[n].protocol.sets), did = list.map((i) => i.sets.filter((s) => s.done && s.w[hand] === kg).map((s) => went(s, hand)));
+  const missing = did.map((r, n) => (!full(r, n) ? 0 : r.reduce((a, n) => a + Math.max(0, base - n), 0) / (base * r.length)));
+  if (!(missing[0] >= 0.33 && !did.some((r, n) => full(r, n) && !missing[n])) && !(missing[0] >= 0.2 && missing[1] >= 0.2)) return null;
   const fits = Math.floor((kg * Math.max(0.85, (div + Math.min(...did[0])) / (div + base + (timed ? 2 : 1)))) / step + 1e-9) * step, to = fits < kg ? onGrid(fits, step) : moved(kg, -step, step);
   return to > 0 ? { hand, state: 'heavy', unit: 'kg', from: kg, to, ok: need, need, why: `było za ciężko: ${did[0].join('/')}, a cel to ${base} w każdej serii`, ...(timed ? { secs: { from: base, to: base } } : {}) } : null;
 }
