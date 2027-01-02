@@ -1,7 +1,7 @@
 import type { Block, Exercise, Hand, Workout, WorkoutItem } from './types.ts';
 import { analyse, contribution, MUSCLES, musclesOf, styleOf, total, volume, weights, type Muscle, type Split } from './analysis.ts';
 import { TEST_ERROR, type Phase, type Series } from './forecast.ts';
-import { asPlanned, addDays, blockWorkouts, daysBetween, handsOf, hasWeight, newestFirst, protocolLabel, variantKey } from './logic.ts';
+import { asPlanned, addDays, blockWorkouts, daysBetween, handsOf, hasWeight, isTimed, newestFirst, protocolLabel, variantKey } from './logic.ts';
 import { mark } from './status.ts';
 
 const none = (): Split => ({ strength: 0, mass: 0, endurance: 0 });
@@ -28,7 +28,9 @@ export function weekly(ws: Workout[], blocks: Block[], exercises: Exercise[], pl
   return out;
 }
 
-export interface Lift { /** Maxes that the plans with this lift are measured by. */ tests: string[]; main: string[]; secondary: string[]; key: string; name: string; direction: string; hands: Hand[]; points: { date: string; score: number; perHand: Partial<Record<Hand, number>> }[] }
+export interface Lift { /** Maxes that the plans with this lift are measured by. */ tests: string[]; main: string[]; secondary: string[]; key: string; name: string; direction: string; hands: Hand[]; points: { date: string; score: number; perHand: Partial<Record<Hand, number>>; /** Sets too long to say anything about a max. */ long?: boolean }[] }
+/** Repetitions above which a set tells about endurance, not about a max. */
+const LONG = 15;
 /** Strength of working sets over time: weight and repetitions as one number, so only its change means something. */
 export function lifts(ws: Workout[], exercises: Exercise[], blocks: Block[] = []): Lift[] {
   const map = new Map<string, Lift>(), testsOf = new Map(blocks.map((b) => [b.id, b.tests ?? []]));
@@ -40,7 +42,7 @@ export function lifts(ws: Workout[], exercises: Exercise[], blocks: Block[] = []
     const key = `${variantKey(i)}|${ex?.perLocation ? w.location : ''}`;
     const l = map.get(key) ?? { key, name: `${ex?.name ?? i.name} · ${[protocolLabel(asPlanned(i)), ex?.perLocation && w.location].filter(Boolean).join(' · ')}`, direction: ex?.direction ?? '', main: ex ? musclesOf(ex).main : [], secondary: ex ? musclesOf(ex).secondary : [], hands: handsOf(i.twoHanded), points: [], tests: [] };
     l.tests = [...new Set([...l.tests, ...(testsOf.get(w.blockId ?? '') ?? [])])];
-    l.points.push({ date: w.date, score: v.reduce((a, b) => a + b, 0) / v.length, perHand });
+    l.points.push({ date: w.date, score: v.reduce((a, b) => a + b, 0) / v.length, perHand, ...(!bare && !isTimed(i.protocol) && i.sets.some((x) => x.done && handsOf(i.twoHanded).some((h) => (x.r[h] ?? 0) > LONG)) && { long: true }) });
     map.set(key, l);
   }
   return [...map.values()];
@@ -66,7 +68,7 @@ export function estimateMax(s: Series, hand: Hand, all: Lift[], now: string, /**
     let sum = 0, n = 0, sessions = 0, date = '';
     const from: Estimate['from'] = [];
     for (const { l, part, weight: fit } of list) {
-      const pts = l.points.flatMap((p) => { const v = p.perHand[hand] ?? p.perHand.B; return v && p.date >= addDays(last.date, -28) && p.date <= now ? [{ date: p.date, v }] : []; });
+      const pts = l.points.flatMap((p) => { const v = p.perHand[hand] ?? p.perHand.B; return v && !p.long && p.date >= addDays(last.date, -28) && p.date <= now ? [{ date: p.date, v }] : []; });
       if (!pts.length) continue;
       // An exercise added after the test tells only about its own time.
       const until = addDays([pts[0].date, last.date].sort()[1], startDays), base = pts.filter((p) => p.date <= until), later = pts.filter((p) => p.date > until && daysBetween(p.date, now) <= 42).slice(-3);
@@ -85,6 +87,8 @@ export function estimateMax(s: Series, hand: Hand, all: Lift[], now: string, /**
     ?? judge(all.filter((l) => id(l) === s.exerciseId).map((l) => ({ l, part: 1, weight: 1 })), true)
     ?? judge(all.filter((l) => id(l) !== s.exerciseId).flatMap((l) => { const k = shared(s.main ?? [], l); return k >= 0.5 ? [{ l, part: l.tests.includes(s.exerciseId) ? 1 : TRANSFER * k, weight: k }] : []; }), false);
 }
+/** Soon after a test the start is shorter: the second training of a kind is enough for a first look. Too rough for forecasts. */
+export const firstLook = (s: Series, hand: Hand, all: Lift[], now: string): Estimate | null => [14, 7, 4, 0].reduce<Estimate | null>((x, days) => x ?? estimateMax(s, hand, all, now, days, days ? 2 : 1), null);
 /** The estimate with its way since the last test, week by week, for charts. */
 export function estimateTrack(s: Series, hand: Hand, all: Lift[], now: string): Estimate | null {
   const e = estimateMax(s, hand, all, now), last = s.points.filter((p) => p.kg[hand] != null).at(-1);
@@ -154,8 +158,7 @@ export function measures(b: Block, exercises: Exercise[], from: string, to: stri
     const level = (hand: Hand, day: string): number | null => {
       const cut = { ...s, points: s.points.filter((p) => p.date <= day) }, last = cut.points.filter((p) => p.kg[hand]).at(-1);
       if (!last) return null;
-      // A young plan is read from a shorter start: the second training of a kind is enough for a first look.
-      const seen = all.map((l) => ({ ...l, points: l.points.filter((p) => p.date <= day) })), e = [14, 7, 4, 0].reduce<Estimate | null>((x, days) => x ?? estimateMax(cut, hand, seen, day, days, days ? 2 : 1), null);
+      const seen = all.map((l) => ({ ...l, points: l.points.filter((p) => p.date <= day) })), e = firstLook(cut, hand, seen, day);
       if (e) guessed = true;
       return e?.y ?? last.kg[hand]!;
     };

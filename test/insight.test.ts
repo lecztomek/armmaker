@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Block, Exercise, PlanItem, Workout } from '../src/types.ts';
 import { allSeries, at, forecast, phases } from '../src/forecast.ts';
-import { builders, builtPace, confirmed, drift, estimateMax, estimateTrack, lifts, planResults, reality, weekly } from '../src/insight.ts';
+import { builders, builtPace, confirmed, drift, estimateMax, estimateTrack, firstLook, lifts, planResults, reality, weekly } from '../src/insight.ts';
 import { addDays, makeItem, maxWorkout } from '../src/logic.ts';
 
 const ex = (id: string, direction: string): Exercise => ({ id, name: id, direction, twoHanded: false, perLocation: false, step: 1, types: [], description: '', archived: false }) as unknown as Exercise;
@@ -121,4 +121,14 @@ test('a plan is rated from the second training on', () => {
     const second = rate([40, 41], tests);
     assert.deepEqual([second.sure, second.grade, good.sure], [1, 'good', 2]);
   }
+});
+test('the way to a goal is known from the second training after a test; very long sets say nothing', () => {
+  const max = maxWorkout(exercises[0], '2026-10-01', 'Dom', { P: 50, L: 45 });
+  const set = (n: number, day: string, kg: number, reps: number): Workout => { const w = training(n, kg); return { ...w, date: day, items: w.items.filter((i) => i.exerciseId === 'curl').map((i) => ({ ...i, sets: i.sets.map((x) => ({ ...x, r: { P: reps, L: reps } })) })) }; };
+  const look = (list: Workout[], day: string) => { const all = [max, ...list], s = allSeries(all, exercises).find((x) => x.kind === 'max')!, l = lifts(all, exercises); return [firstLook(s, 'P', l, day), estimateMax(s, 'P', l, day)]; };
+  const two = [set(1, '2026-10-03', 40, 5), set(2, '2026-10-08', 41, 5)], [early, sure] = look(two, '2026-10-09');
+  assert.ok(Math.abs(early!.y - 51.25) < 0.01);
+  assert.equal(sure, null, 'too rough for a forecast');
+  assert.equal(look(two.slice(0, 1), '2026-10-04')[0], null);
+  assert.equal(look([set(1, '2026-10-03', 15, 40), set(2, '2026-10-08', 20, 14)], '2026-10-09')[0], null, '40 repetitions are no measure of a max');
 });

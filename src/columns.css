@@ -7,3 +7,8 @@
   .columns > div:not(:only-child) em { min-height: 36px; } .from { font-size: 15px; } .from .r { white-space: nowrap; } .from th { font-size: 13px; font-weight: 600; }
   .dash .aims { order: 1; } .dash .aims + .card { order: 2; }
 }
+.waylist { display: grid; gap: 20px; } .wayname { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 8px; } .wayname small { color: var(--muted); white-space: nowrap; }
+.ways { display: grid; gap: 14px; } .ways p { display: flex; align-items: baseline; gap: 10px; margin: 0; } .ways p > span { min-width: 58px; } .ways b { font-size: 18px; font-variant-numeric: tabular-nums; } .ways em { margin-left: auto; font-style: normal; font-weight: 600; } .ways .ends { justify-content: space-between; } .ways .ends small { color: var(--muted); font-size: 13px; }
+.way { position: relative; height: 14px; margin: 5px 0 3px; border-radius: 7px; overflow: hidden; background: var(--field); border: 1px solid var(--line); } .way i { position: absolute; inset: 0 auto 0 0; background: var(--way); } .ways .P, .ways .B { --way: var(--bar-p); } .ways .L { --way: var(--bar-l); }
+.way .guess, .legend i.guess { background: repeating-linear-gradient(135deg, var(--way, var(--bar-p)) 0 5px, color-mix(in srgb, var(--way, var(--bar-p)) 55%, var(--card)) 5px 10px); }
+@media (min-width: 900px) { .waylist { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px 32px; } }

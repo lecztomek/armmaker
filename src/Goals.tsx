@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import type { Exercise, PerHand } from './types.ts';
-import { Columns, ColumnsKey, type Column } from './Columns.tsx';
 import { Thumb } from './Dir.tsx';
 import { ProgressChart } from './Chart.tsx';
 import { Builders, maxOutlook } from './Builders.tsx';
 import { AHEAD, type Forecast, type Series } from './forecast.ts';
 import { goalView, lastOf, maxSeries, realistic, weeksTo, withGoals, type GoalState, type GoalView } from './goals.ts';
-import type { Estimate } from './insight.ts';
+import { firstLook, type Estimate } from './insight.ts';
 import { useInsight } from './Insight.tsx';
 import { addDays, fmt, fmtDate, handsOf } from './logic.ts';
 import { save } from './store.ts';
@@ -28,7 +27,8 @@ export function useGoals() {
     const m = own ?? maxSeries(series, ex), none: ReturnType<typeof maxOutlook> = { by: [], pace: null, usual: null, e: [], f: [] };
     return { m, ...(m ? maxOutlook(m, { series, all, plan, now, exercises: s.exercises, block: s.blocks.find((b) => b.status === 'active') }) : none) };
   };
-  const views = s.exercises.flatMap((ex) => { const { m, f, e } = look(ex); return goalView(ex, m, f, e) ?? []; })
+  // The way to a goal is shown from the second training on; the forecast waits for more of them.
+  const views = s.exercises.flatMap((ex) => { const { m, f, e } = look(ex); return goalView(ex, m, f, (m?.hands ?? []).flatMap((hand) => { const x = e.find((y) => y.hand === hand) ?? firstLook(m!, hand, all, now); return x ? [{ hand, y: x.y }] : []; })) ?? []; })
     .sort((a, b) => Number(a.state === 'reached') - Number(b.state === 'reached') || (a.by ?? '9').localeCompare(b.by ?? '9') || b.part - a.part);
   return { s, now, plan, series, all, look, views };
 }
@@ -45,8 +45,23 @@ export const EstimateWhy = ({ e }: { e: Estimate & { hand?: string } }) => (
 export const MaxChart = ({ ex, m, f, plan, now, height = 190, full }: { ex: Exercise; m: Series; f: Forecast[]; plan: ReturnType<typeof useInsight>['plan']; now: string; height?: number; /** With the touched day and the legend. */ full?: boolean }) =>
   <ProgressChart compact={!full} far height={height} series={m} plan={plan} goals={ex.goals ?? {}} now={now} forecasts={f.map((x) => ({ ...x, points: x.points.filter((p) => p.date <= addDays(now, AHEAD)) }))} />;
 
-/** An estimate over the goal is not the goal yet: only a test settles it. */
-export const goalColumns = (v: GoalView): Column[] => v.hands.map((h) => { const kg = h.today ?? h.last ?? null; return { hand: h.hand, kg: kg && Math.round(kg * 10) / 10, goal: h.goal, say: h.reached ? '✓ osiągnięty' : kg != null && kg >= h.goal ? 'zrób test' : undefined }; });
+const HAND = { P: 'Prawa', L: 'Lewa', B: 'Oburącz' };
+/** How far each hand has come from where the goal was set: a kilogram is seen here, in columns from zero it is not. */
+export const GoalWay = ({ v }: { v: GoalView }) => (
+  <div className="ways">{v.hands.map((h) => {
+    const kg = h.today ?? h.last, far = Math.max(h.part, h.todayPart), up = kg == null || h.start == null ? 0 : Math.round((kg - h.start) * 10) / 10;
+    // An estimate over the goal is not the goal yet: only a test settles it.
+    const say = h.reached ? '✓ osiągnięty' : kg != null && kg >= h.goal ? 'zrób test' : up ? `${up > 0 ? '+' : '−'}${fmt(Math.abs(up))} kg` : '';
+    return (
+      <div key={h.hand} className={h.hand} role="img" aria-label={`${v.exercise.name}, ${HAND[h.hand]}: ${kg == null ? 'brak maksa' : `teraz ${h.today != null ? 'około ' : ''}${fmt(kg)} kg, ${Math.round(far * 100)}% drogi do celu`} ${fmt(h.goal)} kg`}>
+        <p><span>{HAND[h.hand]}</span><b>{kg == null ? 'brak maksa' : `${h.today != null ? 'ok. ' : ''}${one(kg)} kg`}</b><em className={h.reached || up > 0 ? 'up' : ''}>{say}</em></p>
+        <div className="way"><i className="guess" style={{ width: `${far * 100}%` }} /><i style={{ width: `${h.part * 100}%` }} /></div>
+        <p className="ends"><small>{h.start != null && `start ${fmt(h.start)}`}</small>{kg != null && <small>{Math.round(far * 100)}% drogi</small>}<small>cel {fmt(h.goal)}</small></p>
+      </div>
+    );
+  })}</div>
+);
+export const WayKey = () => <p className="legend"><span><i className="now" />z testu</span><span><i className="guess" />szacunek z treningów</span></p>;
 
 export function GoalsScreen() {
   const { s, now, plan, look, views } = useGoals();
@@ -71,7 +86,7 @@ export function GoalsScreen() {
             <span className="blockline"><b className="named"><Thumb ex={v.exercise} />{v.exercise.name}</b><button type="button" className="tag" aria-label={`Zmień cel: ${v.exercise.name}`} onClick={() => setEditing(v.exercise.id)}>Zmień</button></span>
             <div className="aimbody"><div className="column">
             <div className={`verdict ${cls}`}><i aria-hidden="true">{icon}</i><span><b>{text}</b><small>{v.by ? `termin ${fmtDate(v.by)}${v.state === 'reached' ? '' : v.by < now ? ', minął' : `, za ${weeksTo(now, v.by)} tyg.`}` : 'bez terminu'}</small></span></div>
-            <ColumnsKey rough={v.hands.some((h) => h.today != null)} /><Columns small groups={[{ key: v.exercise.id, hands: goalColumns(v) }]} />
+            <GoalWay v={v} />
             {v.state !== 'reached' && v.state !== 'noMax' && phase && role !== 'progress' && !(pace && pace > 0) && <p className="notice">{role === 'size' ? `Obecny plan buduje tu mięsień (${v.exercise.direction.toLowerCase()}), nie maksa, więc prognozę rysuję płasko.` : `Obecny plan nie rozwija tego kierunku (${v.exercise.direction.toLowerCase()}), więc cel stoi.`}</p>}
             {v.state === 'noMax' && <button type="button" className="ghost" onClick={() => beginTest([v.exercise])}>Zacznij test maksów</button>}
             {v.state === 'reached' && <button type="button" className="primary" onClick={() => next(v)}>Ustaw wyższy cel</button>}

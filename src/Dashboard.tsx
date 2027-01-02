@@ -4,8 +4,7 @@ import { PlanEnd } from './PlanEnd.tsx';
 import { useState } from 'react';
 import { total, volume } from './analysis.ts';
 import { testAdvice } from './advice.ts';
-import { goalColumns, useGoals } from './Goals.tsx';
-import { Columns, ColumnsKey } from './Columns.tsx';
+import { GoalWay, useGoals, WayKey } from './Goals.tsx';
 import { useInsight } from './Insight.tsx';
 import { weekly } from './insight.ts';
 import { addDays, fmt, fmtDate, blockWorkouts, newestFirst, plural } from './logic.ts';
@@ -47,7 +46,7 @@ export function Dashboard() {
         )}
       </section>
   );
-  const aims = goals.length > 0 && <section className="card aims"><Head title="Cele" to="cele" /><ColumnsKey rough={goals.slice(0, 4).some((g) => g.hands.some((h) => h.today != null))} /><Columns small groups={goals.slice(0, 4).map((g) => ({ key: g.exercise.id, name: g.exercise.name, note: g.by ? `do ${fmtDate(g.by)}` : '', hands: goalColumns(g) }))} /></section>;
+  const aims = goals.length > 0 && <section className="card aims"><Head title="Cele" to="cele" />{goals.slice(0, 4).some((g) => g.hands.some((h) => h.today != null)) && <WayKey />}<div className="waylist">{goals.slice(0, 4).map((g) => <div key={g.exercise.id}><p className="wayname"><b>{g.exercise.name}</b>{g.by && <small>do {fmtDate(g.by)}</small>}</p><GoalWay v={g} /></div>)}</div></section>;
   const weekTile = <button type="button" className="card bento" onClick={() => go('historia')}><small>Treningi w tygodniu</small>
           <b className="bignum">{trained}{perWeek > 0 && <em> z {perWeek}</em>}</b>
           {perWeek > 0 && <span className="dots" aria-hidden="true">{Array.from({ length: perWeek }, (_, i) => <i key={i} className={i < trained ? 'on' : ''} />)}</span>}
